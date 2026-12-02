@@ -48,7 +48,7 @@ export function OpportunityRow({ deal, compact = false }: { deal: CapitalDeal; c
           </Metric>
         ) : null,
         hints?.minCommitment ? (
-          <Metric key="min" label="Min. commit">
+          <Metric key="min" label="Min. commitment">
             <BlurredTerm />
           </Metric>
         ) : null,
@@ -71,7 +71,7 @@ export function OpportunityRow({ deal, compact = false }: { deal: CapitalDeal; c
       </Metric>
     ) : null,
     hasPublicDealAmount(deal.minCommitment) ? (
-      <Metric key="min" label="Min. commit">
+      <Metric key="min" label="Min. commitment">
         {formatCurrency(deal.minCommitment, deal.currencyCode, true)}
       </Metric>
     ) : null,
@@ -86,7 +86,7 @@ export function OpportunityRow({ deal, compact = false }: { deal: CapitalDeal; c
     ) : null,
     deal.closeDate ? (
       <Metric key="close" label="Close">
-        {formatDate(deal.closeDate, 'month-day')}
+        {formatDate(deal.closeDate, 'short')}
       </Metric>
     ) : null,
   ].filter(Boolean);
@@ -99,7 +99,7 @@ export function OpportunityRow({ deal, compact = false }: { deal: CapitalDeal; c
         'group flex w-full min-w-0 max-w-full flex-col overflow-hidden rounded-[4px] border bg-surface transition-colors',
         compact ? 'px-4 py-4 sm:px-5' : 'px-5 py-5 sm:px-6 sm:py-5',
         isClosing
-          ? 'border-gilt/40 border-l-[3px] border-l-gilt hover:border-gilt/70 hover:border-l-gilt'
+          ? 'border-ink/25 border-l-[3px] border-l-ink hover:border-ink/50 hover:border-l-ink'
           : 'border-border hover:border-ink/40',
         isClosed && 'opacity-80 hover:opacity-100',
         'hover:shadow-card focus-visible:outline-none focus-visible:border-ink/50'
@@ -152,11 +152,21 @@ export function OpportunityRow({ deal, compact = false }: { deal: CapitalDeal; c
 
       {deal.sectors.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {deal.sectors.slice(0, compact ? 3 : 4).map((sector) => (
-            <span key={sector} className="rounded-[2px] bg-border/60 px-2 py-0.5 text-[11px] text-slate">
-              {sector}
-            </span>
-          ))}
+          {deal.sectors
+            .filter((sector) => {
+              const normalized = sector.trim().toLowerCase();
+              return (
+                normalized &&
+                normalized !== deal.assetClass?.trim().toLowerCase() &&
+                normalized !== typeLabels[deal.type]?.toLowerCase()
+              );
+            })
+            .slice(0, compact ? 3 : 4)
+            .map((sector) => (
+              <span key={sector} className="rounded-[2px] bg-border/60 px-2 py-0.5 text-[11px] text-slate">
+                {sector}
+              </span>
+            ))}
         </div>
       ) : null}
 

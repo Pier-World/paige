@@ -124,7 +124,7 @@ export function UpgradePrompt({
         role="dialog"
         aria-modal="true"
         aria-labelledby="upgrade-prompt-title"
-        className="mx-auto w-full max-w-lg overflow-hidden shadow-2xl"
+        className="mx-auto w-full max-w-lg overflow-hidden shadow-modal"
         onClick={(event) => event.stopPropagation()}
       >
         {body}

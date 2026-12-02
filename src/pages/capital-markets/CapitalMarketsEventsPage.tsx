@@ -15,7 +15,7 @@ import {
 } from '../../lib/api/capitalMarkets';
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
-import { formatEventDate } from '../../lib/utils';
+import { cn, formatEventDate } from '../../lib/utils';
 import { eventTypeLabels } from './mockData';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
@@ -33,6 +33,7 @@ function getEventTime(event: CapitalEvent): number {
 }
 
 function getEventMonthDay(event: CapitalEvent): { month: string; day: string } {
+  if (event.dateIsTbd) return { month: 'TBD', day: '' };
   const [month, day] = formatEventDate(event.date, 'month-day', event.city).split(' ');
   return { month, day };
 }
@@ -96,7 +97,17 @@ export default function CapitalMarketsEventsPage() {
       .sort((a, b) => getEventTime(b) - getEventTime(a));
   }, [events]);
 
-  function renderEventList(list: CapitalEvent[], emptyTitle: string) {
+  const featured =
+    activeFilter === 'all' || activeFilter === 'pier'
+      ? pierUpcoming[0] ?? (activeFilter === 'all' ? partnerUpcoming[0] : undefined)
+      : activeFilter === 'partner'
+        ? partnerUpcoming[0]
+        : undefined;
+
+  const remainingPier = pierUpcoming.filter((event) => event.id !== featured?.id);
+  const remainingPartner = partnerUpcoming.filter((event) => event.id !== featured?.id);
+
+  function renderEventGrid(list: CapitalEvent[], emptyTitle: string) {
     if (list.length === 0) {
       return (
         <EmptyState
@@ -107,13 +118,9 @@ export default function CapitalMarketsEventsPage() {
     }
 
     return (
-      <div className="grid gap-4">
+      <div className={cn('grid gap-4', list.length > 1 && 'lg:grid-cols-2')}>
         {list.map((event) => (
-          <EventCard
-            key={event.id}
-            event={event}
-            rsvp={rsvpByEventId.get(event.databaseId)}
-          />
+          <EventCard key={event.id} event={event} rsvp={rsvpByEventId.get(event.databaseId)} />
         ))}
       </div>
     );
@@ -121,25 +128,31 @@ export default function CapitalMarketsEventsPage() {
 
   function renderPastList() {
     if (past.length === 0) {
-      return <EmptyState title="No recent events." description="Completed gatherings from the last few months will appear here." />;
+      return (
+        <EmptyState
+          title="No recent events."
+          description="Completed gatherings from the last few months will appear here."
+        />
+      );
     }
 
     return (
-      <div className="grid gap-3">
+      <div className="divide-y divide-border rounded-pier border border-border bg-card">
         {past.map((event) => {
           const { month, day } = getEventMonthDay(event);
 
           return (
             <div
               key={event.id}
-              className="flex flex-col gap-4 rounded-pier border border-border bg-surface px-5 py-4 opacity-70 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 px-4 py-3.5 opacity-80 sm:flex-row sm:items-center sm:justify-between sm:px-5"
             >
               <div className="flex items-center gap-4">
-                <div className="text-center">
-                  <p className="font-mono-data text-[13px] font-medium text-ink">{month}</p>
-                  <p className="font-mono-data text-[20px] font-medium leading-none text-ink">{day}</p>
+                <div className="w-10 text-center">
+                  <p className="font-mono-data text-[11px] font-medium uppercase tracking-[0.08em] text-slate">
+                    {month}
+                  </p>
+                  <p className="font-mono-data text-[18px] font-medium leading-none text-ink">{day}</p>
                 </div>
-                <div className="w-px self-stretch bg-border" />
                 <div>
                   <p className="font-medium text-ink">{event.title}</p>
                   <p className="mt-0.5 text-[13px] text-slate">
@@ -179,23 +192,20 @@ export default function CapitalMarketsEventsPage() {
 
   return (
     <PageFrame>
-      <div className="mb-10">
-        <p className="eyebrow mb-2">Events</p>
-        <h1 className="font-display text-[40px] leading-[1.05] tracking-[-0.02em] text-ink">
-          Invite-only gatherings.
-        </h1>
-        <p className="mt-3 max-w-2xl text-[15px] text-slate">
+      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
+        <p className="eyebrow mb-2">Programming</p>
+        <h1 className="page-title">Gatherings.</h1>
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
           Dinners, summits, and curated experiences where capital relationships are built.
         </p>
-        <div className="gilt-rule mt-6 w-12" />
-      </div>
+      </header>
 
       {loading ? <LoadingState label="Loading events" variant="list" /> : null}
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
 
       {!loading && !error ? (
         <>
-          <div className="mb-8 flex flex-wrap gap-2">
+          <div className="mb-6 flex flex-wrap gap-x-1 gap-y-0" role="group" aria-label="Event filters">
             {filterOptions.map((opt) => (
               <Chip
                 key={opt.id}
@@ -207,28 +217,41 @@ export default function CapitalMarketsEventsPage() {
             ))}
           </div>
 
-          {showPier && (pierUpcoming.length > 0 || forceEmptyPier) ? (
-            <section className="mb-12">
-              <p className="eyebrow mb-5">Pier-hosted events</p>
-              {renderEventList(pierUpcoming, 'No upcoming Pier events.')}
+          {featured && activeFilter !== 'past' ? (
+            <section className="mb-10">
+              <EventCard
+                event={featured}
+                rsvp={rsvpByEventId.get(featured.databaseId)}
+                featured
+              />
             </section>
           ) : null}
 
-          {showPartner && (partnerUpcoming.length > 0 || forceEmptyPartner) ? (
-            <section className="mb-12">
-              <p className="eyebrow mb-5">Partner & network events</p>
-              {renderEventList(partnerUpcoming, 'No upcoming partner events.')}
+          {showPier && (remainingPier.length > 0 || forceEmptyPier) ? (
+            <section className="mb-10">
+              <p className="eyebrow mb-4">Pier-hosted</p>
+              {renderEventGrid(remainingPier, 'No upcoming Pier events.')}
+            </section>
+          ) : null}
+
+          {showPartner && (remainingPartner.length > 0 || forceEmptyPartner) ? (
+            <section className="mb-10">
+              <p className="eyebrow mb-4">Partner & network</p>
+              {renderEventGrid(remainingPartner, 'No upcoming partner events.')}
             </section>
           ) : null}
 
           {showPast && (past.length > 0 || forceEmptyPast) ? (
             <section>
-              <p className="eyebrow mb-5">Recent events</p>
+              <p className="eyebrow mb-4">Recent</p>
               {renderPastList()}
             </section>
           ) : null}
 
-          {activeFilter === 'all' && pierUpcoming.length === 0 && partnerUpcoming.length === 0 && past.length === 0 ? (
+          {activeFilter === 'all' &&
+          pierUpcoming.length === 0 &&
+          partnerUpcoming.length === 0 &&
+          past.length === 0 ? (
             <EmptyState
               title="No events yet."
               description="New gatherings will appear here when they are published."

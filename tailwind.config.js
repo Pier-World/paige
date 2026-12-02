@@ -5,23 +5,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Pier brand tokens
-        ink: '#0B0E10',
-        parchment: '#F6F4EF',
-        midnight: '#121B2B',
-        ledger: '#1E2F24',
-        gilt: '#B8925A',
-        slate: '#6B6F76',
-        danger: '#7A2A2A',
-        // Theme-aware colors using CSS variables
+        // Brand anchors via CSS vars (alpha-capable)
+        ink: 'rgb(var(--ink-rgb) / <alpha-value>)',
+        parchment: 'rgb(var(--parchment-rgb) / <alpha-value>)',
+        midnight: 'rgb(var(--midnight-rgb) / <alpha-value>)',
+        ledger: 'rgb(var(--ledger-rgb) / <alpha-value>)',
+        gilt: 'rgb(var(--gilt-rgb) / <alpha-value>)',
+        slate: 'rgb(var(--slate-rgb) / <alpha-value>)',
+        danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
+        olive: 'rgb(var(--olive-rgb) / <alpha-value>)',
+        paper: 'rgb(var(--paper-rgb) / <alpha-value>)',
+        porcelain: 'rgb(var(--porcelain-rgb) / <alpha-value>)',
+        limestone: 'rgb(var(--limestone-rgb) / <alpha-value>)',
+        // Semantic
         background: 'var(--background)',
         foreground: 'var(--foreground)',
         card: 'var(--card)',
         'card-foreground': 'var(--card-foreground)',
         popover: 'var(--popover)',
         'popover-foreground': 'var(--popover-foreground)',
-        primary: 'var(--primary)',
-        'primary-foreground': 'var(--primary-foreground)',
         secondary: 'var(--secondary)',
         'secondary-foreground': 'var(--secondary-foreground)',
         muted: 'var(--muted)',
@@ -34,18 +36,19 @@ export default {
         input: 'var(--input)',
         'input-background': 'var(--input-background)',
         ring: 'var(--ring)',
-        // Legacy color names for backward compatibility
         surface: 'var(--card)',
         'surface-elevated': 'var(--secondary)',
-        'border-subtle': 'var(--muted)',
+        'border-subtle': 'var(--border-subtle)',
         'border-strong': 'var(--border-strong)',
         'text-primary': 'var(--foreground)',
         'text-secondary': 'var(--muted-foreground)',
         'text-tertiary': 'var(--muted-foreground)',
-        'accent-muted': 'rgba(184, 146, 90, 0.55)',
+        'accent-muted': 'var(--accent-muted)',
         'accent-text': 'var(--accent-text, var(--color-accent))',
-        // Legacy support (keeping for backward compatibility)
+        // Legacy gray scale kept under primary.* for MembershipPage / Footer
         primary: {
+          DEFAULT: 'var(--primary)',
+          foreground: 'var(--primary-foreground)',
           50: '#f5f5f5',
           100: '#e6e6e6',
           200: '#cccccc',
@@ -71,17 +74,20 @@ export default {
       },
       borderRadius: {
         pier: '4px',
-        'pier-md': '8px',
-        'pier-lg': '12px',
+        'pier-md': '6px',
+        'pier-lg': '8px',
       },
       boxShadow: {
         hairline: 'inset 0 0 0 1px var(--border)',
-        subtle: '0 1px 2px 0 rgb(11 14 16 / 0.08)',
-        card: '0 1px 0 rgb(11 14 16 / 0.04), 0 1px 2px rgb(11 14 16 / 0.04)',
-        raised: '0 8px 24px rgb(11 14 16 / 0.08)',
-        modal: '0 24px 64px rgb(11 14 16 / 0.18)',
-        lg: '0 8px 24px rgb(11 14 16 / 0.08)',
-        xl: '0 24px 64px rgb(11 14 16 / 0.18)',
+        subtle: '0 1px 2px 0 rgb(var(--ink-rgb) / 0.05)',
+        card: '0 1px 0 rgb(var(--ink-rgb) / 0.03)',
+        raised: '0 8px 24px -12px rgb(var(--ink-rgb) / 0.1)',
+        modal: '0 16px 48px -12px rgb(var(--ink-rgb) / 0.18)',
+        lg: '0 8px 24px -12px rgb(var(--ink-rgb) / 0.1)',
+        xl: '0 16px 48px -12px rgb(var(--ink-rgb) / 0.18)',
+      },
+      transitionDuration: {
+        pier: '150ms',
       },
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',

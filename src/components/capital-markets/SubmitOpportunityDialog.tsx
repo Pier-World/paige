@@ -72,7 +72,7 @@ export function SubmitOpportunityDialog({
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="w-full max-w-lg rounded-pier-md border border-border bg-parchment p-6 shadow-2xl outline-none sm:p-8"
+          className="w-full max-w-lg rounded-pier-md border border-border bg-card p-6 shadow-modal outline-none sm:p-8"
           onClick={(event) => event.stopPropagation()}
         >
           <div className="mb-6 flex items-start justify-between gap-4">

@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { OpportunityRow } from '../../components/capital-markets/OpportunityRow';
-import { SubmitOpportunityModule } from '../../components/capital-markets/SubmitOpportunityModule';
+import { SubmitOpportunityDialog } from '../../components/capital-markets/SubmitOpportunityDialog';
 import { PageFrame } from '../../components/layout/PageFrame';
 import { Chip } from '../../components/ui/Chip';
-import { getCapitalDeals, type DealType } from '../../lib/api/capitalMarkets';
+import { useAuth } from '../../context/AuthContext';
+import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
+import { getCapitalDealPreviews, getCapitalDeals, type DealType } from '../../lib/api/capitalMarkets';
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
 import { sortCapitalDealsForDealFlow } from '../../lib/capitalDeals';
+import { isPierPlus } from '../../lib/membership';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
 import { typeLabels } from './mockData';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
@@ -13,10 +16,19 @@ import { EmptyState, ErrorState, LoadingState } from './PageStates';
 const filters: Array<'all' | DealType> = ['all', 'fund', 'co-invest', 'secondary', 'spv'];
 
 export default function DealsPage() {
+  const { user } = useAuth();
+  const pierPlus = isPierPlus(user);
   const [activeFilter, setActiveFilter] = useState<'all' | DealType>('all');
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [showSubmitDetail, setShowSubmitDetail] = useState(false);
   const loaded = useCapitalLoad(
-    'deals',
-    () => withTimeout(getCapitalDeals(), CAPITAL_SUPABASE_TIMEOUT_MS, 'capital deals'),
+    pierPlus ? 'deals' : 'deal-previews',
+    () =>
+      withTimeout(
+        pierPlus ? getCapitalDeals() : getCapitalDealPreviews(),
+        CAPITAL_SUPABASE_TIMEOUT_MS,
+        pierPlus ? 'capital deals' : 'capital deal previews'
+      ),
     'Unable to load capital deals.'
   );
   const deals = loaded.data ?? [];
@@ -28,42 +40,75 @@ export default function DealsPage() {
     return sortCapitalDealsForDealFlow(next);
   }, [activeFilter, deals]);
 
+  const openCount = deals.filter((deal) => deal.status === 'open').length;
+  const closingCount = deals.filter((deal) => deal.status === 'closing').length;
+
   return (
     <PageFrame>
-      <div className="mb-10">
-        <p className="eyebrow mb-2">Deal Flow</p>
-        <h1 className="font-display text-[40px] leading-[1.05] tracking-[-0.02em] text-ink">
-          Exclusive access to Vestera Capital Partners deals.
-        </h1>
-        <p className="mt-3 max-w-2xl text-[15px] text-slate">
-          Selected fund access, co-investments, secondaries, and SPVs reviewed for Pier members.
-        </p>
-        <div className="gilt-rule mt-6 w-12" />
-      </div>
+      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="eyebrow mb-2">Deal flow</p>
+            <h1 className="page-title">Selected opportunities.</h1>
+            <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
+              Funds, co-investments, secondaries, and SPVs reviewed for Pier members with Vestera
+              Capital Partners.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+            <button
+              type="button"
+              onClick={() => {
+                captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitStarted);
+                setSubmitOpen(true);
+              }}
+              className="inline-flex h-9 items-center justify-center rounded-pier border border-ink bg-ink px-4 text-[13px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
+            >
+              Share an opportunity
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSubmitDetail((value) => !value)}
+              aria-expanded={showSubmitDetail}
+              className="text-left text-[12px] text-slate underline-offset-4 hover:text-ink hover:underline sm:text-right"
+            >
+              {showSubmitDetail ? 'Hide review process' : 'Our review process'}
+            </button>
+          </div>
+        </div>
+        {showSubmitDetail ? (
+          <div className="mt-4 rounded-pier border border-border bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-slate">
+            Share a fund, co-invest, secondary, or SPV with the community. Pier and Vestera review
+            every submission before it appears in deal flow.
+          </div>
+        ) : null}
+      </header>
 
-      <SubmitOpportunityModule />
+      <SubmitOpportunityDialog open={submitOpen} onClose={() => setSubmitOpen(false)} />
 
       {loading ? <LoadingState label="Loading deal flow" variant="rows" /> : null}
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
 
       {!loading && !error ? (
         <>
-          <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3">
-            {[
-              { label: 'Total opportunities', value: deals.length.toString() },
-              { label: 'Open now', value: deals.filter((deal) => deal.status === 'open').length.toString() },
-              {
-                label: 'Closing soon',
-                value: deals.filter((deal) => deal.status === 'closing').length.toString(),
-              },
-            ].map((stat) => (
-              <div key={stat.label} className="rounded-pier border border-border bg-surface px-4 py-3">
-                <p className="eyebrow mb-1">{stat.label}</p>
-                <p className="font-mono-data text-[20px] font-medium text-ink">{stat.value}</p>
-              </div>
-            ))}
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-border pb-4">
+            <div className="flex items-baseline gap-2">
+              <p className="font-mono-data text-[22px] font-medium text-ink">{deals.length}</p>
+              <p className="text-[12px] text-slate">total</p>
+            </div>
+            <div className="hidden h-4 w-px bg-border sm:block" aria-hidden />
+            <div className="flex items-baseline gap-2">
+              <p className="font-mono-data text-[22px] font-medium text-ink">{openCount}</p>
+              <p className="text-[12px] text-slate">open</p>
+            </div>
+            <div className="hidden h-4 w-px bg-border sm:block" aria-hidden />
+            <div className="flex items-baseline gap-2">
+              <p className="font-mono-data text-[22px] font-medium text-ink">{closingCount}</p>
+              <p className="text-[12px] text-slate">closing soon</p>
+            </div>
           </div>
-          <div className="mb-6 flex flex-wrap gap-2">
+
+          <div className="mb-5 flex flex-wrap gap-x-1 gap-y-0" role="group" aria-label="Opportunity type">
             {filters.map((filter) => (
               <Chip
                 key={filter}
@@ -78,10 +123,10 @@ export default function DealsPage() {
           {filteredDeals.length === 0 ? (
             <EmptyState
               title="No matching opportunities."
-              description="Either no deals are published for members yet, or none match this filter. Empty lists are normal until your team publishes rows—not a broken connection."
+              description="Come back soon when new deals are published, or submit your own to the community above."
             />
           ) : (
-            <div className="grid gap-4">
+            <div className="grid min-w-0 gap-3 overflow-x-hidden">
               {filteredDeals.map((deal) => (
                 <OpportunityRow key={deal.id} deal={deal} />
               ))}

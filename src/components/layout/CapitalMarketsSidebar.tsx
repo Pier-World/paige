@@ -37,6 +37,57 @@ function getInitials(name: string, email?: string) {
     .join('');
 }
 
+function BrandLockup({
+  onNavigate,
+  compact = false,
+}: {
+  onNavigate?: () => void;
+  compact?: boolean;
+}) {
+  const { user } = useAuth();
+  const tierLabel = membershipBadgeLabel(user);
+
+  return (
+    <Link
+      to="/dashboard"
+      onClick={onNavigate}
+      className={cn('flex min-w-0 items-center', compact ? 'gap-2.5' : 'gap-3')}
+    >
+      <img
+        src="/pier-logo-mark.png"
+        alt=""
+        className={cn(
+          'shrink-0 rounded-[3px] object-contain',
+          compact ? 'h-7 w-7' : 'h-8 w-8'
+        )}
+      />
+      <span className="min-w-0">
+        <span
+          className={cn(
+            'block font-display leading-none tracking-[-0.03em] text-ink',
+            compact ? 'text-[22px]' : 'text-[26px]'
+          )}
+        >
+          Pier
+        </span>
+        {!compact ? (
+          <span className="mt-2 inline-flex items-center gap-2">
+            <span className="h-px w-3 bg-gilt" aria-hidden />
+            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate">
+              {tierLabel}
+            </span>
+          </span>
+        ) : (
+          <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.14em] text-slate">
+            {tierLabel}
+          </span>
+        )}
+      </span>
+      <span className="sr-only">Pier home</span>
+    </Link>
+  );
+}
+
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, signOut } = useAuth();
   const pierPlus = isPierPlus(user);
@@ -50,19 +101,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col border-r border-border bg-parchment">
-      <div className="flex h-16 items-center border-b border-border px-6">
-        <Link to="/dashboard" onClick={onNavigate} className="flex items-center gap-2">
-          <span className="font-display text-[24px] leading-none tracking-[-0.02em] text-ink">
-            Pier
-          </span>
-          <span className="rounded-[2px] bg-gilt px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-ink">
-            {tierLabel}
-          </span>
-        </Link>
+    <div className="flex h-full flex-col border-r border-border bg-paper">
+      <div className="border-b border-border px-5 pb-5 pt-6">
+        <BrandLockup onNavigate={onNavigate} />
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      <nav className="flex-1 overflow-y-auto px-3 py-6" aria-label="Primary">
         <ul className="space-y-0.5">
           {navItems.map(({ label, path, icon: Icon, pierPlusOnly }) => {
             const locked = pierPlusOnly && !pierPlus;
@@ -73,24 +117,30 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'group flex h-9 items-center gap-3 rounded-[6px] px-3 text-[14px] transition-colors duration-150',
+                      'group relative flex h-10 items-center gap-3 rounded-pier px-3 text-[14px] transition-colors duration-150',
                       isActive
-                        ? 'bg-ink text-parchment'
+                        ? 'font-medium text-ink'
                         : locked
-                          ? 'text-ink/55 hover:bg-ink/[0.05] hover:text-ink'
-                          : 'text-ink/70 hover:bg-ink/[0.05] hover:text-ink'
+                          ? 'text-ink/45 hover:bg-porcelain/60 hover:text-ink'
+                          : 'text-ink/70 hover:bg-porcelain/60 hover:text-ink'
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
+                      {isActive ? (
+                        <span
+                          aria-hidden
+                          className="absolute left-0 top-2.5 bottom-2.5 w-px bg-gilt"
+                        />
+                      ) : null}
                       <Icon
                         className={cn(
                           'h-4 w-4 flex-shrink-0 stroke-[1.25]',
-                          isActive ? 'text-parchment' : 'text-slate group-hover:text-ink'
+                          isActive ? 'text-ink' : 'text-slate group-hover:text-ink'
                         )}
                       />
-                      <span className="flex-1">{label}</span>
+                      <span className="flex-1 tracking-[-0.01em]">{label}</span>
                     </>
                   )}
                 </NavLink>
@@ -100,7 +150,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </ul>
       </nav>
 
-      <div className="border-t border-border p-3">
+      <div className="border-t border-border px-3 py-4">
         <AccountMenu
           displayName={displayName}
           email={user?.email}
@@ -117,8 +167,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function CapitalMarketsSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const { user } = useAuth();
-  const tierLabel = membershipBadgeLabel(user);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -126,23 +174,19 @@ export function CapitalMarketsSidebar() {
 
   return (
     <>
-      <aside className="hidden h-screen w-[240px] flex-shrink-0 lg:flex">
+      <aside className="hidden h-screen w-[252px] flex-shrink-0 lg:flex">
         <SidebarContent />
       </aside>
 
       <div className="lg:hidden">
-        <div className="fixed left-0 right-0 top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-parchment px-4">
-          <Link to="/dashboard" className="flex items-center gap-2">
-            <span className="font-display text-[22px] leading-none text-ink">Pier</span>
-            <span className="rounded-[2px] bg-gilt px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-ink">
-              {tierLabel}
-            </span>
-          </Link>
+        <div className="fixed left-0 right-0 top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-paper px-4">
+          <BrandLockup compact />
           <button
             type="button"
             onClick={() => setMobileOpen((open) => !open)}
-            className="flex h-9 w-9 items-center justify-center rounded-pier-md border border-border text-ink"
-            aria-label="Open navigation"
+            className="flex h-10 w-10 items-center justify-center rounded-pier border border-border text-ink"
+            aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>

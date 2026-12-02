@@ -499,7 +499,7 @@ export default function CapitalProfilePage() {
     <PageFrame>
       <div className="mb-8 lg:mb-10">
         <p className="eyebrow mb-2">Settings</p>
-        <h1 className="font-display text-[40px] leading-[1.05] tracking-[-0.02em] text-ink">
+        <h1 className="page-title">
           {sectionMeta.title}
         </h1>
         <p className="mt-3 max-w-2xl text-[15px] text-slate">{sectionMeta.description}</p>

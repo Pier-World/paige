@@ -23,9 +23,10 @@ test('Deal Flow sorts Closing Soon before Open, then Closed', () => {
   );
 });
 
-test('Deal Flow introduces exclusive Vestera access before opportunities', () => {
+test('Deal Flow introduces Vestera relationship before opportunities', () => {
   const src = readFileSync(join(root, 'src/pages/capital-markets/DealsPage.tsx'), 'utf8');
-  assert.match(src, /Exclusive access to Vestera Capital Partners deals/);
+  assert.match(src, /Selected opportunities/);
+  assert.match(src, /Vestera\s+Capital Partners/);
 });
 
 test('Standard previews keep performance and terms off the client', () => {

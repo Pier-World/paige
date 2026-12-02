@@ -23,7 +23,7 @@ export function CapitalMarketsLayout() {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-parchment">
+    <div className="flex h-screen overflow-hidden bg-background">
       <CapitalMarketsSidebar />
       <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-14 lg:pt-0">
         <Suspense

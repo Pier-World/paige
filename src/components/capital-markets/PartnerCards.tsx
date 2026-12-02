@@ -3,7 +3,7 @@ import { ExternalLink, X } from 'lucide-react';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import type { CapitalPartner } from '../../lib/api/capitalMarkets';
 import { partnerAccessLabel } from '../../lib/partnerAccess';
-import { cn } from '../../lib/utils';
+import { cn, formatPartnerLocation } from '../../lib/utils';
 import { partnerCategoryLabels } from '../../pages/capital-markets/mockData';
 
 function displayWebsite(website: string) {
@@ -11,11 +11,17 @@ function displayWebsite(website: string) {
 }
 
 function locationLine(partner: CapitalPartner) {
-  return [partnerCategoryLabels[partner.category], partner.location].filter(Boolean).join(' · ');
+  return [partnerCategoryLabels[partner.category], formatPartnerLocation(partner.location)]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function summaryLine(partner: CapitalPartner) {
-  return partner.description.trim() || partner.benefit.trim();
+  return partner.benefit.trim() || partner.description.trim();
+}
+
+function benefitLine(partner: CapitalPartner) {
+  return partner.benefit.trim();
 }
 
 function showVisitLink(partner: CapitalPartner) {
@@ -39,23 +45,33 @@ function trackPartnerCta(event: { stopPropagation(): void }, partner: CapitalPar
 
 function PartnerCover({ src, ratioClass }: { src: string; ratioClass: string }) {
   return (
-    <div className={cn('relative w-full shrink-0 overflow-hidden bg-parchment', ratioClass)}>
-      {src ? (
-        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
-      ) : null}
+    <div className={cn('relative w-full shrink-0 overflow-hidden bg-paper', ratioClass)}>
+      {src ? <img src={src} alt="" className="img-partner" loading="lazy" /> : null}
     </div>
   );
 }
 
 function PierPlusMark() {
   return (
-    <span className="inline-flex h-5 shrink-0 items-center font-display text-[15px] leading-none tracking-[-0.03em] text-ink">
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-ink"
+      title="Pier+ privilege"
+    >
+      <span className="h-px w-2.5 bg-gilt" aria-hidden />
       Pier+
     </span>
   );
 }
 
-function PartnerActions({ partner, stacked = false }: { partner: CapitalPartner; stacked?: boolean }) {
+function PartnerActions({
+  partner,
+  stacked = false,
+  emphasis = 'solid',
+}: {
+  partner: CapitalPartner;
+  stacked?: boolean;
+  emphasis?: 'solid' | 'text';
+}) {
   const visit = showVisitLink(partner) ? (
     <a
       href={partner.website}
@@ -63,8 +79,8 @@ function PartnerActions({ partner, stacked = false }: { partner: CapitalPartner;
       rel="noreferrer"
       onClick={(event) => event.stopPropagation()}
       className={cn(
-        'inline-flex items-center justify-center gap-1 text-[12px] text-slate hover:text-ink',
-        stacked && 'h-9 rounded-[6px] border border-border bg-surface text-ink hover:border-ink/30'
+        'inline-flex items-center justify-center gap-1 text-[12px] text-slate underline-offset-4 hover:text-ink hover:underline',
+        stacked && 'h-9'
       )}
     >
       Visit site
@@ -72,21 +88,36 @@ function PartnerActions({ partner, stacked = false }: { partner: CapitalPartner;
     </a>
   ) : null;
 
-  const primary = (
-    <a
-      href={partner.ctaHref}
-      target={partner.ctaExternal ? '_blank' : undefined}
-      rel={partner.ctaExternal ? 'noreferrer' : undefined}
-      onClick={(event) => trackPartnerCta(event, partner)}
-      className={cn(
-        'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-ink bg-ink px-3.5 text-[12px] text-parchment hover:bg-ink/90',
-        stacked && 'h-9 w-full'
-      )}
-    >
-      {partner.ctaLabel}
-      {partner.ctaExternal ? <ExternalLink className="h-3 w-3" /> : null}
-    </a>
-  );
+  const primary =
+    emphasis === 'text' ? (
+      <a
+        href={partner.ctaHref}
+        target={partner.ctaExternal ? '_blank' : undefined}
+        rel={partner.ctaExternal ? 'noreferrer' : undefined}
+        onClick={(event) => trackPartnerCta(event, partner)}
+        className={cn(
+          'inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-ink underline-offset-4 hover:underline',
+          stacked && 'h-9'
+        )}
+      >
+        {partner.ctaLabel}
+        {partner.ctaExternal ? <ExternalLink className="h-3.5 w-3.5 opacity-70" /> : <span aria-hidden>→</span>}
+      </a>
+    ) : (
+      <a
+        href={partner.ctaHref}
+        target={partner.ctaExternal ? '_blank' : undefined}
+        rel={partner.ctaExternal ? 'noreferrer' : undefined}
+        onClick={(event) => trackPartnerCta(event, partner)}
+        className={cn(
+          'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-pier border border-ink bg-ink px-3.5 text-[12px] text-parchment hover:bg-ink/90',
+          stacked && 'h-9 w-full'
+        )}
+      >
+        {partner.ctaLabel}
+        {partner.ctaExternal ? <ExternalLink className="h-3 w-3" /> : null}
+      </a>
+    );
 
   return (
     <div className={cn('flex items-center gap-4', stacked && 'flex-col items-stretch gap-2')}>
@@ -131,6 +162,7 @@ function SelectableSurface({
 
 export function FeaturedPartnerCard({ partner, onSelect }: PartnerSelectProps) {
   const accessLabel = partnerAccessLabel(partner.minimumLevel);
+  const benefit = benefitLine(partner);
   const offer = summaryLine(partner);
   const meta = locationLine(partner);
 
@@ -138,20 +170,31 @@ export function FeaturedPartnerCard({ partner, onSelect }: PartnerSelectProps) {
     <SelectableSurface
       partner={partner}
       onSelect={onSelect}
-      className="flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[4px] border border-border bg-surface transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none"
+      className="flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-pier border border-border/80 bg-card transition-colors hover:border-ink/25 focus:border-ink/40 focus:outline-none"
     >
-      <PartnerCover src={partner.imageUrl} ratioClass="aspect-[16/9]" />
-      <div className="flex flex-1 flex-col p-5">
-        <div className="flex items-center justify-between gap-4">
+      <PartnerCover src={partner.imageUrl} ratioClass="aspect-[3/2]" />
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
           <p className="eyebrow">{meta || 'Partner'}</p>
           {accessLabel ? <PierPlusMark /> : null}
         </div>
-        <h2 className="mt-3 line-clamp-2 min-h-[2.1em] font-display text-[26px] leading-[1.05] tracking-[-0.02em] text-ink">
+        <h2 className="font-display text-[22px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[24px]">
           {partner.name}
         </h2>
-        <p className="mt-3 line-clamp-2 min-h-[2.75em] text-[14px] leading-snug text-ink">{offer}</p>
-        <div className="mt-auto flex justify-end pt-5">
-          <PartnerActions partner={partner} />
+        {benefit ? (
+          <>
+            <p className="text-[14px] leading-snug text-ink">{benefit}</p>
+            {partner.description.trim() && partner.description.trim() !== benefit ? (
+              <p className="line-clamp-2 text-[13px] leading-snug text-slate">
+                {partner.description}
+              </p>
+            ) : null}
+          </>
+        ) : offer ? (
+          <p className="line-clamp-3 text-[14px] leading-snug text-slate">{offer}</p>
+        ) : null}
+        <div className="mt-auto flex justify-end border-t border-border/70 pt-3">
+          <PartnerActions partner={partner} emphasis="text" />
         </div>
       </div>
     </SelectableSurface>
@@ -160,6 +203,7 @@ export function FeaturedPartnerCard({ partner, onSelect }: PartnerSelectProps) {
 
 export function PartnerListRow({ partner, onSelect }: PartnerSelectProps) {
   const accessLabel = partnerAccessLabel(partner.minimumLevel);
+  const benefit = benefitLine(partner);
   const offer = summaryLine(partner);
   const meta = locationLine(partner);
 
@@ -167,27 +211,33 @@ export function PartnerListRow({ partner, onSelect }: PartnerSelectProps) {
     <SelectableSurface
       partner={partner}
       onSelect={onSelect}
-      className="flex w-full min-w-0 cursor-pointer flex-col gap-4 rounded-[4px] border border-border bg-surface p-4 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none sm:flex-row sm:items-center sm:gap-5 sm:px-5"
+      className="flex w-full min-w-0 cursor-pointer flex-col gap-3 border-b border-border py-4 transition-colors hover:bg-paper/40 focus:bg-paper/50 focus:outline-none sm:flex-row sm:items-center sm:gap-5"
     >
       <div className="flex min-w-0 flex-1 items-center gap-4">
         {partner.imageUrl ? (
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[3px] bg-parchment">
-            <img src={partner.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-pier bg-paper">
+            <img src={partner.imageUrl} alt="" className="img-partner" loading="lazy" />
           </div>
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[22px] leading-none tracking-[-0.02em] text-ink">{partner.name}</p>
+          <p className="font-display text-[20px] leading-none tracking-[-0.02em] text-ink sm:text-[22px]">
+            {partner.name}
+          </p>
           {meta || accessLabel ? (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              {meta ? <p className="eyebrow">{meta}</p> : null}
+              {meta ? <p className="text-[12px] text-slate">{meta}</p> : null}
               {accessLabel ? <PierPlusMark /> : null}
             </div>
           ) : null}
-          {offer ? <p className="mt-2 line-clamp-2 text-[13px] leading-snug text-slate sm:line-clamp-1">{offer}</p> : null}
+          {benefit || offer ? (
+            <p className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-ink sm:line-clamp-1">
+              {benefit || offer}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0 sm:flex-nowrap">
-        <PartnerActions partner={partner} />
+        <PartnerActions partner={partner} emphasis="text" />
       </div>
     </SelectableSurface>
   );
@@ -215,7 +265,7 @@ export function PartnerDetailModal({ partner, onClose }: PartnerDetailModalProps
         role="dialog"
         aria-modal="true"
         aria-labelledby="partner-detail-title"
-        className="mx-auto w-full max-w-3xl overflow-hidden rounded-pier-md border border-border bg-surface shadow-2xl"
+        className="mx-auto w-full max-w-3xl overflow-hidden rounded-pier-md border border-border bg-card shadow-modal"
         onClick={(event) => event.stopPropagation()}
       >
         {partner.imageUrl ? <PartnerCover src={partner.imageUrl} ratioClass="aspect-[16/7]" /> : null}

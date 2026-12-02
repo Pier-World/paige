@@ -32,9 +32,13 @@ const categorySortOrder: PartnerCategory[] = [
   'restaurants',
 ];
 
+/** Visible by default; remaining categories under All categories. Based on existing taxonomy order. */
+const PRIMARY_VISIBLE = 5;
+
 export default function PartnersPage() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | PartnerCategory>('all');
   const [search, setSearch] = useState('');
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [selectedPartner, setSelectedPartner] = useState<CapitalPartner | null>(null);
   const loaded = useCapitalLoad(
     'partners',
@@ -60,6 +64,19 @@ export default function PartnersPage() {
     return ['all', ...categories];
   }, [partners]);
 
+  const visibleCategories = useMemo(() => {
+    if (showAllCategories || categoryFilters.length <= PRIMARY_VISIBLE + 1) {
+      return categoryFilters;
+    }
+    const primary = categoryFilters.slice(0, PRIMARY_VISIBLE + 1);
+    if (categoryFilter !== 'all' && !primary.includes(categoryFilter)) {
+      return [...primary, categoryFilter];
+    }
+    return primary;
+  }, [categoryFilters, showAllCategories, categoryFilter]);
+
+  const hiddenCount = Math.max(0, categoryFilters.length - visibleCategories.length);
+
   const filtered = useMemo(() => {
     return partners.filter((partner) => {
       if (categoryFilter !== 'all' && partner.category !== categoryFilter) return false;
@@ -73,7 +90,9 @@ export default function PartnersPage() {
         partner.minimumLevel,
         partnerAccessLabel(partner.minimumLevel) ?? '',
         partner.redemptionInstructions,
-      ].join(' ').toLowerCase();
+      ]
+        .join(' ')
+        .toLowerCase();
       return haystack.includes(query);
     });
   }, [partners, categoryFilter, query]);
@@ -91,48 +110,58 @@ export default function PartnersPage() {
 
   return (
     <PageFrame>
-      <div className="mb-10">
-        <p className="eyebrow mb-2">Partners</p>
-        <h1 className="font-display text-[40px] leading-[1.05] tracking-[-0.02em] text-ink">
-          Member partners.
-        </h1>
-        <p className="mt-3 max-w-2xl text-[15px] text-slate">
-          Preferred access and redemption paths across the Pier network.
+      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
+        <p className="eyebrow mb-2">Member privileges</p>
+        <h1 className="page-title">Partner network.</h1>
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
+          Privileges and preferred access across the Pier network.
         </p>
-        <div className="gilt-rule mt-6 w-12" />
-      </div>
+      </header>
 
       {loading ? <LoadingState label="Loading partners" variant="cards" /> : null}
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
       {!loading && !error ? (
         <>
-          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-2">
-              {categoryFilters.map((cat) => (
-                <Chip
-                  key={cat}
-                  active={categoryFilter === cat}
-                  onClick={() => setCategoryFilter(cat)}
-                >
-                  {cat === 'all' ? 'All' : partnerCategoryLabels[cat] ?? cat}
-                </Chip>
-              ))}
-            </div>
+          <div
+            className="mb-8 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-3"
+            role="group"
+            aria-label="Partner discovery"
+          >
+            {visibleCategories.map((cat) => (
+              <Chip
+                key={cat}
+                active={categoryFilter === cat}
+                onClick={() => setCategoryFilter(cat)}
+              >
+                {cat === 'all' ? 'All' : partnerCategoryLabels[cat] ?? cat}
+              </Chip>
+            ))}
+            {hiddenCount > 0 ? (
+              <button type="button" onClick={() => setShowAllCategories(true)} className="chip">
+                All categories
+              </button>
+            ) : null}
+            {showAllCategories && categoryFilters.length > PRIMARY_VISIBLE + 1 ? (
+              <button type="button" onClick={() => setShowAllCategories(false)} className="chip">
+                Fewer
+              </button>
+            ) : null}
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search partners..."
-              className="h-9 w-full max-w-xs rounded-pier-md border border-border bg-surface px-3 text-[13px] text-ink placeholder:text-slate focus:border-ink focus:outline-none"
+              placeholder="Search partners"
+              aria-label="Search partners"
+              className="ml-auto h-9 w-full min-w-[12rem] border-0 border-b border-border bg-transparent px-0 text-[13px] text-ink placeholder:text-slate focus:border-ink/50 focus:outline-none sm:w-48 sm:flex-none"
             />
           </div>
 
           <section className="mb-12">
-            <p className="eyebrow mb-5">Featured partners</p>
+            <p className="eyebrow mb-4">From our partner network</p>
             {featured.length === 0 ? (
               <EmptyState title="No featured partners match." description="Adjust filters or search." />
             ) : (
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {featured.map((partner) => (
                   <FeaturedPartnerCard key={partner.id} partner={partner} onSelect={setSelectedPartner} />
                 ))}
@@ -141,11 +170,11 @@ export default function PartnersPage() {
           </section>
 
           <section>
-            <p className="eyebrow mb-5">All partners</p>
+            <p className="eyebrow mb-4">All partners</p>
             {regular.length === 0 ? (
               <EmptyState title="No additional partners." description="Try a different filter or search term." />
             ) : (
-              <div className="grid grid-cols-1 gap-2">
+              <div className="border-t border-border">
                 {regular.map((partner) => (
                   <PartnerListRow
                     key={partner.id}

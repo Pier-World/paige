@@ -21,7 +21,7 @@ const variantClasses: Record<BadgeVariant, string> = {
   default: 'bg-ink text-parchment',
   members: 'bg-gilt text-ink',
   open: 'bg-ledger text-parchment',
-  closing: 'bg-gilt text-ink',
+  closing: 'bg-ink text-parchment',
   closed: 'bg-ink/10 text-slate',
   pending: 'bg-midnight text-parchment',
   muted: 'bg-border text-slate',

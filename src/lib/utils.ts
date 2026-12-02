@@ -24,17 +24,34 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 export function formatCurrency(amount: number, currency = 'USD', compact = false): string {
+  const code = (currency || 'USD').toUpperCase();
   if (compact) {
-    if (amount >= 1_000_000_000) return `${currency} ${(amount / 1_000_000_000).toFixed(1)}B`;
-    if (amount >= 1_000_000) return `${currency} ${(amount / 1_000_000).toFixed(1)}M`;
-    if (amount >= 1_000) return `${currency} ${(amount / 1_000).toFixed(1)}K`;
+    if (amount >= 1_000_000_000) return `${code} ${(amount / 1_000_000_000).toFixed(1)}B`;
+    if (amount >= 1_000_000) return `${code} ${(amount / 1_000_000).toFixed(1)}M`;
+    if (amount >= 1_000) return `${code} ${(amount / 1_000).toFixed(1)}K`;
+    return `${code} ${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
   }
 
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${code} ${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+  }
+}
+
+/** Normalize partner city labels for display without inventing locations. */
+export function formatPartnerLocation(location: string): string {
+  const trimmed = location.trim();
+  if (!trimmed) return '';
+  const key = trimmed.toLowerCase();
+  if (key === 'new york city' || key === 'nyc' || key === 'new york, ny') return 'New York';
+  if (key === 'san francisco, ca' || key === 'sf') return 'San Francisco';
+  if (key === 'los angeles, ca' || key === 'la') return 'Los Angeles';
+  return trimmed;
 }
 
 export function formatPercent(value: number, decimals = 2): string {
@@ -140,6 +157,8 @@ function getEventTimeZone(city?: string): EventTimeZone | undefined {
     'new york': { timeZone: 'America/New_York', label: 'ET' },
     'new york city': { timeZone: 'America/New_York', label: 'ET' },
     london: { timeZone: 'Europe/London' },
+    miami: { timeZone: 'America/New_York', label: 'ET' },
+    'miami beach': { timeZone: 'America/New_York', label: 'ET' },
     'san francisco': { timeZone: 'America/Los_Angeles', label: 'PT' },
     'shelter island': { timeZone: 'America/New_York', label: 'ET' },
   };

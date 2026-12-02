@@ -58,8 +58,8 @@ export function AccountMenu({
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'flex w-full items-center gap-3 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-ink/[0.05]',
-          (open || onProfile) && 'bg-ink/[0.05]'
+          'flex w-full items-center gap-3 rounded-pier px-3 py-2 text-left transition-colors duration-150 hover:bg-ink/[0.04]',
+          (open || onProfile) && 'bg-ink/[0.04]'
         )}
       >
         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-midnight text-[12px] font-medium text-parchment">
@@ -82,7 +82,7 @@ export function AccountMenu({
           id={menuId}
           role="menu"
           aria-label="Account"
-          className="absolute bottom-full left-0 right-0 z-20 mb-1 overflow-hidden rounded-[8px] border border-border bg-surface py-1 shadow-card"
+          className="absolute bottom-full left-0 right-0 z-20 mb-1 overflow-hidden rounded-pier-md border border-border bg-card py-1 shadow-modal"
         >
           <div className="border-b border-border px-3 py-2.5">
             <p className="truncate text-[13px] font-medium text-ink">{displayName}</p>
@@ -100,7 +100,7 @@ export function AccountMenu({
                   onNavigate?.();
                 }}
                 className={cn(
-                  'block px-3 py-2 text-[13px] transition-colors hover:bg-parchment',
+                  'block px-3 py-2 text-[13px] transition-colors duration-150 hover:bg-paper',
                   active ? 'text-ink' : 'text-ink/75'
                 )}
               >
@@ -115,7 +115,7 @@ export function AccountMenu({
               setOpen(false);
               void onSignOut();
             }}
-            className="mt-1 flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[13px] text-slate transition-colors hover:bg-parchment hover:text-ink"
+            className="mt-1 flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[13px] text-slate transition-colors duration-150 hover:bg-paper hover:text-ink"
           >
             <LogOut className="h-3.5 w-3.5 stroke-[1.25]" />
             Sign out
