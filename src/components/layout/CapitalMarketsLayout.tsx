@@ -1,7 +1,9 @@
-import { useEffect, Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { CapitalMarketsSidebar } from './CapitalMarketsSidebar';
+import { PageTransition } from '../motion/PageTransition';
 import { LoadingState } from '../../pages/capital-markets/PageStates';
+import { Suspense } from 'react';
 
 function warmCapitalRoutes() {
   void import('../../pages/capital-markets/DashboardPage');
@@ -13,6 +15,11 @@ function warmCapitalRoutes() {
 }
 
 export function CapitalMarketsLayout() {
+  const location = useLocation();
+  const [suppressEnter, setSuppressEnter] = useState(
+    () => (location.state as { fromOnboarding?: boolean } | null)?.fromOnboarding === true
+  );
+
   useEffect(() => {
     const idleId = window.requestIdleCallback?.(warmCapitalRoutes);
     const timerId = idleId === undefined ? window.setTimeout(warmCapitalRoutes, 250) : undefined;
@@ -21,6 +28,16 @@ export function CapitalMarketsLayout() {
       if (timerId !== undefined) window.clearTimeout(timerId);
     };
   }, []);
+
+  useEffect(() => {
+    if ((location.state as { fromOnboarding?: boolean } | null)?.fromOnboarding) {
+      setSuppressEnter(true);
+      return;
+    }
+    if (suppressEnter && location.pathname !== '/dashboard') {
+      setSuppressEnter(false);
+    }
+  }, [location.pathname, location.state, suppressEnter]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -38,7 +55,9 @@ export function CapitalMarketsLayout() {
             </div>
           }
         >
-          <Outlet />
+          <PageTransition suppressEnter={suppressEnter}>
+            <Outlet />
+          </PageTransition>
         </Suspense>
       </main>
     </div>

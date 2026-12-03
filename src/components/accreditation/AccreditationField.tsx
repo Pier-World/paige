@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -10,18 +11,21 @@ import {
   isAccreditationDraftComplete,
   readAccreditation,
 } from '../../lib/accreditation';
+import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import type { AccreditationDraft } from '../../types/onboarding';
 import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
 import { AccreditationForm } from './AccreditationForm';
 
 function AccreditationDialog({
+  open,
   initial,
   saving,
   error,
   onClose,
   onConfirm,
 }: {
+  open: boolean;
   initial: AccreditationDraft;
   saving: boolean;
   error: string | null;
@@ -32,12 +36,20 @@ function AccreditationDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const savingRef = useRef(saving);
+  const reduce = useReducedMotion();
   const [draft, setDraft] = useState(initial);
   const canConfirm = isAccreditationDraftComplete(draft);
   onCloseRef.current = onClose;
   savingRef.current = saving;
 
   useEffect(() => {
+    if (open) setDraft(initial);
+    // Reset draft only when the dialog opens, not on every parent render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     panelRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -49,17 +61,30 @@ function AccreditationDialog({
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [open]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-ink/70 backdrop-blur-sm">
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="accreditation-dialog"
+          className="fixed inset-0 z-[70] overflow-y-auto bg-ink/70 backdrop-blur-sm"
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{
+            duration: reduce ? 0 : MOTION.overlay,
+            ease: EASE_HOUSE,
+            exit: { duration: reduce ? 0 : MOTION.overlayExit },
+          }}
+        >
       <div
         className="flex min-h-full items-center justify-center px-4 py-8"
         onClick={() => {
           if (!saving) onClose();
         }}
       >
-        <div
+        <motion.div
           ref={panelRef}
           role="dialog"
           aria-modal="true"
@@ -67,6 +92,14 @@ function AccreditationDialog({
           tabIndex={-1}
           className="w-full max-w-lg rounded-pier-md border border-border bg-card p-6 shadow-modal outline-none sm:p-8"
           onClick={(event) => event.stopPropagation()}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 4 }}
+          transition={{
+            duration: reduce ? 0 : MOTION.overlay,
+            ease: EASE_ENTER,
+            exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+          }}
         >
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
@@ -109,9 +142,11 @@ function AccreditationDialog({
               Cancel
             </Button>
           </div>
-        </div>
+        </motion.div>
       </div>
-    </div>,
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body
   );
 }
@@ -225,17 +260,16 @@ export function AccreditationField({ className }: { className?: string }) {
         </>
       )}
 
-      {open ? (
-        <AccreditationDialog
-          initial={draftFromAccreditation(record)}
-          saving={saving}
-          error={error}
-          onClose={() => {
-            if (!saving) setOpen(false);
-          }}
-          onConfirm={(draft) => void confirm(draft)}
-        />
-      ) : null}
+      <AccreditationDialog
+        open={open}
+        initial={draftFromAccreditation(record)}
+        saving={saving}
+        error={error}
+        onClose={() => {
+          if (!saving) setOpen(false);
+        }}
+        onConfirm={(draft) => void confirm(draft)}
+      />
     </div>
   );
 }

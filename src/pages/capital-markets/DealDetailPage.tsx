@@ -30,6 +30,7 @@ export default function DealDetailPage() {
   const [requestError, setRequestError] = useState<string | null>(null);
   const [openingDocumentId, setOpeningDocumentId] = useState<string | null>(null);
   const [fundGateOpen, setFundGateOpen] = useState(false);
+  const [dataRoomStarted, setDataRoomStarted] = useState(false);
   const loaded = useCapitalLoad(
     id ? `deal:${id}:${pierPlus ? 'plus' : 'preview'}` : 'deal:missing',
     async () => {
@@ -240,15 +241,23 @@ export default function DealDetailPage() {
             >
               {isFund ? 'View fund' : 'View opportunity'}
             </button>
+          ) : dataRoomStarted ? (
+            <p
+              role="status"
+              className="flex h-11 w-full items-center justify-center rounded-pier-md border border-border bg-paper px-5 text-[14px] font-medium text-ink transition-opacity duration-150"
+            >
+              Data room request started
+            </p>
           ) : (
             <a
               href={dataRoomMailto(displayTitle)}
-              onClick={() =>
+              onClick={() => {
                 captureAnalytics(ANALYTICS_EVENTS.dealDataRoomRequested, {
                   deal_id: deal.databaseId,
                   deal_type: deal.type,
-                })
-              }
+                });
+                setDataRoomStarted(true);
+              }}
               className="inline-flex h-11 w-full select-none items-center justify-center gap-2 rounded-pier-md border border-ink bg-ink px-5 text-[14px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
             >
               Request data room

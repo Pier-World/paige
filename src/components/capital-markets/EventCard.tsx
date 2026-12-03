@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, ExternalLink, MapPin } from 'lucide-react';
 import { Badge } from '../ui/Badge';
+import { FadeImage } from '../motion/FadeImage';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import type { CapitalEvent, CapitalEventRsvp } from '../../lib/api/capitalMarkets';
 import { conciergeMailto } from '../../lib/conciergeMailto';
@@ -40,7 +41,7 @@ function EventCoverImage({
   onError: () => void;
 }) {
   return (
-    <img
+    <FadeImage
       src={src}
       alt=""
       className={cn('img-editorial', className)}
@@ -108,6 +109,8 @@ function RegisterAction({
   hasExternalRegister: boolean;
   fullWidth?: boolean;
 }) {
+  const [mailStarted, setMailStarted] = useState(false);
+
   if (rsvp?.status === 'confirmed' || rsvp?.status === 'attended' || event.registered) {
     return (
       <div
@@ -131,6 +134,20 @@ function RegisterAction({
         )}
       >
         {rsvpLabel}
+      </div>
+    );
+  }
+
+  if (mailStarted) {
+    return (
+      <div
+        className={cn(
+          'rounded-pier border border-border bg-paper px-3 py-2 text-[13px] font-medium text-ink transition-opacity duration-150',
+          fullWidth && 'w-full text-center'
+        )}
+        role="status"
+      >
+        RSVP request started
       </div>
     );
   }
@@ -160,13 +177,14 @@ function RegisterAction({
     <a
       href={getEventInviteHref(event)}
       className={cn(actionLinkClass, fullWidth && 'w-full')}
-      onClick={() =>
+      onClick={() => {
         captureAnalytics(ANALYTICS_EVENTS.eventRsvpClicked, {
           event_id: event.databaseId,
           event_type: event.type,
           channel: 'mailto',
-        })
-      }
+        });
+        setMailStarted(true);
+      }}
     >
       {registerLabel}
     </a>

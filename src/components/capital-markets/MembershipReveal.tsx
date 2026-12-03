@@ -3,10 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 const ENTER_MS = 2400;
 const LEAVE_MS = 700;
 
-export function MembershipReveal({ onComplete }: { onComplete: () => void }) {
+export function MembershipReveal({
+  onComplete,
+  onLeaving,
+}: {
+  onComplete: () => void;
+  /** Fires when the veil begins to clear so Overview can resolve underneath. */
+  onLeaving?: () => void;
+}) {
   const [leaving, setLeaving] = useState(false);
   const onCompleteRef = useRef(onComplete);
+  const onLeavingRef = useRef(onLeaving);
   onCompleteRef.current = onComplete;
+  onLeavingRef.current = onLeaving;
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,6 +25,7 @@ export function MembershipReveal({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     if (!leaving) return undefined;
+    onLeavingRef.current?.();
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const leave = window.setTimeout(() => onCompleteRef.current(), reduce ? 0 : LEAVE_MS);
     return () => window.clearTimeout(leave);

@@ -1,10 +1,14 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ExternalLink, X } from 'lucide-react';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import type { CapitalPartner } from '../../lib/api/capitalMarkets';
+import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import { partnerAccessLabel } from '../../lib/partnerAccess';
 import { cn, formatPartnerLocation } from '../../lib/utils';
 import { partnerCategoryLabels } from '../../pages/capital-markets/mockData';
+import { FadeImage } from '../motion/FadeImage';
 
 function displayWebsite(website: string) {
   return website.replace(/^https?:\/\//, '').replace(/\/$/, '') || 'Website';
@@ -46,7 +50,7 @@ function trackPartnerCta(event: { stopPropagation(): void }, partner: CapitalPar
 function PartnerCover({ src, ratioClass }: { src: string; ratioClass: string }) {
   return (
     <div className={cn('relative w-full shrink-0 overflow-hidden bg-paper', ratioClass)}>
-      {src ? <img src={src} alt="" className="img-partner" loading="lazy" /> : null}
+      {src ? <FadeImage src={src} alt="" className="img-partner" loading="lazy" /> : null}
     </div>
   );
 }
@@ -249,87 +253,119 @@ type PartnerDetailModalProps = {
 };
 
 export function PartnerDetailModal({ partner, onClose }: PartnerDetailModalProps) {
-  if (!partner) return null;
+  const reduce = useReducedMotion();
+  const accessLabel = partner ? partnerAccessLabel(partner.minimumLevel) : null;
+  const meta = partner ? locationLine(partner) : '';
+  const description = partner?.description.trim() ?? '';
+  const benefits = partner?.benefits.map((benefit) => benefit.trim()).filter(Boolean) ?? [];
+  const showOverview =
+    Boolean(description) && !(benefits.length === 1 && benefits[0] === description);
+  const tagline = partner?.tagline.trim() ?? '';
+  const showTagline =
+    Boolean(tagline) && tagline !== description && tagline !== partner?.benefit.trim();
 
-  const accessLabel = partnerAccessLabel(partner.minimumLevel);
-  const meta = locationLine(partner);
-  const description = partner.description.trim();
-  const benefits = partner.benefits.map((benefit) => benefit.trim()).filter(Boolean);
-  const showOverview = Boolean(description) && !(benefits.length === 1 && benefits[0] === description);
-  const tagline = partner.tagline.trim();
-  const showTagline = Boolean(tagline) && tagline !== description && tagline !== partner.benefit.trim();
+  return createPortal(
+    <AnimatePresence>
+      {partner ? (
+        <motion.div
+          key={partner.id}
+          className="fixed inset-0 z-50 overflow-y-auto bg-ink/70 px-4 py-8 backdrop-blur-sm"
+          onClick={onClose}
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{
+            duration: reduce ? 0 : MOTION.overlay,
+            ease: EASE_HOUSE,
+            exit: { duration: reduce ? 0 : MOTION.overlayExit },
+          }}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="partner-detail-title"
+            className="mx-auto w-full max-w-3xl overflow-hidden rounded-pier-md border border-border bg-card shadow-modal"
+            onClick={(event) => event.stopPropagation()}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{
+              duration: reduce ? 0 : MOTION.overlay,
+              ease: EASE_ENTER,
+              exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+            }}
+          >
+            {partner.imageUrl ? <PartnerCover src={partner.imageUrl} ratioClass="aspect-[16/7]" /> : null}
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/70 px-4 py-8 backdrop-blur-sm" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="partner-detail-title"
-        className="mx-auto w-full max-w-3xl overflow-hidden rounded-pier-md border border-border bg-card shadow-modal"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {partner.imageUrl ? <PartnerCover src={partner.imageUrl} ratioClass="aspect-[16/7]" /> : null}
-
-        <div className="p-6 sm:p-8">
-          <div className="mb-6">
-            <div className="flex items-center justify-between gap-4">
-              <p className="eyebrow">{meta || 'Partner'}</p>
-              <div className="flex shrink-0 items-center gap-3">
-                {accessLabel ? <PierPlusMark /> : null}
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-slate hover:border-ink/30 hover:text-ink"
-                  aria-label="Close partner details"
+            <div className="p-6 sm:p-8">
+              <div className="mb-6">
+                <div className="flex items-center justify-between gap-4">
+                  <p className="eyebrow">{meta || 'Partner'}</p>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {accessLabel ? <PierPlusMark /> : null}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-slate hover:border-ink/30 hover:text-ink"
+                      aria-label="Close partner details"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <h2
+                  id="partner-detail-title"
+                  className="mt-3 max-w-xl font-display text-[36px] leading-[0.95] tracking-[-0.02em] text-ink"
                 >
-                  <X className="h-4 w-4" />
-                </button>
+                  {partner.name}
+                </h2>
+              </div>
+
+              <div className="grid gap-8 lg:grid-cols-[1fr_240px]">
+                <div className="space-y-6">
+                  {showOverview ? (
+                    <p className="text-[15px] leading-relaxed text-ink">{description}</p>
+                  ) : null}
+
+                  {showTagline ? (
+                    <p className="text-[14px] leading-relaxed text-slate">{tagline}</p>
+                  ) : null}
+
+                  {benefits.length > 0 ? (
+                    <section>
+                      <p className="eyebrow mb-3">Included</p>
+                      <ul className="border-y border-border">
+                        {benefits.map((benefit) => (
+                          <li
+                            key={benefit}
+                            className="border-b border-border py-3 text-[14px] leading-relaxed text-ink last:border-b-0"
+                          >
+                            {benefit}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+                </div>
+
+                <aside className="h-fit rounded-[4px] border border-border bg-parchment p-4">
+                  <p className="eyebrow mb-2">How to redeem</p>
+                  <p className="text-[13px] leading-relaxed text-slate">
+                    {partner.redemptionInstructions || 'Contact the Pier team to redeem this benefit.'}
+                  </p>
+                  {partner.website ? (
+                    <p className="mt-3 text-[12px] text-ink">{displayWebsite(partner.website)}</p>
+                  ) : null}
+                  <div className="mt-4">
+                    <PartnerActions partner={partner} stacked />
+                  </div>
+                </aside>
               </div>
             </div>
-            <h2 id="partner-detail-title" className="mt-3 max-w-xl font-display text-[36px] leading-[0.95] tracking-[-0.02em] text-ink">
-              {partner.name}
-            </h2>
-          </div>
-
-          <div className="grid gap-8 lg:grid-cols-[1fr_240px]">
-            <div className="space-y-6">
-              {showOverview ? (
-                <p className="text-[15px] leading-relaxed text-ink">{description}</p>
-              ) : null}
-
-              {showTagline ? (
-                <p className="text-[14px] leading-relaxed text-slate">{tagline}</p>
-              ) : null}
-
-              {benefits.length > 0 ? (
-                <section>
-                  <p className="eyebrow mb-3">Included</p>
-                  <ul className="border-y border-border">
-                    {benefits.map((benefit) => (
-                      <li key={benefit} className="border-b border-border py-3 text-[14px] leading-relaxed text-ink last:border-b-0">
-                        {benefit}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-            </div>
-
-            <aside className="h-fit rounded-[4px] border border-border bg-parchment p-4">
-              <p className="eyebrow mb-2">How to redeem</p>
-              <p className="text-[13px] leading-relaxed text-slate">
-                {partner.redemptionInstructions || 'Contact the Pier team to redeem this benefit.'}
-              </p>
-              {partner.website ? (
-                <p className="mt-3 text-[12px] text-ink">{displayWebsite(partner.website)}</p>
-              ) : null}
-              <div className="mt-4">
-                <PartnerActions partner={partner} stacked />
-              </div>
-            </aside>
-          </div>
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
+    document.body
   );
 }

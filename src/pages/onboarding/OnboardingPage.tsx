@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { emptyAccreditationDraft, isAccreditationDraftComplete } from '../../lib/accreditation';
@@ -15,6 +16,7 @@ import {
   serializeOnboardingDraft,
 } from '../../lib/capitalOnboarding';
 import { resolveFullName } from '../../lib/memberName';
+import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import type { OnboardingData } from '../../types/onboarding';
 import { OnboardingShell } from './OnboardingShell';
 import { AccreditationStep } from './steps/AccreditationStep';
@@ -113,6 +115,7 @@ export default function OnboardingPage() {
     );
   const back = () => setCurrentStep((prev) => Math.max(prev - 1, 0));
 
+  const reduce = useReducedMotion();
   const onAccreditationStep = currentStep === ONBOARDING_STEP_COUNT - 1;
   const roleMissing = currentStep === 1 && !data.capitalRole;
   const accreditationMissing = onAccreditationStep && !isAccreditationDraftComplete(data.accreditation);
@@ -144,23 +147,39 @@ export default function OnboardingPage() {
       skipInFooter={onAccreditationStep}
       skipHint={currentStep === 0 ? 'You can finish in Profile anytime.' : undefined}
     >
-      {currentStep === 0 ? <WelcomeStep firstName={firstName} onNext={next} busy={busy} /> : null}
-      {currentStep === 1 ? (
-        <IdentityStep
-          data={data}
-          updateData={updateData}
-          onContinue={next}
-          continueDisabled={continueDisabled}
-        />
-      ) : null}
-      {currentStep === 2 ? <IntentStep data={data} updateData={updateData} /> : null}
-      {currentStep === 3 ? <PrivacyStep data={data} updateData={updateData} /> : null}
-      {currentStep === 4 ? (
-        <AccreditationStep
-          value={data.accreditation}
-          onChange={(accreditation) => updateData({ accreditation })}
-        />
-      ) : null}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={currentStep}
+          role="group"
+          aria-label={`Step ${currentStep + 1} of ${ONBOARDING_STEP_COUNT}`}
+          initial={reduce ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduce ? undefined : { opacity: 0, y: -4 }}
+          transition={{
+            duration: reduce ? 0 : MOTION.onboarding,
+            ease: EASE_ENTER,
+            exit: { duration: reduce ? 0 : MOTION.state, ease: EASE_HOUSE },
+          }}
+        >
+          {currentStep === 0 ? <WelcomeStep firstName={firstName} onNext={next} busy={busy} /> : null}
+          {currentStep === 1 ? (
+            <IdentityStep
+              data={data}
+              updateData={updateData}
+              onContinue={next}
+              continueDisabled={continueDisabled}
+            />
+          ) : null}
+          {currentStep === 2 ? <IntentStep data={data} updateData={updateData} /> : null}
+          {currentStep === 3 ? <PrivacyStep data={data} updateData={updateData} /> : null}
+          {currentStep === 4 ? (
+            <AccreditationStep
+              value={data.accreditation}
+              onChange={(accreditation) => updateData({ accreditation })}
+            />
+          ) : null}
+        </motion.div>
+      </AnimatePresence>
     </OnboardingShell>
   );
 }

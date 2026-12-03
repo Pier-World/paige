@@ -1,5 +1,12 @@
-import { useLayoutEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { useLocation, useNavigationType } from 'react-router-dom';
+import {
+  collectionRoot,
+  isCollectionIndex,
+  isDetailOf,
+  restoreMainScroll,
+  saveMainScroll,
+} from '../../lib/routeMemory';
 
 function scrollShellToTop() {
   const main = document.querySelector('main');
@@ -9,17 +16,48 @@ function scrollShellToTop() {
   document.body.scrollTop = 0;
 }
 
+/**
+ * Scroll policy for the capital shell:
+ * - Leaving a collection index for its detail → remember main scroll.
+ * - Returning to that collection (back/forward or detail→index) → restore.
+ * - Forward navigation to a new collection or unrelated page → reset.
+ * - Hash targets keep their own scroll behavior.
+ */
 export const ScrollToTop: React.FC = () => {
   const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPath = useRef(pathname);
 
   useLayoutEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
-    // Hash targets (events, profile sections) handle their own scroll.
+
+    const from = previousPath.current;
+    const to = pathname;
+    previousPath.current = to;
+
     if (hash) return;
+
+    const fromRoot = collectionRoot(from);
+    if (fromRoot && isCollectionIndex(from) && isDetailOf(to, fromRoot)) {
+      saveMainScroll(from);
+    }
+
+    const toRoot = collectionRoot(to);
+    const returningToCollection =
+      isCollectionIndex(to) &&
+      (navigationType === 'POP' ||
+        (toRoot != null && isDetailOf(from, toRoot)));
+
+    if (returningToCollection) {
+      const restored = restoreMainScroll(to);
+      if (!restored) scrollShellToTop();
+      return;
+    }
+
     scrollShellToTop();
-  }, [pathname, hash]);
+  }, [pathname, hash, navigationType]);
 
   return null;
 };

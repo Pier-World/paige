@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { Disclosure } from '../motion/Disclosure';
 import { cn } from '../../lib/utils';
 
 export type OrientedStepState = 'done' | 'open' | 'pending';
@@ -106,7 +107,7 @@ export function GetOrientedCard({
         </div>
       </div>
 
-      {expanded ? (
+      <Disclosure open={expanded}>
         <ul className="border-t border-border">
           {steps.map((step) => {
             const isNext = step.id === next?.id;
@@ -145,7 +146,7 @@ export function GetOrientedCard({
             );
           })}
         </ul>
-      ) : null}
+      </Disclosure>
 
       {!expanded && remaining.length > 1 ? (
         <p className="border-t border-border px-4 py-2 text-[11px] text-slate sm:px-5">

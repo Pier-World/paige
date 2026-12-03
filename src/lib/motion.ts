@@ -1,0 +1,42 @@
+/**
+ * Pier motion tokens — continuity over spectacle.
+ * Prefer CSS for ordinary interactions; Framer Motion for presence and shared layout.
+ */
+
+export const MOTION = {
+  micro: 0.12,
+  color: 0.15,
+  financialPage: 0.16,
+  state: 0.2,
+  page: 0.22,
+  onboarding: 0.23,
+  overlay: 0.2,
+  overlayExit: 0.14,
+  popover: 0.12,
+  navIndicator: 0.26,
+  chipUnderline: 0.2,
+  image: 0.28,
+  disclosure: 0.21,
+  actionAck: 0.15,
+  progress: 0.5,
+} as const;
+
+/** House curve — Linear-like precision without bounce. */
+export const EASE_HOUSE = [0.4, 0, 0.2, 1] as const;
+
+/** Restrained entrance — ease-out, no overshoot. */
+export const EASE_ENTER = [0.16, 1, 0.3, 1] as const;
+
+/** Critically damped shared-layout spring (hairline / underline). */
+export const LAYOUT_SPRING = { type: 'spring' as const, stiffness: 520, damping: 42, mass: 0.8 };
+
+export const FINANCIAL_PATHS = ['/deals', '/profile'] as const;
+
+export function isFinancialPath(pathname: string): boolean {
+  return FINANCIAL_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronUp, LogOut } from 'lucide-react';
+import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import { PROFILE_SECTIONS } from '../../lib/profileSections';
 import { cn } from '../../lib/utils';
 
@@ -25,6 +27,7 @@ export function AccountMenu({
   const location = useLocation();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const reduce = useReducedMotion();
   const onProfile = location.pathname.startsWith('/profile');
 
   useEffect(() => {
@@ -77,51 +80,61 @@ export function AccountMenu({
         />
       </button>
 
-      {open ? (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label="Account"
-          className="absolute bottom-full left-0 right-0 z-20 mb-1 overflow-hidden rounded-pier-md border border-border bg-card py-1 shadow-modal"
-        >
-          <div className="border-b border-border px-3 py-2.5">
-            <p className="truncate text-[13px] font-medium text-ink">{displayName}</p>
-            {email ? <p className="truncate text-[12px] text-slate">{email}</p> : null}
-          </div>
-          {PROFILE_SECTIONS.map((section) => {
-            const active = location.pathname === section.path;
-            return (
-              <Link
-                key={section.id}
-                role="menuitem"
-                to={section.path}
-                onClick={() => {
-                  setOpen(false);
-                  onNavigate?.();
-                }}
-                className={cn(
-                  'block px-3 py-2 text-[13px] transition-colors duration-150 hover:bg-paper',
-                  active ? 'text-ink' : 'text-ink/75'
-                )}
-              >
-                {section.label}
-              </Link>
-            );
-          })}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              void onSignOut();
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            id={menuId}
+            role="menu"
+            aria-label="Account"
+            className="absolute bottom-full left-0 right-0 z-20 mb-1 overflow-hidden rounded-pier-md border border-border bg-card py-1 shadow-modal"
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 2 }}
+            transition={{
+              duration: reduce ? 0 : MOTION.popover,
+              ease: EASE_ENTER,
+              exit: { duration: reduce ? 0 : MOTION.micro, ease: EASE_HOUSE },
             }}
-            className="mt-1 flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[13px] text-slate transition-colors duration-150 hover:bg-paper hover:text-ink"
           >
-            <LogOut className="h-3.5 w-3.5 stroke-[1.25]" />
-            Sign out
-          </button>
-        </div>
-      ) : null}
+            <div className="border-b border-border px-3 py-2.5">
+              <p className="truncate text-[13px] font-medium text-ink">{displayName}</p>
+              {email ? <p className="truncate text-[12px] text-slate">{email}</p> : null}
+            </div>
+            {PROFILE_SECTIONS.map((section) => {
+              const active = location.pathname === section.path;
+              return (
+                <Link
+                  key={section.id}
+                  role="menuitem"
+                  to={section.path}
+                  onClick={() => {
+                    setOpen(false);
+                    onNavigate?.();
+                  }}
+                  className={cn(
+                    'block px-3 py-2 text-[13px] transition-colors duration-150 hover:bg-paper',
+                    active ? 'text-ink' : 'text-ink/75'
+                  )}
+                >
+                  {section.label}
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void onSignOut();
+              }}
+              className="mt-1 flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[13px] text-slate transition-colors duration-150 hover:bg-paper hover:text-ink"
+            >
+              <LogOut className="h-3.5 w-3.5 stroke-[1.25]" />
+              Sign out
+            </button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

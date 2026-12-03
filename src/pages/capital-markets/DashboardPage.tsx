@@ -27,6 +27,7 @@ import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
 import { sortCapitalDealsForDealFlow } from '../../lib/capitalDeals';
 import { formatEventDate } from '../../lib/utils';
+import { ContentReveal } from '../../components/motion/ContentReveal';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
 const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000;
@@ -158,6 +159,7 @@ export default function DashboardPage() {
   const [showReveal, setShowReveal] = useState(() =>
     consumeMembershipReveal(user?.id, fromOnboarding)
   );
+  const [handoffGreeting, setHandoffGreeting] = useState(false);
   const loaded = useCapitalLoad(
     `dashboard:${user?.id ?? 'anon'}:${pierPlus ? 'plus' : 'community'}`,
     () => loadDashboard(pierPlus, user?.id),
@@ -252,9 +254,16 @@ export default function DashboardPage() {
 
   return (
     <PageFrame>
-      {showReveal ? <MembershipReveal onComplete={() => setShowReveal(false)} /> : null}
+      {showReveal ? (
+        <MembershipReveal
+          onLeaving={() => setHandoffGreeting(true)}
+          onComplete={() => setShowReveal(false)}
+        />
+      ) : null}
 
-      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
+      <header
+        className={`mb-6 border-b border-border pb-6 sm:mb-8 ${handoffGreeting ? 'membership-handoff' : ''}`}
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <p className="eyebrow">Overview</p>
           <p className="font-mono-data text-[12px] text-slate">{todayLabel}</p>
@@ -271,10 +280,13 @@ export default function DashboardPage() {
         </p>
       </header>
 
-      {loading ? <LoadingState label="Loading overview" variant="dashboard" /> : null}
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
 
-      {!loading && !error ? (
+      <ContentReveal
+        loading={loading}
+        skeleton={<LoadingState label="Loading overview" variant="dashboard" />}
+      >
+        {!error ? (
         <div className="space-y-8 sm:space-y-10">
           {featuredEvent ? <FeaturedGathering event={featuredEvent} /> : null}
 
@@ -350,13 +362,8 @@ export default function DashboardPage() {
             <GetOrientedCard steps={orientedSteps} onDismiss={dismissIntro} />
           ) : null}
         </div>
-      ) : null}
-
-      {loading && showIntro ? (
-        <div className="mt-8">
-          <GetOrientedCard steps={orientedSteps} onDismiss={dismissIntro} />
-        </div>
-      ) : null}
+        ) : null}
+      </ContentReveal>
     </PageFrame>
   );
 }

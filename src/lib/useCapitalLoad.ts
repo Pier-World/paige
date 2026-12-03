@@ -11,6 +11,11 @@ type Bucket<T> = {
   error: string | null;
 };
 
+/** Drop in-memory capital data on logout / account switch so entitlements cannot leak. */
+export function clearCapitalCache(): void {
+  cache.clear();
+}
+
 function readCache<T>(key: string): T | undefined {
   return cache.has(key) ? (cache.get(key) as T) : undefined;
 }

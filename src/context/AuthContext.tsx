@@ -9,6 +9,8 @@ import { supabase } from '../lib/supabase';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../lib/analytics';
 import { isOnboardingMarkedComplete } from '../lib/capitalOnboarding';
 import { composeFullName, resolveFullName, splitFullName } from '../lib/memberName';
+import { clearRouteMemory } from '../lib/routeMemory';
+import { clearCapitalCache } from '../lib/useCapitalLoad';
 import type { User } from '../types';
 
 interface AuthContextType {
@@ -75,6 +77,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         sessionStorage.removeItem(key);
       }
     });
+    // Authorization-aware: drop cached capital payloads and collection memory
+    clearCapitalCache();
+    clearRouteMemory();
   };
 
   const fetchUserProfile = async (userId: string): Promise<User | null> => {

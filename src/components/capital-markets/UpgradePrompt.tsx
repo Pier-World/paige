@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Lock, X } from 'lucide-react';
 import { useIntercom } from '../../hooks/useIntercom';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import { upgradeRequestMailto } from '../../lib/conciergeMailto';
+import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
 export const PIER_PLUS_CHECKOUT_URL = 'https://buy.stripe.com/7sY14p6Ep0vFdShfvZ1wY05';
@@ -29,13 +31,14 @@ export function UpgradePrompt({
   secondaryHref,
 }: UpgradePromptProps) {
   const { trackEvent } = useIntercom();
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
     captureAnalytics(ANALYTICS_EVENTS.upgradePromptShown, { variant, title });
   }, [open, variant, title]);
 
-  if (!open) return null;
+  if (!open && variant !== 'modal') return null;
 
   function logCta(channel: 'stripe' | 'email', copy: string) {
     captureAnalytics(ANALYTICS_EVENTS.upgradeRequestClick, { channel, copy });
@@ -115,21 +118,42 @@ export function UpgradePrompt({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-ink/70 px-4 py-8 backdrop-blur-sm"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="upgrade-prompt-title"
-        className="mx-auto w-full max-w-lg overflow-hidden shadow-modal"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {body}
-      </div>
-    </div>
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="upgrade-prompt"
+          className="fixed inset-0 z-50 overflow-y-auto bg-ink/70 px-4 py-8 backdrop-blur-sm"
+          onClick={onClose}
+          role="presentation"
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{
+            duration: reduce ? 0 : MOTION.overlay,
+            ease: EASE_HOUSE,
+            exit: { duration: reduce ? 0 : MOTION.overlayExit },
+          }}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="upgrade-prompt-title"
+            className="mx-auto w-full max-w-lg overflow-hidden shadow-modal"
+            onClick={(event) => event.stopPropagation()}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{
+              duration: reduce ? 0 : MOTION.overlay,
+              ease: EASE_ENTER,
+              exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+            }}
+          >
+            {body}
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
 

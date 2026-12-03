@@ -1,0 +1,39 @@
+import { useLocation } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { EASE_ENTER, isFinancialPath, MOTION } from '../../lib/motion';
+
+/**
+ * Enter-only main-column transition. Exit is intentionally omitted so navigation
+ * is never delayed and rapid route changes prioritize the latest destination.
+ * Same-route clicks and search-param-only changes do not remount (pathname key).
+ */
+export function PageTransition({
+  children,
+  suppressEnter = false,
+}: {
+  children: React.ReactNode;
+  /** Skip entrance (e.g. membership reveal handoff owns the greeting motion). */
+  suppressEnter?: boolean;
+}) {
+  const { pathname } = useLocation();
+  const reduce = useReducedMotion();
+  const financial = isFinancialPath(pathname);
+  const duration = financial ? MOTION.financialPage : MOTION.page;
+  const rise = financial ? 4 : 6;
+
+  if (reduce || suppressEnter) {
+    return <div className="min-h-0 flex-1">{children}</div>;
+  }
+
+  return (
+    <motion.div
+      key={pathname}
+      className="min-h-0 flex-1"
+      initial={{ opacity: 0, y: rise }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration, ease: EASE_ENTER }}
+    >
+      {children}
+    </motion.div>
+  );
+}

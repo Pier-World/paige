@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
   Building2,
   Calendar,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPierPlus, membershipBadgeLabel } from '../../lib/membership';
+import { LAYOUT_SPRING, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import type { User as PierUser } from '../../types';
 import { AccountMenu } from './AccountMenu';
@@ -20,6 +22,25 @@ const navItems = [
   { label: 'Events', path: '/events', icon: Calendar, pierPlusOnly: false },
   { label: 'Partners', path: '/partners', icon: Building2, pierPlusOnly: false },
 ];
+
+function prefetchRoute(path: string) {
+  switch (path) {
+    case '/dashboard':
+      void import('../../pages/capital-markets/DashboardPage');
+      break;
+    case '/deals':
+      void import('../../pages/capital-markets/DealsPage');
+      break;
+    case '/events':
+      void import('../../pages/capital-markets/CapitalMarketsEventsPage');
+      break;
+    case '/partners':
+      void import('../../pages/capital-markets/PartnersPage');
+      break;
+    default:
+      break;
+  }
+}
 
 function getDisplayName(user: PierUser | null) {
   if (!user) return 'Member';
@@ -88,7 +109,29 @@ function BrandLockup({
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function NavHairline({ active, layoutId }: { active: boolean; layoutId: string }) {
+  const reduce = useReducedMotion();
+  if (!active) return null;
+  if (reduce) {
+    return <span aria-hidden className="absolute left-0 top-2.5 bottom-2.5 w-px bg-gilt" />;
+  }
+  return (
+    <motion.span
+      layoutId={layoutId}
+      aria-hidden
+      className="absolute left-0 top-2.5 bottom-2.5 w-px bg-gilt"
+      transition={{ ...LAYOUT_SPRING, duration: MOTION.navIndicator }}
+    />
+  );
+}
+
+function SidebarContent({
+  onNavigate,
+  hairlineId,
+}: {
+  onNavigate?: () => void;
+  hairlineId: string;
+}) {
   const { user, signOut } = useAuth();
   const pierPlus = isPierPlus(user);
   const tierLabel = membershipBadgeLabel(user);
@@ -107,47 +150,46 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-6" aria-label="Primary">
-        <ul className="space-y-0.5">
-          {navItems.map(({ label, path, icon: Icon, pierPlusOnly }) => {
-            const locked = pierPlusOnly && !pierPlus;
-            return (
-              <li key={path}>
-                <NavLink
-                  to={path}
-                  onClick={onNavigate}
-                  className={({ isActive }) =>
-                    cn(
-                      'group relative flex h-10 items-center gap-3 rounded-pier px-3 text-[14px] transition-colors duration-150',
-                      isActive
-                        ? 'font-medium text-ink'
-                        : locked
-                          ? 'text-ink/45 hover:bg-porcelain/60 hover:text-ink'
-                          : 'text-ink/70 hover:bg-porcelain/60 hover:text-ink'
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive ? (
-                        <span
-                          aria-hidden
-                          className="absolute left-0 top-2.5 bottom-2.5 w-px bg-gilt"
+        <LayoutGroup id={hairlineId}>
+          <ul className="space-y-0.5">
+            {navItems.map(({ label, path, icon: Icon, pierPlusOnly }) => {
+              const locked = pierPlusOnly && !pierPlus;
+              return (
+                <li key={path}>
+                  <NavLink
+                    to={path}
+                    onClick={onNavigate}
+                    onMouseEnter={() => prefetchRoute(path)}
+                    onFocus={() => prefetchRoute(path)}
+                    className={({ isActive }) =>
+                      cn(
+                        'group relative flex h-10 items-center gap-3 rounded-pier px-3 text-[14px] transition-colors duration-150',
+                        isActive
+                          ? 'font-medium text-ink'
+                          : locked
+                            ? 'text-ink/45 hover:bg-porcelain/60 hover:text-ink'
+                            : 'text-ink/70 hover:bg-porcelain/60 hover:text-ink'
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <NavHairline active={isActive} layoutId={`${hairlineId}-mark`} />
+                        <Icon
+                          className={cn(
+                            'h-4 w-4 flex-shrink-0 stroke-[1.25]',
+                            isActive ? 'text-ink' : 'text-slate group-hover:text-ink'
+                          )}
                         />
-                      ) : null}
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 flex-shrink-0 stroke-[1.25]',
-                          isActive ? 'text-ink' : 'text-slate group-hover:text-ink'
-                        )}
-                      />
-                      <span className="flex-1 tracking-[-0.01em]">{label}</span>
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
+                        <span className="flex-1 tracking-[-0.01em]">{label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </LayoutGroup>
       </nav>
 
       <div className="border-t border-border px-3 py-4">
@@ -167,6 +209,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function CapitalMarketsSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -175,7 +218,7 @@ export function CapitalMarketsSidebar() {
   return (
     <>
       <aside className="hidden h-screen w-[252px] flex-shrink-0 lg:flex">
-        <SidebarContent />
+        <SidebarContent hairlineId="pier-nav-desktop" />
       </aside>
 
       <div className="lg:hidden">
@@ -193,14 +236,23 @@ export function CapitalMarketsSidebar() {
         </div>
 
         {mobileOpen ? (
-          <div className="fixed inset-0 z-40 bg-ink/40" onClick={() => setMobileOpen(false)}>
+          <motion.div
+            className="fixed inset-0 z-40 bg-ink/40"
+            onClick={() => setMobileOpen(false)}
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: MOTION.popover }}
+          >
             <aside
               className="h-full w-[280px] max-w-[85vw]"
               onClick={(event) => event.stopPropagation()}
             >
-              <SidebarContent onNavigate={() => setMobileOpen(false)} />
+              <SidebarContent
+                hairlineId="pier-nav-mobile"
+                onNavigate={() => setMobileOpen(false)}
+              />
             </aside>
-          </div>
+          </motion.div>
         ) : null}
       </div>
     </>

@@ -143,6 +143,54 @@ Prefer institutional clarity over promotion: Overview, Selected opportunities, G
 
 Target WCAG 2.2 AA. Validate contrast on rendered components (not tokens alone), keyboard focus, disclosure controls, and tap targets. Closing and membership states must remain labeled in text—not color alone.
 
+## Motion (Phase III)
+
+**Principle:** Continuity over spectacle. Motion communicates place, hierarchy, intent, progression, and completion. It must never compete with investment information, photography, or typography. Familiar use should feel less animated over time.
+
+### Tokens (`:root` / `src/lib/motion.ts`)
+
+| Token | Duration | Use |
+|---|---|---|
+| `--duration-micro` / `MOTION.micro` | 120ms | Popovers, micro-acks |
+| `--duration-color` | 150ms | Color / border (existing) |
+| `--duration-financial-page` | 160ms | Deal Flow, deal detail, Profile enters |
+| `--duration-state` | 200ms | Standard state / content reveal |
+| `--duration-page` | 220ms | Editorial page enters |
+| `--duration-onboarding` | 230ms | Onboarding step crossfade |
+| `--duration-overlay` / exit | 200ms / 140ms | Dialogs (exit faster) |
+| `--duration-nav` | 260ms | Traveling sidebar gilt hairline |
+| `--duration-chip` | 200ms | Shared filter underline |
+| `--duration-image` | 280ms | Photography opacity reveal |
+| `--duration-disclosure` | 210ms | Expand / collapse |
+| `--duration-progress` | 500ms | Progress bars (existing) |
+| Membership ceremony | Preserve CSS reveal timings | `MembershipReveal` only |
+
+Easing: `--ease-house` `cubic-bezier(0.4, 0, 0.2, 1)`; entrances `--ease-enter` `cubic-bezier(0.16, 1, 0.3, 1)`. Shared-layout springs are critically damped (`LAYOUT_SPRING`). Ordinary movement ≤ 6–8px.
+
+### Ownership
+
+| Interaction | Mechanism |
+|---|---|
+| Main-column route enter | Framer Motion (`PageTransition`) — enter only |
+| Sidebar gilt hairline | Framer Motion `layoutId` |
+| Filter underlines | Framer Motion `layoutId` via `Chip` |
+| Overlays / account menu | Framer Motion `AnimatePresence` |
+| Disclosures | CSS grid `0fr`→`1fr` (`Disclosure`) |
+| Skeleton → content | CSS `.content-reveal` |
+| Image load | CSS opacity (`FadeImage`) |
+| Membership reveal | Existing CSS (`.pier-reveal*`) + greeting `.membership-handoff` |
+| Color / press | Existing Tailwind `transition-colors` / `active:scale-[0.99]` |
+
+**View Transitions API:** Rejected for Phase III. React Router 6.22 has no first-class View Transition integration; combining it with Framer Motion on the same elements risks double animation; scroll restoration and reduced-motion fallovers are cleaner with a single owner (FM + CSS).
+
+### Must remain still
+
+Deal rows, term sheets, financial figures, accreditation fields, admin tables, long opportunity lists (no stagger), backgrounds/grain, persistent membership chrome. No count-ups, Ken Burns, parallax, hover lifts, or artificial delays.
+
+### Reduced motion
+
+Honor `prefers-reduced-motion` in CSS and Framer Motion (`useReducedMotion`). Under reduced motion: no spatial morphing, no traveling indicators (instant hairline/underline), no decorative loops; navigation and actions remain fully functional.
+
 ## Out of scope (intentional)
 
 - IA / route / membership entitlement changes

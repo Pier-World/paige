@@ -82,6 +82,25 @@
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 6px;
 
+  /* Motion — continuity over spectacle (Phase III) */
+  --ease-house: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-micro: 120ms;
+  --duration-color: 150ms;
+  --duration-financial-page: 160ms;
+  --duration-state: 200ms;
+  --duration-page: 220ms;
+  --duration-onboarding: 230ms;
+  --duration-overlay: 200ms;
+  --duration-overlay-exit: 140ms;
+  --duration-popover: 120ms;
+  --duration-nav: 260ms;
+  --duration-chip: 200ms;
+  --duration-image: 280ms;
+  --duration-disclosure: 210ms;
+  --duration-action: 150ms;
+  --duration-progress: 500ms;
+
   /* Light editorial rail (matches implemented sidebar) */
   --sidebar: var(--parchment);
   --sidebar-foreground: var(--ink);
@@ -238,8 +257,11 @@
     line-height: 1.7;
   }
 
-  * {
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Timing only — do not imply transition-all on every element */
+  *,
+  *::before,
+  *::after {
+    transition-timing-function: var(--ease-house);
   }
 }
 
@@ -340,13 +362,13 @@
     @apply mx-auto w-full max-w-[1200px] min-w-0 overflow-x-hidden px-6 py-8 sm:px-10 lg:px-14 lg:py-12;
   }
 
-  /* Editorial filters — text hierarchy + restrained active underline */
+  /* Editorial filters — active underline is a shared layout indicator (Chip.tsx) */
   .chip {
     @apply relative rounded-none border-0 bg-transparent px-2.5 py-2 text-[13px] text-slate transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
   }
 
   .chip-active {
-    @apply font-medium text-ink after:absolute after:inset-x-2.5 after:bottom-0 after:h-px after:bg-ink;
+    @apply font-medium text-ink;
   }
 
   /* Image presentation helpers — see docs/PIER_DESIGN_SYSTEM.md */
@@ -365,7 +387,16 @@
 
 @layer utilities {
   .transition-custom {
-    @apply transition-all duration-150 ease-in-out;
+    @apply transition-[color,background-color,border-color,opacity,transform] duration-150;
+    transition-timing-function: var(--ease-house);
+  }
+
+  .content-reveal {
+    animation: pier-content-reveal var(--duration-state) var(--ease-enter) both;
+  }
+
+  .membership-handoff {
+    animation: pier-membership-handoff 700ms var(--ease-enter) both;
   }
 
   .hover-accent-bg {
@@ -406,8 +437,33 @@
   }
 }
 
+@keyframes pier-content-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pier-membership-handoff {
+  from {
+    opacity: 0.92;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer {
+    animation: none;
+  }
+
+  .content-reveal,
+  .membership-handoff {
     animation: none;
   }
 }
