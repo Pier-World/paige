@@ -1,5 +1,5 @@
 /**
- * Member feedback — the quiet "Share feedback" entry point in the side nav.
+ * Member feedback — the floating "Feedback" button on member pages.
  *
  * Rows land in public.member_feedback (see supabase/migrations/20261204233000_member_feedback.sql).
  * Members may insert only their own rows; status and triage columns are owned by Pier.

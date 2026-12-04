@@ -1,7 +1,7 @@
 /*
   Member feedback
 
-  Backs the "Share feedback" link in the member side nav. Members can submit
+  Backs the floating "Feedback" button on member pages. Members can submit
   feedback as themselves and nothing else: they cannot read other members' notes,
   set status, or edit/delete rows. Pier triages with the service role (daily
   health check) or as an admin member.
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS public.member_feedback (
 );
 
 COMMENT ON TABLE public.member_feedback IS
-  'Feedback members send from the platform side nav. Triaged daily; status starts at new.';
+  'Feedback members send from the platform feedback button. Triaged daily; status starts at new.';
 
 CREATE INDEX IF NOT EXISTS member_feedback_status_created_at_idx
   ON public.member_feedback (status, created_at DESC);
