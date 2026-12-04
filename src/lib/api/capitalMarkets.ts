@@ -95,6 +95,8 @@ export interface CapitalEvent {
   registrationUrl: string;
   registrationLabel: string;
   recapUrl: string;
+  /** Public social post (LinkedIn, Instagram, X…) about the gathering, for past-event social proof. */
+  socialPostUrl: string;
   coverImageUrl: string;
 }
 
@@ -350,9 +352,8 @@ type CapitalEventRowExtended = CapitalEventRow & {
   event_type: EventType | 'tour';
   cover_image_url?: string | null;
   luma_event_id?: string | null;
+  social_post_url?: string | null;
 };
-
-export const PAST_EVENT_LOOKBACK_MS = 120 * 24 * 60 * 60 * 1000;
 
 export function isUpcomingCapitalEvent(
   event: Pick<CapitalEvent, 'date' | 'endDate'>,
@@ -362,13 +363,12 @@ export function isUpcomingCapitalEvent(
   return Number.isFinite(end) && end >= now;
 }
 
-export function isRecentCapitalEvent(
+export function isPastCapitalEvent(
   event: Pick<CapitalEvent, 'date' | 'endDate'>,
   now = Date.now()
 ): boolean {
-  if (isUpcomingCapitalEvent(event, now)) return false;
   const start = new Date(event.date).getTime();
-  return Number.isFinite(start) && start >= now - PAST_EVENT_LOOKBACK_MS;
+  return Number.isFinite(start) && !isUpcomingCapitalEvent(event, now);
 }
 
 type CapitalPartnerRowExtended = CapitalPartnerRow & {
@@ -509,6 +509,7 @@ function mapEvent(row: CapitalEventRowExtended): CapitalEvent {
     registrationUrl: row.external_registration_url ?? '',
     registrationLabel: (row.external_registration_label ?? '').trim() || 'Register',
     recapUrl: row.recap_url ?? '',
+    socialPostUrl: row.social_post_url ?? '',
     coverImageUrl: row.cover_image_url ?? '',
   };
 }
@@ -1009,10 +1010,8 @@ export async function getCapitalEvents(): Promise<CapitalEvent[]> {
 
     if (error) throw new Error(`Unable to load capital events: ${error.message}`);
 
-    const now = Date.now();
-    return (data ?? [])
-      .map(mapEvent)
-      .filter((event) => isUpcomingCapitalEvent(event, now) || isRecentCapitalEvent(event, now));
+    // Past gatherings are kept in full: the Events page shows them as a social-proof archive.
+    return (data ?? []).map(mapEvent);
   });
 }
 

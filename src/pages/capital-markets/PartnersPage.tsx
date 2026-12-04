@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import { FeaturedPartnerCard, PartnerDetailModal, PartnerListRow } from '../../components/capital-markets/PartnerCards';
 import { PageFrame } from '../../components/layout/PageFrame';
 import { ContentReveal } from '../../components/motion/ContentReveal';
@@ -20,7 +21,6 @@ const PATH = '/partners';
 type PartnersMemory = {
   category?: 'all' | PartnerCategory;
   search?: string;
-  showAllCategories?: boolean;
 };
 
 const categorySortOrder: PartnerCategory[] = [
@@ -41,17 +41,11 @@ const categorySortOrder: PartnerCategory[] = [
   'restaurants',
 ];
 
-/** Visible by default; remaining categories under All categories. Based on existing taxonomy order. */
-const PRIMARY_VISIBLE = 5;
-
 export default function PartnersPage() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | PartnerCategory>(() => {
     return readCollectionState<PartnersMemory>(PATH)?.category ?? 'all';
   });
   const [search, setSearch] = useState(() => readCollectionState<PartnersMemory>(PATH)?.search ?? '');
-  const [showAllCategories, setShowAllCategories] = useState(
-    () => readCollectionState<PartnersMemory>(PATH)?.showAllCategories ?? false
-  );
   const [selectedPartner, setSelectedPartner] = useState<CapitalPartner | null>(null);
   const loaded = useCapitalLoad(
     'partners',
@@ -77,22 +71,9 @@ export default function PartnersPage() {
     return ['all', ...categories];
   }, [partners]);
 
-  const visibleCategories = useMemo(() => {
-    if (showAllCategories || categoryFilters.length <= PRIMARY_VISIBLE + 1) {
-      return categoryFilters;
-    }
-    const primary = categoryFilters.slice(0, PRIMARY_VISIBLE + 1);
-    if (categoryFilter !== 'all' && !primary.includes(categoryFilter)) {
-      return [...primary, categoryFilter];
-    }
-    return primary;
-  }, [categoryFilters, showAllCategories, categoryFilter]);
-
-  const hiddenCount = Math.max(0, categoryFilters.length - visibleCategories.length);
-
-  const filtered = useMemo(() => {
+  // Search narrows every category; counts reflect what each tab would show.
+  const searchMatches = useMemo(() => {
     return partners.filter((partner) => {
-      if (categoryFilter !== 'all' && partner.category !== categoryFilter) return false;
       if (!query) return true;
       const haystack = [
         partner.name,
@@ -108,7 +89,23 @@ export default function PartnersPage() {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [partners, categoryFilter, query]);
+  }, [partners, query]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<'all' | PartnerCategory, number>([['all', searchMatches.length]]);
+    for (const partner of searchMatches) {
+      counts.set(partner.category, (counts.get(partner.category) ?? 0) + 1);
+    }
+    return counts;
+  }, [searchMatches]);
+
+  const filtered = useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? searchMatches
+        : searchMatches.filter((partner) => partner.category === categoryFilter),
+    [searchMatches, categoryFilter]
+  );
 
   const featured = filtered.filter((partner) => partner.featured);
   const regular = filtered.filter((partner) => !partner.featured);
@@ -117,9 +114,8 @@ export default function PartnersPage() {
     writeCollectionState(PATH, {
       category: categoryFilter,
       search,
-      showAllCategories,
     });
-  }, [categoryFilter, search, showAllCategories]);
+  }, [categoryFilter, search]);
 
   useEffect(() => {
     if (!selectedPartner) return;
@@ -131,12 +127,27 @@ export default function PartnersPage() {
 
   return (
     <PageFrame>
-      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
-        <p className="eyebrow mb-2">Member privileges</p>
-        <h1 className="page-title">Partner network.</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
-          Privileges and preferred access across the Pier network.
-        </p>
+      <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="page-title">Partner network.</h1>
+          <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
+            Privileges and preferred access across the Pier network.
+          </p>
+        </div>
+        <label className="relative block w-full shrink-0 sm:mt-2 sm:w-60">
+          <span className="sr-only">Search partners</span>
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search partners"
+            className="h-9 w-full border-0 border-b border-border bg-transparent pl-6 pr-0 text-[13px] text-ink placeholder:text-slate focus:border-ink/50 focus:outline-none"
+          />
+        </label>
       </header>
 
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
@@ -144,42 +155,29 @@ export default function PartnersPage() {
         {!error ? (
           <>
             <ChipGroup
-              label="Partner discovery"
+              label="Partner categories"
               layoutGroupId="pier-chips-partners"
-              className="mb-8 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-3"
+              className="no-scrollbar -mx-6 mb-8 flex flex-nowrap items-center gap-x-1 overflow-x-auto px-6 sm:-mx-10 sm:px-10 lg:mx-0 lg:px-0"
             >
-              {visibleCategories.map((cat) => (
-                <Chip
-                  key={cat}
-                  active={categoryFilter === cat}
-                  underlineLayoutId="pier-chip-partners"
-                  onClick={() => setCategoryFilter(cat)}
-                >
-                  {cat === 'all' ? 'All' : partnerCategoryLabels[cat] ?? cat}
-                </Chip>
-              ))}
-              {hiddenCount > 0 ? (
-                <button type="button" onClick={() => setShowAllCategories(true)} className="chip">
-                  All categories
-                </button>
-              ) : null}
-              {showAllCategories && categoryFilters.length > PRIMARY_VISIBLE + 1 ? (
-                <button type="button" onClick={() => setShowAllCategories(false)} className="chip">
-                  Fewer
-                </button>
-              ) : null}
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search partners"
-                aria-label="Search partners"
-                className="ml-auto h-9 w-full min-w-[12rem] border-0 border-b border-border bg-transparent px-0 text-[13px] text-ink placeholder:text-slate focus:border-ink/50 focus:outline-none sm:w-48 sm:flex-none"
-              />
+              {categoryFilters.map((cat) => {
+                const count = categoryCounts.get(cat) ?? 0;
+                return (
+                  <Chip
+                    key={cat}
+                    active={categoryFilter === cat}
+                    underlineLayoutId="pier-chip-partners"
+                    onClick={() => setCategoryFilter(cat)}
+                    count={count}
+                    disabled={cat !== 'all' && count === 0 && categoryFilter !== cat}
+                    className="shrink-0 whitespace-nowrap"
+                  >
+                    {cat === 'all' ? 'All' : partnerCategoryLabels[cat] ?? cat}
+                  </Chip>
+                );
+              })}
             </ChipGroup>
 
             <section className="mb-12">
-              <p className="eyebrow mb-4">From our partner network</p>
               {featured.length === 0 ? (
                 <EmptyState title="No featured partners match." description="Adjust filters or search." />
               ) : (
