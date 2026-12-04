@@ -60,6 +60,17 @@ export function shouldClearLocalSessionOnInitError(message: string | undefined):
 }
 
 /**
+ * Supabase throttles sign-in emails per address and says so as
+ * "For security purposes, you can only request this after 37 seconds."
+ */
+export function parseRetryAfterSeconds(rawMessage: string | undefined): number | null {
+  const match = /after\s+(\d+)\s+seconds?/i.exec(rawMessage || '');
+  if (!match) return null;
+  const seconds = Number(match[1]);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+/**
  * Map Supabase / network messages to UI-safe copy.
  */
 export function mapAuthErrorMessage(
@@ -80,8 +91,18 @@ export function mapAuthErrorMessage(
     if (looksLikeOtpSendNoMembership(blob)) {
       return membershipMessage();
     }
+    const waitSeconds = parseRetryAfterSeconds(raw);
+    if (waitSeconds !== null) {
+      return {
+        kind: 'plain',
+        text: `We just sent you a code. Use the most recent email from Pier, or request a new one in ${waitSeconds} seconds.`,
+      };
+    }
     if (m.includes('too many requests') || m.includes('rate limit')) {
-      return { kind: 'plain', text: 'Too many attempts. Please wait a moment and try again.' };
+      return {
+        kind: 'plain',
+        text: 'We just sent you a code. Use the most recent email from Pier, or try again in a minute.',
+      };
     }
     if (m.includes('network') || m.includes('fetch')) {
       return { kind: 'plain', text: 'Connection error. Please check your internet and try again.' };

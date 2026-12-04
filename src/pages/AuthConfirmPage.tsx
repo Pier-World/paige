@@ -52,6 +52,8 @@ const AuthConfirmPage: React.FC = () => {
   const type = parseEmailLinkType(params.get('type'));
   const [error, setError] = useState<Error | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  /** The token was rejected. Retrying it cannot succeed, so stop offering it. */
+  const [linkSpent, setLinkSpent] = useState(false);
 
   const copy = type ? COPY[type] : null;
   const linkReady = Boolean(tokenHash && type && copy);
@@ -65,6 +67,7 @@ const AuthConfirmPage: React.FC = () => {
       const { error: verifyError, data } = await verifyEmailTokenHash(tokenHash, type);
       if (verifyError) {
         setError(coerceToAuthUserFacingError(verifyError, 'otp_verify'));
+        setLinkSpent(true);
         return;
       }
       if (type === 'recovery') {
@@ -77,24 +80,30 @@ const AuthConfirmPage: React.FC = () => {
     }
   };
 
+  const rateLimited = Boolean(error && /too many|rate limit|wait/i.test(error.message));
+  // Expired, used, and replaced links all fail the same way. Explain the
+  // common cause (an older email after a newer one was sent) instead of the
+  // raw code error, and lead with the way forward.
   const alertText = !error
     ? null
-    : isAuthUserFacingError(error)
-      ? error.display.kind === 'plain'
+    : rateLimited
+      ? isAuthUserFacingError(error) && error.display.kind === 'plain'
         ? error.display.text
-        : `${error.display.intro}${error.display.linkLabel}.`
-      : error.message;
+        : error.message
+      : null;
+  const title = linkSpent && !rateLimited ? 'This link has expired' : copy?.title ?? 'This link cannot be used';
+  const body =
+    linkSpent && !rateLimited
+      ? 'Each link from Pier works once, and a newer email replaces older ones. Open the most recent email from Pier, or get a new sign-in code.'
+      : copy?.body ?? 'Open the newest email from Pier, or request a sign-in code on the member portal.';
 
   return (
     <AuthShell>
       <AuthCard>
         <h1 className="mb-3 text-center font-display text-3xl font-normal tracking-tight text-ink">
-          {copy?.title ?? 'This link cannot be used'}
+          {title}
         </h1>
-        <p className="mb-8 text-center text-sm leading-relaxed text-slate">
-          {copy?.body ??
-            'Open the newest email from Pier, or request a sign-in code on the member portal.'}
-        </p>
+        <p className="mb-8 text-center text-sm leading-relaxed text-slate">{body}</p>
         {alertText ? (
           <div
             className="mb-8 rounded-pier border border-border bg-muted/40 px-4 py-3 text-sm leading-relaxed text-slate"
@@ -103,7 +112,11 @@ const AuthConfirmPage: React.FC = () => {
             {alertText}
           </div>
         ) : null}
-        {linkReady ? (
+        {linkSpent && !rateLimited ? (
+          <Button type="button" size="lg" className="w-full" onClick={() => navigate('/login')}>
+            Get a new sign-in code
+          </Button>
+        ) : linkReady ? (
           <form onSubmit={handleContinue}>
             <Button type="submit" size="lg" className="w-full" isLoading={isLoading}>
               {copy?.action}
@@ -114,9 +127,11 @@ const AuthConfirmPage: React.FC = () => {
             Go to sign in
           </Button>
         )}
-        <Link to="/login" className="mt-6 block text-center text-sm text-slate hover:text-ink hover:underline">
-          Use a sign-in code instead
-        </Link>
+        {linkSpent && !rateLimited ? null : (
+          <Link to="/login" className="mt-6 block text-center text-sm text-slate hover:text-ink hover:underline">
+            Use a sign-in code instead
+          </Link>
+        )}
       </AuthCard>
     </AuthShell>
   );

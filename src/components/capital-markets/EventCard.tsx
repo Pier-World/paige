@@ -4,6 +4,7 @@ import { Clock, ExternalLink, MapPin } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { FadeImage } from '../motion/FadeImage';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
+import { registrationPlatformName, useExternalRegistration } from '../../lib/externalRegistration';
 import type { CapitalEvent, CapitalEventRsvp } from '../../lib/api/capitalMarkets';
 import { conciergeMailto } from '../../lib/conciergeMailto';
 import {
@@ -110,6 +111,7 @@ function RegisterAction({
   fullWidth?: boolean;
 }) {
   const [mailStarted, setMailStarted] = useState(false);
+  const externalRegistration = useExternalRegistration(event.databaseId);
 
   if (rsvp?.status === 'confirmed' || rsvp?.status === 'attended' || event.registered) {
     return (
@@ -152,6 +154,34 @@ function RegisterAction({
     );
   }
 
+  if (hasExternalRegister && externalRegistration.opened) {
+    return (
+      <div
+        role="status"
+        className={cn(
+          'rounded-pier border border-border bg-paper px-3 py-2 transition-opacity duration-150',
+          fullWidth ? 'w-full text-center' : 'inline-block'
+        )}
+      >
+        <p className="text-[13px] font-medium text-ink">
+          Registration opened on {registrationPlatformName(event.registrationUrl)}
+        </p>
+        <p className="mt-0.5 text-[12px] text-slate">
+          Finish in the new tab.{' '}
+          <a
+            href={event.registrationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink/60"
+          >
+            Reopen
+            <span className="sr-only"> {event.title} registration (opens in a new tab)</span>
+          </a>
+        </p>
+      </div>
+    );
+  }
+
   if (hasExternalRegister) {
     return (
       <a
@@ -159,16 +189,18 @@ function RegisterAction({
         target="_blank"
         rel="noopener noreferrer"
         className={cn(actionLinkClass, fullWidth && 'w-full')}
-        onClick={() =>
+        onClick={() => {
           captureAnalytics(ANALYTICS_EVENTS.eventRsvpClicked, {
             event_id: event.databaseId,
             event_type: event.type,
             channel: 'external',
-          })
-        }
+          });
+          externalRegistration.markOpened();
+        }}
       >
         {registerLabel}
-        <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+        <ExternalLink aria-hidden className="h-3.5 w-3.5 opacity-80" />
+        <span className="sr-only">(opens {registrationPlatformName(event.registrationUrl)} in a new tab)</span>
       </a>
     );
   }
@@ -368,6 +400,7 @@ export function DashboardEventCard({
   const going = isGoing(event, rsvp);
   const hasExternalRegister = Boolean(event.registrationUrl?.trim());
   const registerLabel = getRegisterLabel(event);
+  const externalRegistration = useExternalRegistration(event.databaseId);
   const meta = showCover
     ? [event.city, event.audience].filter(Boolean).join(' · ')
     : event.audience;
@@ -418,19 +451,33 @@ export function DashboardEventCard({
             <span className="text-[13px] font-medium text-ink">
               {rsvp.status === 'waitlisted' ? 'Waitlist requested' : 'RSVP requested'}
             </span>
+          ) : hasExternalRegister && externalRegistration.opened ? (
+            <p role="status" className="text-[13px] text-slate">
+              Opened on {registrationPlatformName(event.registrationUrl)} ·{' '}
+              <a
+                href={event.registrationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink/60"
+              >
+                Reopen
+                <span className="sr-only"> {event.title} registration (opens in a new tab)</span>
+              </a>
+            </p>
           ) : hasExternalRegister ? (
             <a
               href={event.registrationUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[13px] font-medium text-ink underline-offset-4 hover:underline"
-              onClick={() =>
+              onClick={() => {
                 captureAnalytics(ANALYTICS_EVENTS.eventRsvpClicked, {
                   event_id: event.databaseId,
                   event_type: event.type,
                   channel: 'external',
-                })
-              }
+                });
+                externalRegistration.markOpened();
+              }}
             >
               {event.registrationLabel || 'Register'}
               <ExternalLink className="h-3 w-3 opacity-70" />

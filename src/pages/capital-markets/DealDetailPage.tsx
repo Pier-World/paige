@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, ExternalLink, Lock, MapPin } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Download, ExternalLink, MapPin } from 'lucide-react';
 import { BlurredTerm } from '../../components/capital-markets/BlurredTerm';
 import { DealProgressAside } from '../../components/capital-markets/DealProgressAside';
-import { UpgradePrompt } from '../../components/capital-markets/UpgradePrompt';
+import { PierPlusAccessPanel } from '../../components/capital-markets/PierPlusAccessPanel';
 import { Badge } from '../../components/ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
@@ -24,12 +24,10 @@ function lockedMetric(show: boolean | undefined, label: string): MetricRow | nul
 
 export default function DealDetailPage() {
   const { id } = useParams();
-  const location = useLocation();
   const { user } = useAuth();
   const pierPlus = isPierPlus(user);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [openingDocumentId, setOpeningDocumentId] = useState<string | null>(null);
-  const [fundGateOpen, setFundGateOpen] = useState(false);
   const [dataRoomStarted, setDataRoomStarted] = useState(false);
   const loaded = useCapitalLoad(
     id ? `deal:${id}:${pierPlus ? 'plus' : 'preview'}` : 'deal:missing',
@@ -57,14 +55,6 @@ export default function DealDetailPage() {
       preview: deal.termsLocked === true,
     });
   }, [deal]);
-
-  const requestedFundGate =
-    (location.state as { openFundGate?: boolean } | null)?.openFundGate === true;
-
-  useEffect(() => {
-    if (deal?.termsLocked !== true || !requestedFundGate) return;
-    setFundGateOpen(true);
-  }, [deal?.databaseId, deal?.termsLocked, requestedFundGate]);
 
   if (loading) {
     return (
@@ -136,9 +126,6 @@ export default function DealDetailPage() {
 
   const preview = deal.termsLocked === true;
   const hints = deal.termHints;
-  function openFundGate() {
-    setFundGateOpen(true);
-  }
   const showProgress = preview
     ? Boolean(hints?.progress)
     : hasPublicDealAmount(deal.targetSize) ||
@@ -206,7 +193,7 @@ export default function DealDetailPage() {
 
         <aside className="min-w-0 overflow-hidden rounded-[4px] border border-border bg-surface p-6">
           {showProgress ? (
-            <DealProgressAside deal={deal} locked={preview} onUnlock={openFundGate} />
+            <DealProgressAside deal={deal} locked={preview} />
           ) : null}
           {showProgress && metricRows.length > 0 ? <div className="divider my-5" /> : null}
           {metricRows.length > 0 ? (
@@ -215,14 +202,7 @@ export default function DealDetailPage() {
                 <div key={row.label} className="flex items-start justify-between gap-4">
                   <span className="shrink-0 text-slate">{row.label}</span>
                   {row.locked ? (
-                    <button
-                      type="button"
-                      onClick={openFundGate}
-                      className="rounded-[2px] hover:bg-gilt/10"
-                      aria-label={`${row.label} is included with Pier+`}
-                    >
-                      <BlurredTerm />
-                    </button>
+                    <BlurredTerm />
                   ) : (
                     <span className="min-w-0 break-words text-right font-mono-data font-medium text-ink">
                       {row.value}
@@ -234,13 +214,10 @@ export default function DealDetailPage() {
           ) : null}
           {showProgress || metricRows.length > 0 ? <div className="divider my-5" /> : null}
           {preview ? (
-            <button
-              type="button"
-              onClick={openFundGate}
-              className="inline-flex h-11 w-full select-none items-center justify-center gap-2 rounded-pier-md border border-ink bg-ink px-5 text-[14px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
-            >
-              {isFund ? 'View fund' : 'View opportunity'}
-            </button>
+            <PierPlusAccessPanel
+              subject={isFund ? 'fund' : 'opportunity'}
+              inquiryHref={opportunityInquiryMailto(displayTitle)}
+            />
           ) : dataRoomStarted ? (
             <p
               role="status"
@@ -293,27 +270,6 @@ export default function DealDetailPage() {
         </section>
       ) : null}
 
-      {preview ? (
-        <section className="mb-10">
-          <div className="mb-4 flex items-center gap-4">
-            <p className="eyebrow">{isFund ? 'Fund' : 'Opportunity'}</p>
-            <div className="divider flex-1" />
-          </div>
-          <button
-            type="button"
-            onClick={openFundGate}
-            className="flex w-full max-w-3xl items-center justify-between gap-4 rounded-[4px] border border-border bg-surface p-4 text-left transition-colors hover:border-ink/40"
-          >
-            <div>
-              <p className="text-[14px] font-medium text-ink">Performance, terms, and materials</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-slate">
-                Included with Pier+. You can also ask the team about this opportunity.
-              </p>
-            </div>
-            <Lock className="h-4 w-4 shrink-0 text-gilt" />
-          </button>
-        </section>
-      ) : null}
 
       {!preview && (deal.eligibleInvestorRequirements || deal.disclaimer) ? (
         <section className="mb-10">
@@ -408,16 +364,6 @@ export default function DealDetailPage() {
         ) : null}
       </section>
 
-      {preview ? (
-        <UpgradePrompt
-          open={fundGateOpen}
-          onClose={() => setFundGateOpen(false)}
-          title={isFund ? 'This fund is included with Pier+' : 'This opportunity is included with Pier+'}
-          description={`Performance, terms, and materials for ${displayTitle} stay with Pier+. Upgrade, or reach out and the team will follow up on this opportunity.`}
-          secondaryLabel="Ask the team"
-          secondaryHref={opportunityInquiryMailto(displayTitle)}
-        />
-      ) : null}
     </div>
   );
 }
