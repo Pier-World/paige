@@ -16,6 +16,8 @@ export const ANALYTICS_EVENTS = {
   partnerCtaClicked: 'partner_cta_clicked',
   upgradePromptShown: 'upgrade_prompt_shown',
   upgradeRequestClick: 'upgrade_request_click',
+  feedbackOpened: 'feedback_opened',
+  feedbackSubmitted: 'feedback_submitted',
 } as const;
 
 export const ONBOARDING_STEP_NAMES = [
