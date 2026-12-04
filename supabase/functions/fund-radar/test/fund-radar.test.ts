@@ -87,6 +87,25 @@ Deno.test('parseFundName extracts family and fund number', () => {
   assertEquals([d.familyName, d.fundNumber], ['Darmen Debt', 1]);
 });
 
+Deno.test('related persons: placeholders and split entity names', () => {
+  const xml = fixture('venture-fund.xml')
+    .replace('<firstName>N/A</firstName>', '<firstName>null</firstName>')
+    .replace('<firstName>John</firstName><lastName>Smith</lastName>', '<firstName>Lotus</firstName><lastName>Capital Group, LLC</lastName>');
+  const f = parseFormD(xml);
+  assertEquals(f.relatedPersons[0].isEntity, true);
+  assertEquals(f.relatedPersons[0].name, 'Northwind Ventures GP III, LLC');
+  assertEquals(f.relatedPersons[2], { ...f.relatedPersons[2], name: 'Lotus Capital Group, LLC', isEntity: true, firstName: null });
+  assertEquals(classify(f).managers, ['Jane Q Doe']);
+});
+
+Deno.test('onshore and offshore feeders share a program key', () => {
+  const base = parseFormD(fixture('venture-fund.xml'));
+  const key = (n: string) => classify({ ...base, entityName: n }).programKey;
+  assertEquals(key('Harvey Capital Offshore Fund, Ltd.'), key('Harvey Capital Onshore Fund, L.P.'));
+  assertEquals(key('Brevan Howard PT Fund, L.P.'), key('Brevan Howard PT Fund Ltd'));
+  assertEquals(key('Global Moat Fund, LP'), key('Global Moat Offshore Fund, LP'));
+});
+
 Deno.test('parallel vehicles share a program key', () => {
   const base = parseFormD(fixture('venture-fund.xml'));
   const keys = ['22C Capital III, L.P.', '22C Capital III-A, L.P.', '22C Capital III Plus, L.P.', '22C Capital III-A Plus, L.P.'].map(
@@ -130,6 +149,9 @@ Deno.test('classify: excludes SPVs, real estate, registered funds and operating 
   assertMatch(reason({ entityName: 'AI Chip, a series of Azuro Capital Ventures LLC' })!, /SPV/);
   assertMatch(reason({ entityName: 'Litquidity Ventures Fund LLC - Series 69' })!, /SPV/);
   assertMatch(reason({ entityName: 'Core Compute I a Series of CGF2026 LLC' })!, /SPV/);
+  assertEquals(reason({ entityName: 'Alpha Prosperity US Fund, LLC - Series A', investmentFundType: 'Hedge Fund' }), null);
+  assertEquals(reason({ entityName: 'Blue Owl HomeCourt US Investors II LP', investmentFundType: 'Other Investment Fund' }), null);
+  assertEquals(reason({ entityName: 'Acme Data Storage Ventures Fund I', investmentFundType: 'Venture Capital Fund' }), null);
   assertMatch(reason({ entityName: 'Acme Co-Invest II LP' })!, /SPV/);
   assertMatch(reason({ entityName: '1615 L Investor, LLC' })!, /SPV|single-deal/);
   assertMatch(
@@ -139,7 +161,7 @@ Deno.test('classify: excludes SPVs, real estate, registered funds and operating 
     })!,
     /SPV platform/,
   );
-  assertMatch(reason({ entityName: 'AAA Storage Growth Fund II, LLC', investmentFundType: 'Other Investment Fund' }) ?? 'none', /none|Real estate/);
+  assertEquals(reason({ entityName: 'AAA Storage Growth Fund II, LLC', investmentFundType: 'Other Investment Fund' }), 'Real estate vehicle');
   assertEquals(reason({ entityName: 'Sunbelt Apartments Fund III LLC', investmentFundType: 'Other Investment Fund' }), 'Real estate vehicle');
   assertEquals(reason({ is40Act: true }), 'Registered (40 Act) fund');
   assertMatch(reason({ industryGroup: 'Biotechnology' })!, /Not a pooled fund/);

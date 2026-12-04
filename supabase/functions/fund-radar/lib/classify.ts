@@ -33,7 +33,7 @@ export type Classification = {
 /** Keyword rules, evaluated against the fund's name (and previous names). Order matters within a rule list. */
 const KEYWORDS = {
   realEstate:
-    /\b(real estate|realty|reits?|propert(y|ies)|apartments?|multi-?family|self[- ]storage|storage partners|housing|residential|industrial outdoor storage|ios|hospitality|hotels?|rentals?|build[- ]to[- ]rent|btr|opportunity zone|qof|qozb?|dst|single[- ]family|manufactured homes?|mobile home|rv park|student housing|senior living|medical office|retail center|shopping center|land fund|farmland|timberland)\b/i,
+    /\b(real estate|realty|reits?|propert(y|ies)|apartments?|multi-?family|self[- ]storage|storage partners|housing|residential|industrial outdoor storage|(?<!data |energy |battery |cloud )storage|ios|hospitality|hotels?|rentals?|build[- ]to[- ]rent|btr|opportunity zone|qof|qozb?|dst|single[- ]family|manufactured homes?|mobile home|rv park|student housing|senior living|medical office|retail center|shopping center|land fund|farmland|timberland)\b/i,
   credit:
     /\b(credit|lending|lender|loans?|debt|direct lending|mezzanine|mezz|income|yield|private debt|specialty finance|asset[- ]based|abf|structured|clo|receivables|royalt(y|ies)|distressed|special situations|mortgage)\b/i,
   quant:
@@ -47,7 +47,7 @@ const KEYWORDS = {
 
 /** Signals that a vehicle is a single-deal SPV / series of a platform LLC rather than a commingled fund. */
 const SPV_NAME =
-  /(\ba series of\b|\bseries\s+\d+\b|-\s*series\b|\bspv\b|\bspecial purpose\b|\bco-?invest(ment)?\b|\bcoinvest\b|\bsidecar\b|\bdeal\s*\d+\b|\bproject\s+[a-z]+\b|\b(investors?|investment|holdings),?\s+(llc|lp|l\.p\.)$|\b\d{2,5}\s+[a-z]+\s+(st|street|ave|avenue|rd|road|blvd|drive|dr|lane|way)\b)/i;
+  /(\ba series of\b|\bseries\s+\d+\b|-\s*series\s+\d|\bspv\b|\bspecial purpose\b|\bco-?invest(ment)?\b|\bcoinvest\b|\bsidecar\b|\bdeal\s*\d+\b|\bproject\s+[a-z]+\b|\b(investors?|investment|holdings),?\s+llc\.?$|\b\d{2,5}\s+[a-z]+\s+(st|street|ave|avenue|rd|road|blvd|drive|dr|lane|way)\b)/i;
 
 /** SPV / fund-admin platforms that file Form Ds for single-asset series on behalf of syndicate leads. */
 const SPV_PLATFORMS =
@@ -102,7 +102,13 @@ export function parseFundName(rawName: string): { familyName: string; fundNumber
     if (tokens.length - i >= 4) break;
   }
 
-  let family = tokens.slice(0, cut).join(' ');
+  let family = tokens
+    .slice(0, cut)
+    .join(' ')
+    // Onshore/offshore and domicile variants of one fund share a family: "Harvey Capital Offshore Fund" = "Harvey Capital Onshore Fund".
+    .replace(/\b(offshore|onshore|feeder|master|delaware|cayman|international|intl|us|u\.s\.|usd|eur|gbp|ltd)\b\.?/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   // Remove generic trailing words so "Acme Ventures Fund" and "Acme Ventures" group together.
   family = family
     .replace(/\b(fund|funds|partners fund|feeder|master|offshore|onshore|parallel|annex|plus|select|opportunity|opportunities)\s*$/i, '')
@@ -195,13 +201,8 @@ export function classify(f: FormDFiling): Classification {
 
   if (exclusionReason?.startsWith('SPV') || exclusionReason?.startsWith('Looks like an SPV')) vehicleRole = 'spv';
 
-  const managers = [
-    ...new Set(
-      f.relatedPersons
-        .filter((p) => !p.isEntity && p.relationships.some((r) => /executive|director|promoter/i.test(r)))
-        .map((p) => p.name),
-    ),
-  ];
+  // People (not entities) named on the filing: executive officers, directors and promoters of the fund or its GP.
+  const managers = [...new Set(f.relatedPersons.filter((p) => !p.isEntity).map((p) => p.name))];
 
   const size = f.offeringAmount ?? f.amountSold ?? 0;
   if (fundNumber === 1 || (!fundNumber && f.yearOfIncBucket === 'withinFiveYears')) tags.push('possible_first_fund');

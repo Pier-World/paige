@@ -124,7 +124,8 @@ export const tidyName = (s: string | null): string | null => {
     .replace(/\bL\.p\./g, 'L.P.');
 };
 
-const NA = /^(n\/?a|none|not applicable|-+)$/i;
+const NA = /^(n\/?a|none|null|not applicable|[-_.*\s]+)$/i;
+const ENTITY_SUFFIX = /\b(llc|l\.l\.c|lp|l\.p|ltd|limited|inc|corp|corporation|company|gmbh|plc|trust|partners|management|capital|advisors|group)\b\.?,?$/i;
 
 function parseRelatedPerson(p: Node): RelatedPerson {
   const n = p?.relatedPersonName ?? {};
@@ -132,7 +133,9 @@ function parseRelatedPerson(p: Node): RelatedPerson {
   const middle = str(n.middleName);
   const last = str(n.lastName);
   const firstReal = first && !NA.test(first) ? first : null;
-  const isEntity = !firstReal;
+  const isEntity = !firstReal || ENTITY_SUFFIX.test(last ?? '');
+  // Entities (GPs, managers) are filed with a placeholder first name and the entity name as last name.
+  // Some filers split an entity name across first/last ("Lotus" + "Capital Group, LLC"), so keep a real first name.
   const name = [firstReal, middle && !NA.test(middle) ? middle : null, last]
     .filter(Boolean)
     .join(' ')
@@ -140,7 +143,7 @@ function parseRelatedPerson(p: Node): RelatedPerson {
   const addr = p?.relatedPersonAddress ?? {};
   return {
     name: tidyName(name) ?? '',
-    firstName: firstReal ? tidyName(firstReal) : null,
+    firstName: isEntity ? null : tidyName(firstReal),
     lastName: tidyName(last),
     isEntity,
     relationships: asArray(p?.relatedPersonRelationshipList?.relationship).map((r) => String(r)),
