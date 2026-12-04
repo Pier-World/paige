@@ -78,8 +78,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   const messageId = useId();
   const errorId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const openedAtRef = useRef(0);
 
   const [message, setMessage] = useState('');
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
@@ -95,10 +94,26 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
     setPage(current);
     setError(null);
     setStep(category ? 'write' : 'topic');
+    openedAtRef.current = Date.now();
     captureAnalytics(ANALYTICS_EVENTS.feedbackOpened, { page: current });
     // Only on open: the route can't change underneath a modal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  /** Close without sending. Logged so drop-off in the funnel is measurable. */
+  const dismiss = (via: 'close_button' | 'cancel' | 'backdrop' | 'escape') => {
+    captureAnalytics(ANALYTICS_EVENTS.feedbackAbandoned, {
+      page,
+      via,
+      step,
+      category,
+      had_text: message.trim().length > 0,
+      seconds_open: Math.round((Date.now() - openedAtRef.current) / 1000),
+    });
+    onClose();
+  };
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +121,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
     document.body.style.overflow = 'hidden';
     const focusTimer = window.setTimeout(() => textareaRef.current?.focus(), 40);
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') onCloseRef.current();
+      if (event.key === 'Escape') dismissRef.current('escape');
     }
     document.addEventListener('keydown', onKey);
     return () => {
@@ -145,7 +160,12 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
           userAgent: typeof navigator === 'undefined' ? null : navigator.userAgent,
         })
       );
-      captureAnalytics(ANALYTICS_EVENTS.feedbackSubmitted, { page, category });
+      captureAnalytics(ANALYTICS_EVENTS.feedbackSubmitted, {
+        page,
+        category,
+        length: draft.message.trim().length,
+        seconds_open: Math.round((Date.now() - openedAtRef.current) / 1000),
+      });
       setMessage('');
       setCategory(null);
       onClose();
@@ -154,6 +174,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
       captureException(err instanceof Error ? err : new Error(String(err)), {
         source: 'member_feedback_submit',
       });
+      captureAnalytics(ANALYTICS_EVENTS.feedbackSendFailed, { page, category });
       setError('That didn’t go through. Try again in a moment.');
     } finally {
       setSending(false);
@@ -170,7 +191,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
         <motion.div
           key="member-feedback"
           className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/60 backdrop-blur-[2px] sm:items-center sm:px-4"
-          onClick={onClose}
+          onClick={() => dismiss('backdrop')}
           initial={reduce ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -211,7 +232,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
               </h2>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => dismiss('close_button')}
                 className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate transition-colors hover:bg-ink/[0.05] hover:text-ink"
                 aria-label="Close"
               >
@@ -222,10 +243,12 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
             {step === 'topic' ? (
               <TopicList
                 onPick={(id) => {
+                  captureAnalytics(ANALYTICS_EVENTS.feedbackTopicSelected, { page, category: id });
                   setCategory(id);
                   setStep('write');
                 }}
                 onSkip={() => {
+                  captureAnalytics(ANALYTICS_EVENTS.feedbackTopicSelected, { page, category: null });
                   setCategory(null);
                   setStep('write');
                 }}
@@ -280,7 +303,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={onClose}
+                    onClick={() => dismiss('cancel')}
                     className="hidden sm:inline-flex"
                   >
                     Cancel

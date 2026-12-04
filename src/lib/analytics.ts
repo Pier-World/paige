@@ -16,8 +16,12 @@ export const ANALYTICS_EVENTS = {
   partnerCtaClicked: 'partner_cta_clicked',
   upgradePromptShown: 'upgrade_prompt_shown',
   upgradeRequestClick: 'upgrade_request_click',
+  // Feedback funnel: opened -> topic_selected -> submitted (or abandoned).
   feedbackOpened: 'feedback_opened',
+  feedbackTopicSelected: 'feedback_topic_selected',
   feedbackSubmitted: 'feedback_submitted',
+  feedbackAbandoned: 'feedback_abandoned',
+  feedbackSendFailed: 'feedback_send_failed',
 } as const;
 
 export const ONBOARDING_STEP_NAMES = [
