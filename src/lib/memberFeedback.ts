@@ -17,6 +17,9 @@ export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number]['id'];
 export const FEEDBACK_STATUSES = ['new', 'triaged', 'in_progress', 'resolved', 'dismissed'] as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 
+/** Toast shown after a successful send. */
+export const FEEDBACK_THANKS = 'Thank you. We read every note.';
+
 /** Mirrors the CHECK constraint on member_feedback.message. */
 export const FEEDBACK_MESSAGE_MAX = 4000;
 export const FEEDBACK_MESSAGE_MIN = 3;

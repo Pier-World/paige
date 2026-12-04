@@ -5,7 +5,6 @@ import { ChevronUp, LogOut } from 'lucide-react';
 import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import { PROFILE_SECTIONS } from '../../lib/profileSections';
 import { cn } from '../../lib/utils';
-import { FeedbackLink } from '../capital-markets/FeedbackDialog';
 
 type AccountMenuProps = {
   displayName: string;
@@ -136,9 +135,6 @@ export function AccountMenu({
           </motion.div>
         ) : null}
       </AnimatePresence>
-
-      {/* Tertiary on purpose: always reachable at the foot of the nav (desktop and mobile drawer). */}
-      <FeedbackLink onNavigate={onNavigate} />
     </div>
   );
 }
