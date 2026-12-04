@@ -88,8 +88,8 @@ Deno.test({
     assertEquals(r1.tracked_new, 4); // SPV set aside
 
     const { data: programs } = await db.from('fund_radar_programs').select('*').order('name');
-    assertEquals(programs!.map((p) => p.name), ['NORTHWIND VENTURES FUND III, L.P.', 'Old Oak Buyout Fund IV LP', 'Polar Systematic Macro Fund LP']);
-    const nw = programs!.find((p) => p.name.startsWith('NORTHWIND'))!;
+    assertEquals(programs!.map((p) => p.name), ['Northwind Ventures Fund III, L.P.', 'Old Oak Buyout Fund IV LP', 'Polar Systematic Macro Fund LP']);
+    const nw = programs!.find((p) => p.name.startsWith('Northwind'))!;
     assertEquals(nw.vehicle_count, 2);
     assertEquals(Number(nw.offering_amount), 200_000_000);
     assertEquals(nw.strategy, 'venture');

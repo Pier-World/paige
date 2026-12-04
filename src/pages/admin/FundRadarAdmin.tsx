@@ -86,6 +86,13 @@ function sizeCell(p: { offering_amount: number | null; offering_indefinite: bool
   return { target, sold };
 }
 
+function toRoman(n: number) {
+  const map: [number, string][] = [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  for (const [v, r] of map) while (n >= v) { out += r; n -= v; }
+  return out;
+}
+
 const place = (city: string | null, state: string | null) => [city, state].filter(Boolean).join(', ') || '—';
 
 function useDebounced<T>(value: T, ms = 300) {
@@ -633,7 +640,7 @@ function ProgramDrawer({
           <Field label="First sale">{lead?.first_sale_yet_to_occur ? 'Yet to occur' : fmtDate(program.date_of_first_sale)}</Field>
           <Field label="Minimum">{formatFundSize(program.minimum_investment)}</Field>
           <Field label="Location">{place(program.city, program.state_or_country_description ?? program.state_or_country)}</Field>
-          <Field label="Fund number">{program.fund_number ? `Fund ${program.fund_number}` : '—'}</Field>
+          <Field label="Fund number">{program.fund_number ? `Fund ${toRoman(program.fund_number)}` : '—'}</Field>
           <Field label="Other funds on EDGAR">
             {program.prior_fund_count === null ? '—' : program.prior_fund_count === 0 ? 'None found' : program.prior_fund_count}
           </Field>

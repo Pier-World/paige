@@ -10,7 +10,7 @@ const fixture = (name: string) => Deno.readTextFileSync(new URL(`./fixtures/${na
 Deno.test('parseFormD reads issuer, offering, people and sales comp', () => {
   const f = parseFormD(fixture('venture-fund.xml'));
   assertEquals(f.cik, '0002109004');
-  assertEquals(f.entityName, 'NORTHWIND VENTURES FUND III, L.P.');
+  assertEquals(f.entityName, 'Northwind Ventures Fund III, L.P.');
   assertEquals(f.submissionType, 'D');
   assertEquals(f.isAmendment, false);
   assertEquals(f.city, 'San Francisco');
