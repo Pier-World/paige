@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink } from 'lucide-react';
 import { DashboardEventCard } from '../../components/capital-markets/EventCard';
 import { MembershipReveal } from '../../components/capital-markets/MembershipReveal';
 import { OpportunityRow } from '../../components/capital-markets/OpportunityRow';
+import { OrientationWidget } from '../../components/capital-markets/OrientationWidget';
 import { PageFrame } from '../../components/layout/PageFrame';
 import { navItem, type NavSection } from '../../components/layout/navItems';
 import { useAuth } from '../../context/AuthContext';
@@ -243,6 +244,8 @@ export default function DashboardPage() {
         <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
           {subtitle}
         </p>
+        {/* Mobile has no side nav, so the getting-started progress sits under the greeting. */}
+        <OrientationWidget variant="banner" className="mt-5 lg:hidden" />
       </header>
 
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}

@@ -74,8 +74,6 @@ export default function DealsPage() {
     }
   }, [loading, activeFilter, countByType]);
 
-  const openCount = deals.filter((deal) => deal.status === 'open').length;
-  const closingCount = deals.filter((deal) => deal.status === 'closing').length;
 
   return (
     <PageFrame>
@@ -85,8 +83,28 @@ export default function DealsPage() {
             <h1 className="page-title">Selected opportunities.</h1>
             <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
               Funds, co-investments, secondaries, and SPVs reviewed for Pier members with Vestera
-              Capital Partners.
+              Capital Partners.{' '}
+              <button
+                type="button"
+                onClick={() => setShowSubmitDetail((value) => !value)}
+                aria-expanded={showSubmitDetail}
+                className="group inline-flex items-center gap-1 whitespace-nowrap font-medium text-ink underline decoration-ink/20 underline-offset-4 transition-colors duration-150 hover:decoration-ink"
+              >
+                {showSubmitDetail ? 'Hide review process' : 'Our review process'}
+                <ArrowRight
+                  className={cn(
+                    'h-3.5 w-3.5 transition-transform duration-200',
+                    showSubmitDetail ? 'rotate-90' : 'group-hover:translate-x-0.5'
+                  )}
+                />
+              </button>
             </p>
+            <Disclosure open={showSubmitDetail}>
+              <div className="mt-3 max-w-2xl rounded-pier border border-border bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-slate">
+                Share a fund, co-invest, secondary, or SPV with the community. Pier and Vestera
+                review every submission before it appears in deal flow.
+              </div>
+            </Disclosure>
           </div>
           <button
             type="button"
@@ -111,27 +129,10 @@ export default function DealsPage() {
       >
         {!error ? (
           <>
-            <div className="mb-5 flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-border pb-4">
-              <div className="flex items-baseline gap-2">
-                <p className="font-mono-data text-[22px] font-medium text-ink">{deals.length}</p>
-                <p className="text-[12px] text-slate">total</p>
-              </div>
-              <div className="hidden h-4 w-px bg-border sm:block" aria-hidden />
-              <div className="flex items-baseline gap-2">
-                <p className="font-mono-data text-[22px] font-medium text-ink">{openCount}</p>
-                <p className="text-[12px] text-slate">open</p>
-              </div>
-              <div className="hidden h-4 w-px bg-border sm:block" aria-hidden />
-              <div className="flex items-baseline gap-2">
-                <p className="font-mono-data text-[22px] font-medium text-ink">{closingCount}</p>
-                <p className="text-[12px] text-slate">closing soon</p>
-              </div>
-            </div>
-
             <ChipGroup
               label="Opportunity type"
               layoutGroupId="pier-chips-deals"
-              className="flex flex-wrap gap-x-1 gap-y-0"
+              className="mb-5 flex flex-wrap gap-x-1 gap-y-0"
             >
               {filters.map((filter) => {
                 const count = countByType[filter];
@@ -149,29 +150,6 @@ export default function DealsPage() {
                 );
               })}
             </ChipGroup>
-
-            <div className="mb-5 mt-2 px-2.5">
-              <button
-                type="button"
-                onClick={() => setShowSubmitDetail((value) => !value)}
-                aria-expanded={showSubmitDetail}
-                className="group inline-flex items-center gap-1.5 text-[12px] font-medium text-ink/75 transition-colors duration-150 hover:text-ink"
-              >
-                {showSubmitDetail ? 'Hide review process' : 'Our review process'}
-                <ArrowRight
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform duration-200',
-                    showSubmitDetail ? 'rotate-90' : 'group-hover:translate-x-0.5'
-                  )}
-                />
-              </button>
-              <Disclosure open={showSubmitDetail}>
-                <div className="mt-3 max-w-2xl rounded-pier border border-border bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-slate">
-                  Share a fund, co-invest, secondary, or SPV with the community. Pier and Vestera
-                  review every submission before it appears in deal flow.
-                </div>
-              </Disclosure>
-            </div>
 
             {filteredDeals.length === 0 ? (
               <EmptyState

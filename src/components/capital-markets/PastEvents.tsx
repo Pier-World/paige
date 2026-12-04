@@ -195,8 +195,6 @@ function MonthRow({ group }: { group: MonthGroup }) {
  * smaller cards.
  */
 export function PastEventsSection({ events }: { events: CapitalEvent[] }) {
-  const [typeFilter, setTypeFilter] = useState<EventType | 'all'>('all');
-
   const typeCounts = useMemo(() => {
     const counts = new Map<EventType, number>();
     for (const event of events) counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
@@ -211,19 +209,13 @@ export function PastEventsSection({ events }: { events: CapitalEvent[] }) {
     [events]
   );
 
-  const groups = useMemo(
-    () =>
-      groupEventsByMonth(
-        typeFilter === 'all' ? events : events.filter((event) => event.type === typeFilter)
-      ),
-    [events, typeFilter]
-  );
+  const groups = useMemo(() => groupEventsByMonth(events), [events]);
 
   if (events.length === 0) return null;
 
-  const kpis: Array<{ id: EventType | 'all'; label: string; count: number }> = [
-    { id: 'all', label: 'Gatherings hosted', count: events.length },
-    ...typeCounts.map(({ type, count }) => ({ id: type, label: TYPE_PLURALS[type], count })),
+  const kpis: Array<{ label: string; count: number }> = [
+    { label: 'Gatherings hosted', count: events.length },
+    ...typeCounts.map(({ type, count }) => ({ label: TYPE_PLURALS[type], count })),
   ];
 
   return (
@@ -244,35 +236,17 @@ export function PastEventsSection({ events }: { events: CapitalEvent[] }) {
           </div>
         </header>
 
-        <div
-          role="group"
-          aria-label="Filter past events by type"
-          className="mb-10 grid grid-cols-2 overflow-hidden rounded-pier border border-border bg-white sm:grid-cols-3 lg:flex"
-        >
-          {kpis.map((kpi) => {
-            const active = typeFilter === kpi.id;
-            return (
-              <button
-                key={kpi.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setTypeFilter(active && kpi.id !== 'all' ? 'all' : kpi.id)}
-                className={cn(
-                  'relative flex-1 border-b border-r border-border px-5 py-4 text-left transition-colors duration-150 lg:border-b-0 lg:last:border-r-0',
-                  active ? 'bg-paper' : 'hover:bg-paper/60'
-                )}
-              >
-                <span className="block font-mono-data text-[28px] font-medium leading-none text-ink">
-                  {kpi.count}
-                </span>
-                <span className="mt-2 block text-[12px] text-slate">{kpi.label}</span>
-                {active ? (
-                  <span aria-hidden className="absolute inset-x-5 bottom-0 h-[2px] bg-gilt" />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <dl className="mb-10 grid grid-cols-2 overflow-hidden rounded-pier border border-border bg-white sm:grid-cols-3 lg:flex">
+          {kpis.map((kpi) => (
+            <div
+              key={kpi.label}
+              className="flex-1 border-b border-r border-border px-5 py-4 lg:border-b-0 lg:last:border-r-0"
+            >
+              <dd className="font-mono-data text-[28px] font-medium leading-none text-ink">{kpi.count}</dd>
+              <dt className="mt-2 text-[12px] text-slate">{kpi.label}</dt>
+            </div>
+          ))}
+        </dl>
 
         <div className="space-y-12">
           {groups.map((group) => (
