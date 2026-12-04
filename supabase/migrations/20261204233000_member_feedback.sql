@@ -30,7 +30,10 @@ CREATE TABLE IF NOT EXISTS public.member_feedback (
   CONSTRAINT member_feedback_message_length
     CHECK (char_length(btrim(message)) BETWEEN 3 AND 4000),
   CONSTRAINT member_feedback_category_valid
-    CHECK (category IS NULL OR category IN ('idea', 'bug', 'content', 'other')),
+    CHECK (
+      category IS NULL
+      OR category IN ('deal_flow', 'gatherings', 'network', 'partners', 'bug', 'idea')
+    ),
   CONSTRAINT member_feedback_status_valid
     CHECK (status IN ('new', 'triaged', 'in_progress', 'resolved', 'dismissed')),
   CONSTRAINT member_feedback_page_length CHECK (page IS NULL OR char_length(page) <= 500),

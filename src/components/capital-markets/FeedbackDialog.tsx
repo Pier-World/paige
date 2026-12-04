@@ -2,21 +2,58 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEven
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { MessageSquare, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Building2,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  Lightbulb,
+  MessageSquare,
+  TrendingUp,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ANALYTICS_EVENTS, captureAnalytics, captureException } from '../../lib/analytics';
 import { submitMemberFeedback } from '../../lib/api/memberFeedback';
 import {
+  FEEDBACK_CATEGORIES,
   FEEDBACK_MESSAGE_MAX,
   FEEDBACK_THANKS,
   buildFeedbackInsert,
   feedbackPageContext,
   validateFeedback,
+  type FeedbackCategory,
 } from '../../lib/memberFeedback';
 import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { toast } from '../../lib/toast';
+
+/**
+ * Three candidate layouts for review:
+ * - chips:   topic chips above the message (one screen)
+ * - steps:   pick a topic from a list first, then write
+ * - compose: message first, topic as a small "About" picker beside Send
+ */
+export type FeedbackLayout = 'chips' | 'steps' | 'compose';
+
+/** Area categories reuse the side-nav icons so members connect them. */
+const CATEGORY_ICONS: Record<FeedbackCategory, LucideIcon> = {
+  deal_flow: TrendingUp,
+  gatherings: Calendar,
+  network: Users,
+  partners: Building2,
+  bug: AlertTriangle,
+  idea: Lightbulb,
+};
+
+function categoryLabel(id: FeedbackCategory) {
+  return FEEDBACK_CATEGORIES.find((category) => category.id === id)?.label ?? id;
+}
 
 /** Matches Tailwind's `sm` breakpoint: below it the form is a bottom tray. */
 const DESKTOP_QUERY = '(min-width: 640px)';
@@ -40,7 +77,15 @@ function useIsDesktop() {
  * form opens and sent with the note for triage, but is not shown to the member.
  * Centered dialog on desktop; full-width slide-up tray on mobile.
  */
-export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function FeedbackDialog({
+  open,
+  onClose,
+  layout = 'chips',
+}: {
+  open: boolean;
+  onClose: () => void;
+  layout?: FeedbackLayout;
+}) {
   const { user } = useAuth();
   const location = useLocation();
   const reduce = useReducedMotion();
@@ -53,6 +98,9 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   onCloseRef.current = onClose;
 
   const [message, setMessage] = useState('');
+  const [category, setCategory] = useState<FeedbackCategory | null>(null);
+  // Steps layout: show the topic list until a topic is picked (or skipped).
+  const [step, setStep] = useState<'topic' | 'write'>('topic');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(() => feedbackPageContext(location));
@@ -62,6 +110,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
     const current = feedbackPageContext(location);
     setPage(current);
     setError(null);
+    setStep(category ? 'write' : 'topic');
     captureAnalytics(ANALYTICS_EVENTS.feedbackOpened, { page: current });
     // Only on open: the route can't change underneath a modal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,10 +132,14 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
     };
   }, [open]);
 
+  useEffect(() => {
+    if (open && step === 'write') textareaRef.current?.focus();
+  }, [open, step]);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (sending) return;
-    const draft = { message, category: null };
+    const draft = { message, category };
     const invalid = validateFeedback(draft);
     if (invalid) {
       setError(invalid);
@@ -108,8 +161,9 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
           userAgent: typeof navigator === 'undefined' ? null : navigator.userAgent,
         })
       );
-      captureAnalytics(ANALYTICS_EVENTS.feedbackSubmitted, { page });
+      captureAnalytics(ANALYTICS_EVENTS.feedbackSubmitted, { page, category, layout });
       setMessage('');
+      setCategory(null);
       onClose();
       toast(FEEDBACK_THANKS);
     } catch (err) {
@@ -181,51 +235,97 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} noValidate>
-              <label htmlFor={messageId} className="sr-only">
-                Your feedback
-              </label>
-              <textarea
-                id={messageId}
-                ref={textareaRef}
-                value={message}
-                onChange={(event) => {
-                  setMessage(event.target.value);
-                  if (error) setError(null);
+            {layout === 'steps' && step === 'topic' ? (
+              <TopicList
+                onPick={(id) => {
+                  setCategory(id);
+                  setStep('write');
                 }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                    void handleSubmit(event);
-                  }
+                onSkip={() => {
+                  setCategory(null);
+                  setStep('write');
                 }}
-                rows={5}
-                maxLength={FEEDBACK_MESSAGE_MAX}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-                placeholder="What’s working, what isn’t, what you wish were here…"
-                className={cn(
-                  'block w-full resize-none rounded-pier-md border bg-paper px-3.5 py-3 text-[15px] leading-relaxed text-ink placeholder:text-slate/75 focus:outline-none focus:ring-1 sm:text-[14px]',
-                  error
-                    ? 'border-danger focus:border-danger focus:ring-danger/40'
-                    : 'border-border focus:border-ink/40 focus:ring-ink/10'
-                )}
               />
+            ) : (
+              <form onSubmit={handleSubmit} noValidate>
+                {layout === 'steps' ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep('topic')}
+                    className="-ml-1 mb-3 inline-flex items-center gap-1.5 rounded-pier px-1 py-0.5 text-[13px] text-slate transition-colors hover:text-ink"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    {category ? categoryLabel(category) : 'Choose a topic'}
+                  </button>
+                ) : null}
 
-              {error ? (
-                <p id={errorId} role="alert" className="mt-2.5 text-[13px] text-danger">
-                  {error}
-                </p>
-              ) : null}
+                {layout === 'chips' ? (
+                  <CategoryChips value={category} onChange={setCategory} />
+                ) : null}
 
-              <div className="mt-4 flex items-center justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={onClose} className="hidden sm:inline-flex">
-                  Cancel
-                </Button>
-                <Button type="submit" loading={sending} className="w-full sm:w-auto">
-                  Send
-                </Button>
-              </div>
-            </form>
+                <label htmlFor={messageId} className="sr-only">
+                  Your feedback
+                </label>
+                <textarea
+                  id={messageId}
+                  ref={textareaRef}
+                  value={message}
+                  onChange={(event) => {
+                    setMessage(event.target.value);
+                    if (error) setError(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                      void handleSubmit(event);
+                    }
+                  }}
+                  rows={layout === 'compose' ? 6 : 5}
+                  maxLength={FEEDBACK_MESSAGE_MAX}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? errorId : undefined}
+                  placeholder="What’s working, what isn’t, what you wish were here…"
+                  className={cn(
+                    'block w-full resize-none rounded-pier-md border bg-paper px-3.5 py-3 text-[15px] leading-relaxed text-ink placeholder:text-slate/75 focus:outline-none focus:ring-1 sm:text-[14px]',
+                    error
+                      ? 'border-danger focus:border-danger focus:ring-danger/40'
+                      : 'border-border focus:border-ink/40 focus:ring-ink/10'
+                  )}
+                />
+
+                {error ? (
+                  <p id={errorId} role="alert" className="mt-2.5 text-[13px] text-danger">
+                    {error}
+                  </p>
+                ) : null}
+
+                <div
+                  className={cn(
+                    'mt-4 flex items-center gap-2',
+                    layout === 'compose' ? 'justify-between' : 'justify-end'
+                  )}
+                >
+                  {layout === 'compose' ? (
+                    <AboutPicker value={category} onChange={setCategory} />
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={onClose}
+                      className="hidden sm:inline-flex"
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    loading={sending}
+                    className={layout === 'compose' ? 'shrink-0' : 'w-full sm:w-auto'}
+                  >
+                    Send
+                  </Button>
+                </div>
+              </form>
+            )}
           </motion.div>
         </motion.div>
       ) : null}
@@ -234,11 +334,128 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
+function CategoryChips({
+  value,
+  onChange,
+}: {
+  value: FeedbackCategory | null;
+  onChange: (value: FeedbackCategory | null) => void;
+}) {
+  return (
+    <fieldset className="mb-3.5">
+      <legend className="sr-only">Topic (optional)</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {FEEDBACK_CATEGORIES.map((option) => {
+          const selected = value === option.id;
+          const Icon = CATEGORY_ICONS[option.id];
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onChange(selected ? null : option.id)}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors duration-150',
+                selected
+                  ? 'border-ink bg-ink text-parchment'
+                  : 'border-border text-ink/70 hover:border-ink/30 hover:text-ink'
+              )}
+            >
+              <Icon className={cn('h-3.5 w-3.5 stroke-[1.5]', selected ? 'text-gilt' : 'text-slate')} />
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function TopicList({
+  onPick,
+  onSkip,
+}: {
+  onPick: (value: FeedbackCategory) => void;
+  onSkip: () => void;
+}) {
+  return (
+    <div>
+      <p className="mb-3 text-[14px] text-slate">What’s it about?</p>
+      <ul className="-mx-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-2">
+        {FEEDBACK_CATEGORIES.map((option) => {
+          const Icon = CATEGORY_ICONS[option.id];
+          return (
+            <li key={option.id}>
+              <button
+                type="button"
+                onClick={() => onPick(option.id)}
+                className="group flex w-full items-center gap-3 rounded-pier-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-ink/[0.04] sm:h-full sm:items-start sm:border sm:border-border sm:p-3 sm:hover:border-ink/25 sm:hover:bg-transparent"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-slate transition-colors group-hover:border-gilt/60 group-hover:text-ink sm:h-7 sm:w-7">
+                  <Icon className="h-3.5 w-3.5 stroke-[1.5]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-medium leading-tight text-ink">
+                    {option.label}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-slate">{option.hint}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate/60 sm:hidden" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        onClick={onSkip}
+        className="mt-3 text-[13px] text-slate underline decoration-border underline-offset-4 transition-colors hover:text-ink"
+      >
+        Something else
+      </button>
+    </div>
+  );
+}
+
+function AboutPicker({
+  value,
+  onChange,
+}: {
+  value: FeedbackCategory | null;
+  onChange: (value: FeedbackCategory | null) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="relative min-w-0">
+      <label htmlFor={id} className="sr-only">
+        Topic (optional)
+      </label>
+      <select
+        id={id}
+        value={value ?? ''}
+        onChange={(event) => onChange((event.target.value || null) as FeedbackCategory | null)}
+        className={cn(
+          'h-9 max-w-full appearance-none truncate rounded-full border border-border bg-transparent py-0 pl-3.5 pr-8 text-[13px] transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-1 focus:ring-ink/10',
+          value ? 'text-ink' : 'text-slate'
+        )}
+      >
+        <option value="">About… (optional)</option>
+        {FEEDBACK_CATEGORIES.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate" />
+    </div>
+  );
+}
+
 /**
  * Floating feedback button, bottom-right on every member page. Quiet by design:
  * a small outlined pill on desktop, an icon-only circle on mobile.
  */
-export function FeedbackLauncher() {
+export function FeedbackLauncher({ layout = 'chips' }: { layout?: FeedbackLayout }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -255,7 +472,7 @@ export function FeedbackLauncher() {
         <MessageSquare className="h-4 w-4 stroke-[1.5] sm:h-3.5 sm:w-3.5" />
         <span className="hidden text-[12.5px] sm:inline">Feedback</span>
       </button>
-      <FeedbackDialog open={open} onClose={() => setOpen(false)} />
+      <FeedbackDialog open={open} onClose={() => setOpen(false)} layout={layout} />
     </>
   );
 }

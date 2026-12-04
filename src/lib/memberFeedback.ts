@@ -5,11 +5,19 @@
  * Members may insert only their own rows; status and triage columns are owned by Pier.
  */
 
+/**
+ * What members can give feedback on, in the order shown. The first four mirror
+ * Pier's core product areas (side nav + member network); the last two are the
+ * kinds of note that cut across areas. Category is optional on submit.
+ * Keep ids in sync with the member_feedback_category_valid CHECK constraint.
+ */
 export const FEEDBACK_CATEGORIES = [
-  { id: 'idea', label: 'Idea' },
-  { id: 'bug', label: 'Something broke' },
-  { id: 'content', label: 'Deals & events' },
-  { id: 'other', label: 'Other' },
+  { id: 'deal_flow', label: 'Deal flow', hint: 'Deals, data rooms, sharing an opportunity' },
+  { id: 'gatherings', label: 'Gatherings', hint: 'Dinners, summits, RSVPs' },
+  { id: 'network', label: 'Members & intros', hint: 'Finding people, introductions' },
+  { id: 'partners', label: 'Partners', hint: 'Partner offers and perks' },
+  { id: 'bug', label: 'Something broke', hint: 'An error, or something not working' },
+  { id: 'idea', label: 'An idea', hint: 'Something you wish Pier did' },
 ] as const;
 
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number]['id'];
