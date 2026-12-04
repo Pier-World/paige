@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { OpportunityRow } from '../../components/capital-markets/OpportunityRow';
 import { SubmitOpportunityDialog } from '../../components/capital-markets/SubmitOpportunityDialog';
 import { PageFrame } from '../../components/layout/PageFrame';
@@ -13,6 +14,7 @@ import { sortCapitalDealsForDealFlow } from '../../lib/capitalDeals';
 import { isPierPlus } from '../../lib/membership';
 import { readCollectionState, writeCollectionState } from '../../lib/routeMemory';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
+import { cn } from '../../lib/utils';
 import { typeLabels } from './mockData';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
@@ -40,7 +42,7 @@ export default function DealsPage() {
       ),
     'Unable to load capital deals.'
   );
-  const deals = loaded.data ?? [];
+  const deals = useMemo(() => loaded.data ?? [], [loaded.data]);
   const loading = loaded.loading;
   const error = loaded.error;
 
@@ -53,48 +55,50 @@ export default function DealsPage() {
     return sortCapitalDealsForDealFlow(next);
   }, [activeFilter, deals]);
 
+  const countByType = useMemo(() => {
+    const counts = Object.fromEntries(filters.map((filter) => [filter, 0])) as Record<
+      'all' | DealType,
+      number
+    >;
+    for (const deal of deals) {
+      counts.all += 1;
+      if (deal.type in counts) counts[deal.type] += 1;
+    }
+    return counts;
+  }, [deals]);
+
+  // A remembered filter can point at a type that has since emptied out; fall back to All.
+  useEffect(() => {
+    if (!loading && activeFilter !== 'all' && countByType[activeFilter] === 0) {
+      setActiveFilter('all');
+    }
+  }, [loading, activeFilter, countByType]);
+
   const openCount = deals.filter((deal) => deal.status === 'open').length;
   const closingCount = deals.filter((deal) => deal.status === 'closing').length;
 
   return (
     <PageFrame>
-      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
+      <header className="mb-6 sm:mb-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="eyebrow mb-2">Deal flow</p>
             <h1 className="page-title">Selected opportunities.</h1>
             <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
               Funds, co-investments, secondaries, and SPVs reviewed for Pier members with Vestera
               Capital Partners.
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
-            <button
-              type="button"
-              onClick={() => {
-                captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitStarted);
-                setSubmitOpen(true);
-              }}
-              className="inline-flex h-9 items-center justify-center rounded-pier border border-ink bg-ink px-4 text-[13px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
-            >
-              Share an opportunity
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSubmitDetail((value) => !value)}
-              aria-expanded={showSubmitDetail}
-              className="text-left text-[12px] text-slate underline-offset-4 hover:text-ink hover:underline sm:text-right"
-            >
-              {showSubmitDetail ? 'Hide review process' : 'Our review process'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitStarted);
+              setSubmitOpen(true);
+            }}
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-pier border border-ink bg-ink px-4 text-[13px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
+          >
+            Share an opportunity
+          </button>
         </div>
-        <Disclosure open={showSubmitDetail}>
-          <div className="mt-4 rounded-pier border border-border bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-slate">
-            Share a fund, co-invest, secondary, or SPV with the community. Pier and Vestera review
-            every submission before it appears in deal flow.
-          </div>
-        </Disclosure>
       </header>
 
       <SubmitOpportunityDialog open={submitOpen} onClose={() => setSubmitOpen(false)} />
@@ -127,19 +131,47 @@ export default function DealsPage() {
             <ChipGroup
               label="Opportunity type"
               layoutGroupId="pier-chips-deals"
-              className="mb-5 flex flex-wrap gap-x-1 gap-y-0"
+              className="flex flex-wrap gap-x-1 gap-y-0"
             >
-              {filters.map((filter) => (
-                <Chip
-                  key={filter}
-                  active={activeFilter === filter}
-                  underlineLayoutId="pier-chip-deals"
-                  onClick={() => setActiveFilter(filter)}
-                >
-                  {filter === 'all' ? 'All' : typeLabels[filter]}
-                </Chip>
-              ))}
+              {filters.map((filter) => {
+                const count = countByType[filter];
+                return (
+                  <Chip
+                    key={filter}
+                    active={activeFilter === filter}
+                    underlineLayoutId="pier-chip-deals"
+                    onClick={() => setActiveFilter(filter)}
+                    count={count}
+                    disabled={filter !== 'all' && count === 0}
+                  >
+                    {filter === 'all' ? 'All' : typeLabels[filter]}
+                  </Chip>
+                );
+              })}
             </ChipGroup>
+
+            <div className="mb-5 mt-2 px-2.5">
+              <button
+                type="button"
+                onClick={() => setShowSubmitDetail((value) => !value)}
+                aria-expanded={showSubmitDetail}
+                className="group inline-flex items-center gap-1.5 text-[12px] font-medium text-ink/75 transition-colors duration-150 hover:text-ink"
+              >
+                {showSubmitDetail ? 'Hide review process' : 'Our review process'}
+                <ArrowRight
+                  className={cn(
+                    'h-3.5 w-3.5 transition-transform duration-200',
+                    showSubmitDetail ? 'rotate-90' : 'group-hover:translate-x-0.5'
+                  )}
+                />
+              </button>
+              <Disclosure open={showSubmitDetail}>
+                <div className="mt-3 max-w-2xl rounded-pier border border-border bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-slate">
+                  Share a fund, co-invest, secondary, or SPV with the community. Pier and Vestera
+                  review every submission before it appears in deal flow.
+                </div>
+              </Disclosure>
+            </div>
 
             {filteredDeals.length === 0 ? (
               <EmptyState

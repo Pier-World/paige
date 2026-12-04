@@ -1,6 +1,15 @@
-import type { OrientedStep } from '../components/capital-markets/GetOrientedCard';
 import { accreditationBasisLabel, readAccreditation } from './accreditation.ts';
 import type { UserPreferences } from '../types';
+
+export type OrientedStepState = 'done' | 'open' | 'pending';
+
+export type OrientedStep = {
+  id: string;
+  title: string;
+  detail: string;
+  href: string;
+  state: OrientedStepState;
+};
 
 const PROFILE_PERSONAL_HREF = '/profile/personal';
 const PROFILE_ACCREDITATION_HREF = '/profile/personal#accreditation';

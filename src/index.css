@@ -371,6 +371,33 @@
     @apply font-medium text-ink;
   }
 
+  .chip:disabled {
+    @apply cursor-not-allowed text-slate/45 hover:text-slate/45;
+  }
+
+  /* Horizontal scrollers (filter rows) that shouldn't show a scrollbar track */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Count pill inside a filter chip (Deal Flow, Partners) */
+  .chip-count {
+    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink/[0.06] px-1.5 text-[10.5px] tabular-nums font-medium leading-none text-slate transition-colors duration-150;
+    font-family: var(--font-body);
+  }
+
+  .chip-count-active {
+    @apply bg-ink text-parchment;
+  }
+
+  .chip:disabled .chip-count {
+    @apply bg-ink/[0.03] text-slate/45;
+  }
+
   /* Image presentation helpers — see docs/PIER_DESIGN_SYSTEM.md */
   .img-editorial {
     @apply h-full w-full object-cover object-center;

@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, ExternalLink } from 'lucide-react';
 import { DashboardEventCard } from '../../components/capital-markets/EventCard';
-import { GetOrientedCard } from '../../components/capital-markets/GetOrientedCard';
 import { MembershipReveal } from '../../components/capital-markets/MembershipReveal';
 import { OpportunityRow } from '../../components/capital-markets/OpportunityRow';
 import { PageFrame } from '../../components/layout/PageFrame';
+import { navItem, type NavSection } from '../../components/layout/navItems';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCapitalDealPreviews,
@@ -15,13 +15,7 @@ import {
   type CapitalEvent,
   type CapitalEventRsvp,
 } from '../../lib/api/capitalMarkets';
-import {
-  consumeMembershipReveal,
-  dashboardIntroKey,
-  eventMatchesCapitalRole,
-  readOpportunityShared,
-} from '../../lib/capitalOnboarding';
-import { buildDashboardOrientedSteps } from '../../lib/orientationSteps';
+import { consumeMembershipReveal, eventMatchesCapitalRole } from '../../lib/capitalOnboarding';
 import { isPierPlus } from '../../lib/membership';
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
@@ -31,15 +25,32 @@ import { ContentReveal } from '../../components/motion/ContentReveal';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
 const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000;
-const ACTIVE_RSVP = new Set(['confirmed', 'requested', 'waitlisted', 'attended']);
 
-function readIntroDismissed(userId?: string) {
-  if (!userId) return false;
-  try {
-    return window.localStorage.getItem(dashboardIntroKey(userId)) === '1';
-  } catch {
-    return false;
-  }
+/** Section heading that previews another area, keyed to its side-nav icon and label. */
+function SectionHeading({
+  section,
+  title,
+  actionLabel,
+}: {
+  section: NavSection;
+  title: string;
+  actionLabel: string;
+}) {
+  const { icon: Icon, path } = navItem(section);
+  return (
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2.5 font-display text-[22px] leading-tight tracking-[-0.02em] text-ink">
+        <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.25] text-slate" aria-hidden />
+        {title}
+      </h2>
+      <Link
+        to={path}
+        className="flex items-center gap-1 text-[12px] text-slate transition-colors duration-150 hover:text-ink"
+      >
+        {actionLabel} <ChevronRight className="h-3.5 w-3.5" />
+      </Link>
+    </div>
+  );
 }
 
 async function loadDashboard(pierPlus: boolean, memberId?: string) {
@@ -152,10 +163,6 @@ export default function DashboardPage() {
     (location.state as { fromOnboarding?: boolean } | null)?.fromOnboarding === true;
   const pierPlus = isPierPlus(user);
   const capitalRole = user?.preferences?.capital_role;
-  const [introDismissed, setIntroDismissed] = useState(() => readIntroDismissed(user?.id));
-  const [opportunityShared, setOpportunityShared] = useState(() =>
-    readOpportunityShared(user?.id)
-  );
   const [showReveal, setShowReveal] = useState(() =>
     consumeMembershipReveal(user?.id, fromOnboarding)
   );
@@ -170,14 +177,6 @@ export default function DashboardPage() {
   const rsvps = useMemo(() => loaded.data?.rsvps ?? [], [loaded.data]);
   const loading = loaded.loading;
   const error = loaded.error;
-
-  useEffect(() => {
-    setIntroDismissed(readIntroDismissed(user?.id));
-  }, [user?.id]);
-
-  useEffect(() => {
-    setOpportunityShared(readOpportunityShared(user?.id));
-  }, [location.key, user?.id]);
 
   useEffect(() => {
     if (!fromOnboarding) return;
@@ -223,35 +222,6 @@ export default function DashboardPage() {
     return upcomingEvents.filter((event) => event.id !== featuredEvent.id).slice(0, 3);
   }, [upcomingEvents, featuredEvent]);
 
-  const showIntro = Boolean(user?.id) && !introDismissed;
-  const firm = user?.preferences?.firm?.trim() || '';
-  const city = user?.preferences?.primary_city?.trim() || '';
-  const futureEvents = events.filter((event) => event.upcoming);
-  const joinedUpcoming = rsvps.some(
-    (rsvp) =>
-      ACTIVE_RSVP.has(rsvp.status) && futureEvents.some((event) => event.databaseId === rsvp.eventId)
-  );
-  const joinedEvent = futureEvents.find((event) =>
-    rsvps.some((rsvp) => rsvp.eventId === event.databaseId && ACTIVE_RSVP.has(rsvp.status))
-  );
-  const orientedSteps = buildDashboardOrientedSteps({
-    loading,
-    calendarError: Boolean(error),
-    capitalRole,
-    firm,
-    city,
-    joinedEvent: joinedUpcoming && joinedEvent ? { id: joinedEvent.id, title: joinedEvent.title } : null,
-    hasUpcoming: futureEvents.length > 0,
-    preferences: user?.preferences,
-    opportunityShared,
-  });
-
-  function dismissIntro() {
-    if (!user?.id) return;
-    window.localStorage.setItem(dashboardIntroKey(user.id), '1');
-    setIntroDismissed(true);
-  }
-
   return (
     <PageFrame>
       {showReveal ? (
@@ -265,18 +235,13 @@ export default function DashboardPage() {
         className={`mb-6 border-b border-border pb-6 sm:mb-8 ${handoffGreeting ? 'membership-handoff' : ''}`}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="eyebrow">Overview</p>
+          <h1 className="page-title">
+            {greeting}, {firstName}.
+          </h1>
           <p className="font-mono-data text-[12px] text-slate">{todayLabel}</p>
         </div>
-        <h1 className="page-title mt-2">
-          {greeting}, {firstName}.
-        </h1>
         <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
           {subtitle}
-        </p>
-        <p className="mt-3 text-[12px] text-slate">
-          <span className="font-medium text-ink">Privacy.</span> Your profile stays unlisted by
-          default.
         </p>
       </header>
 
@@ -292,20 +257,7 @@ export default function DashboardPage() {
 
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
             <section>
-              <div className="mb-4 flex items-baseline justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Selected opportunities</p>
-                  <h2 className="mt-1 font-display text-[22px] leading-tight tracking-[-0.02em] text-ink">
-                    Deal flow
-                  </h2>
-                </div>
-                <Link
-                  to="/deals"
-                  className="flex items-center gap-1 text-[12px] text-slate transition-colors duration-150 hover:text-ink"
-                >
-                  View all <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+              <SectionHeading section="deals" title="Deal flow" actionLabel="View all" />
               {openDeals.length === 0 ? (
                 <EmptyState
                   title="No open opportunities right now."
@@ -321,20 +273,7 @@ export default function DashboardPage() {
             </section>
 
             <aside className="lg:sticky lg:top-8">
-              <div className="mb-4 flex items-baseline justify-between gap-3">
-                <div>
-                  <p className="eyebrow">Programming</p>
-                  <h2 className="mt-1 font-display text-[22px] leading-tight tracking-[-0.02em] text-ink">
-                    Gatherings
-                  </h2>
-                </div>
-                <Link
-                  to="/events"
-                  className="flex items-center gap-1 text-[12px] text-slate transition-colors duration-150 hover:text-ink"
-                >
-                  All <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+              <SectionHeading section="events" title="Gatherings" actionLabel="View all" />
               {upcomingEvents.length === 0 ? (
                 <EmptyState
                   title="We’ll invite you to the next gathering."
@@ -357,10 +296,6 @@ export default function DashboardPage() {
               )}
             </aside>
           </div>
-
-          {showIntro ? (
-            <GetOrientedCard steps={orientedSteps} onDismiss={dismissIntro} />
-          ) : null}
         </div>
         ) : null}
       </ContentReveal>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CapitalMarketsSidebar } from './CapitalMarketsSidebar';
+import { OrientationWidget } from '../capital-markets/OrientationWidget';
 import { PageTransition } from '../motion/PageTransition';
 import { LoadingState } from '../../pages/capital-markets/PageStates';
 import { Suspense } from 'react';
@@ -43,6 +44,8 @@ export function CapitalMarketsLayout() {
     <div className="flex h-screen overflow-hidden bg-background">
       <CapitalMarketsSidebar />
       <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-14 lg:pt-0">
+        {/* Mobile: the same progress widget as the desktop side nav, pinned above page content. */}
+        <OrientationWidget variant="banner" className="mx-6 mt-5 sm:mx-10 lg:hidden" />
         <Suspense
           fallback={
             <div className="page-frame">

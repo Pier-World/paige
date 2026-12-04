@@ -92,6 +92,17 @@ export function formatEventDate(
   });
 }
 
+/** Calendar month an event falls in, in the event city's time zone. */
+export function eventMonth(date: string | Date, city?: string): { key: string; label: string } {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  const timeZone = getEventTimeZone(city)?.timeZone;
+  const parts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', timeZone }).formatToParts(d);
+  const year = parts.find((part) => part.type === 'year')?.value ?? '';
+  const month = parts.find((part) => part.type === 'month')?.value ?? '';
+  const label = d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone });
+  return { key: `${year}-${month}`, label };
+}
+
 export function truncate(str: string, length: number): string {
   return str.length <= length ? str : `${str.slice(0, length).trimEnd()}...`;
 }

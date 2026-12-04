@@ -703,6 +703,7 @@ export type Database = {
           luma_event_id: string | null
           published_at: string | null
           recap_url: string | null
+          social_post_url: string | null
           registered_count: number
           slug: string
           sort_order: number
@@ -731,6 +732,7 @@ export type Database = {
           luma_event_id?: string | null
           published_at?: string | null
           recap_url?: string | null
+          social_post_url?: string | null
           registered_count?: number
           slug: string
           sort_order?: number
@@ -759,6 +761,7 @@ export type Database = {
           luma_event_id?: string | null
           published_at?: string | null
           recap_url?: string | null
+          social_post_url?: string | null
           registered_count?: number
           slug?: string
           sort_order?: number
