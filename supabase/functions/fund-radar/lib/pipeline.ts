@@ -246,6 +246,7 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
           const entry: ProgramRef = newPrograms.get(parsed.cls.programKey) ?? {
             programKey: parsed.cls.programKey,
             familyName: parsed.cls.familyName,
+            managerFirm: parsed.cls.managerFirm,
             managers: [],
             firstFiledOn: hit.fileDate,
           };
@@ -284,13 +285,14 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
   if (opts.mode === 'hourly') await enrichFundHistory(db, sec, [...newPrograms.values()].slice(0, 25), stats, opts.deadline);
 }
 
-type ProgramRef = { programKey: string; familyName: string; managers: string[]; firstFiledOn: string };
+type ProgramRef = { programKey: string; familyName: string; managerFirm: string | null; managers: string[]; firstFiledOn: string };
 
 const quoted = (s: string) => `"${s.replace(/"/g, '').trim()}"`;
 
 /**
  * Fund progression. Counts earlier Form D funds (other issuers, filed before this program's first filing,
- * ignoring single-deal SPVs) that share the program's family name or one of its named people, using both our
+ * ignoring single-deal SPVs) that share the program's family name, its manager entity (so a new strategy from an
+ * established house, e.g. "PIMCO White River Fund", is not a first fund) or one of its named people, using both our
  * own table and EDGAR full-text search back to 2001. A program with none keeps or gains the
  * 'possible_first_fund' tag; one with prior funds loses it.
  */
@@ -317,9 +319,21 @@ async function enrichFundHistory(db: SupabaseClient, sec: SecClient, programs: P
           .limit(50);
         shared?.forEach((r) => !looksLikeSpvName(r.name) && prior.add(r.cik));
       }
+      const firm = p.managerFirm && normalizeKey(p.managerFirm).length >= 3 ? p.managerFirm : null;
+      if (firm && !prior.size) {
+        const { data: sameFirm } = await db
+          .from('fund_radar_funds')
+          .select('cik, name')
+          .eq('manager_firm', firm)
+          .neq('program_key', p.programKey)
+          .lt('first_filed_on', p.firstFiledOn)
+          .limit(50);
+        sameFirm?.forEach((r) => !looksLikeSpvName(r.name) && prior.add(r.cik));
+      }
 
       const queries = [
         ...(normalizeKey(p.familyName).length >= 3 ? [quoted(p.familyName)] : []),
+        ...(firm && normalizeKey(firm) !== normalizeKey(p.familyName) ? [quoted(firm)] : []),
         ...people.slice(0, 2).map(quoted),
       ];
       for (const q of queries) {
@@ -392,7 +406,7 @@ async function reclassifyStored(db: SupabaseClient, opts: RunOptions, stats: Run
 async function enrichPending(db: SupabaseClient, sec: SecClient, opts: RunOptions, stats: RunStats) {
   const { data, error } = await db
     .from('fund_radar_funds')
-    .select('program_key, family_name, managers, first_filed_on')
+    .select('program_key, family_name, manager_firm, managers, first_filed_on')
     .eq('is_tracked', true)
     .eq('is_new_raise', true)
     .is('prior_fund_count', null)
@@ -410,6 +424,7 @@ async function enrichPending(db: SupabaseClient, sec: SecClient, opts: RunOption
       programs.set(r.program_key, {
         programKey: r.program_key,
         familyName: r.family_name,
+        managerFirm: r.manager_firm,
         managers: r.managers ?? [],
         firstFiledOn: r.first_filed_on,
       });

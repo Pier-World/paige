@@ -213,6 +213,22 @@ Deno.test({
       pages++;
     } while (after && pages < 20);
     assert(pages >= 3, `paged ${pages} times`);
+
+    // A new strategy from an established manager (different fund name, different people) is not a first fund:
+    // the manager entity already ran Old Oak Buyout Fund V.
+    const sameHouse = {
+      acc: '0000000104-26-000001',
+      cik: '0000000104',
+      form: 'D',
+      date: today,
+      xml: doc({ cik: '0000000104', name: 'White River Opportunities Fund I LP', type: 'Hedge Fund' })
+        .replace('<firstName>JANE</firstName><middleName>Q</middleName><lastName>DOE</lastName>', '<firstName>Ann</firstName><lastName>Lee</lastName>')
+        .replace('<firstName>John</firstName><lastName>Smith</lastName>', '<firstName>Bo</firstName><lastName>Park</lastName>'),
+    };
+    await run(db, fakeSec([sameHouse]), { ...opts, skipAlerts: true }, {});
+    const { data: river } = await db.from('fund_radar_funds').select('prior_fund_count, tags').eq('cik', sameHouse.cik).single();
+    assertEquals(river!.prior_fund_count, 1);
+    assert(!river!.tags.includes('possible_first_fund'));
     const { data: redone } = await db.from('fund_radar_funds').select('cik, strategy, is_tracked, tags').in('cik', [old.cik, flaky.cik]).order('cik');
     assertEquals(redone!.map((f) => [f.strategy, f.is_tracked, f.tags.includes('possible_first_fund')]), [
       ['venture', true, true],
