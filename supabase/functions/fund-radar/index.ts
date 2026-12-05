@@ -1,17 +1,31 @@
 // Fund Radar ingestion job. Invoked hourly by pg_cron (see migration 20261205000100_fund_radar_cron.sql),
 // or manually with { "mode": "backfill", "start": "2026-09-01", "end": "2026-12-04" }.
 //
-// Env:
-//   SEC_USER_AGENT               required, e.g. "Pier Fund Radar ops@yourdomain.com" (SEC fair-access policy)
-//   FUND_RADAR_CRON_SECRET       required, shared secret sent by the cron job in x-fund-radar-secret
-//   FUND_RADAR_SLACK_WEBHOOK_URL optional, Slack incoming webhook for the hourly digest
-//   FUND_RADAR_UI_URL            optional, link to the internal page shown in alerts
+// Settings (Vault secret name, or the same name upper-cased as a function env var):
+//   fund_radar_sec_user_agent    required, e.g. "Pier Fund Radar ops@yourdomain.com" (SEC fair-access policy)
+//   fund_radar_cron_secret       required, shared secret sent by the cron job in x-fund-radar-secret
+//   fund_radar_slack_webhook_url optional, Slack incoming webhook for the hourly digest
+//   fund_radar_ui_url            optional, link to the internal page shown in alerts
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { SecClient } from './lib/sec.ts';
 import { run, type RunOptions } from './lib/pipeline.ts';
 
+type RuntimeConfig = Partial<
+  Record<'fund_radar_cron_secret' | 'fund_radar_sec_user_agent' | 'fund_radar_slack_webhook_url' | 'fund_radar_ui_url', string>
+>;
+
+/** Env vars win; otherwise settings come from Vault via fund_radar_runtime_config() (service role only). */
+const setting = (cfg: RuntimeConfig, key: keyof RuntimeConfig) => Deno.env.get(key.toUpperCase()) || cfg[key] || null;
+
 Deno.serve(async (req) => {
-  const secret = Deno.env.get('FUND_RADAR_CRON_SECRET');
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false },
+  });
+  const { data: cfg, error: cfgError } = await db.rpc('fund_radar_runtime_config');
+  if (cfgError) console.error('fund_radar_runtime_config failed', cfgError.message);
+  const config = (cfg ?? {}) as RuntimeConfig;
+
+  const secret = setting(config, 'fund_radar_cron_secret');
   if (!secret || req.headers.get('x-fund-radar-secret') !== secret) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
   }
@@ -26,13 +40,10 @@ Deno.serve(async (req) => {
     skipAlerts: body.skipAlerts === true,
   };
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-    auth: { persistSession: false },
-  });
-  const sec = new SecClient(Deno.env.get('SEC_USER_AGENT') ?? '');
+  const sec = new SecClient(setting(config, 'fund_radar_sec_user_agent') ?? '');
   const result = await run(db, sec, opts, {
-    slackWebhookUrl: Deno.env.get('FUND_RADAR_SLACK_WEBHOOK_URL'),
-    uiUrl: Deno.env.get('FUND_RADAR_UI_URL'),
+    slackWebhookUrl: setting(config, 'fund_radar_slack_webhook_url'),
+    uiUrl: setting(config, 'fund_radar_ui_url'),
   });
   return new Response(JSON.stringify(result), {
     status: result.status === 'error' ? 500 : 200,

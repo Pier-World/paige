@@ -26,13 +26,17 @@ Hourly digest of new tracked programs (original Form D filed in the last 7 days,
 announcements. Delivered to Slack when `FUND_RADAR_SLACK_WEBHOOK_URL` is set; otherwise items are only
 marked and shown in the UI. Failed deliveries are retried next run.
 
-## Secrets
-| Name | Purpose |
+## Settings
+Stored as Vault secrets (read by the function through `fund_radar_runtime_config()`, service role only).
+A function env var with the upper-cased name overrides each one.
+
+| Vault name | Purpose |
 |---|---|
-| `SEC_USER_AGENT` | Required by SEC fair-access policy, e.g. `Pier Fund Radar ops@yourdomain.com` |
-| `FUND_RADAR_CRON_SECRET` | Shared secret the cron job sends in `x-fund-radar-secret` |
-| `FUND_RADAR_SLACK_WEBHOOK_URL` | Optional Slack incoming webhook |
-| `FUND_RADAR_UI_URL` | Optional link in alerts, e.g. `https://pier.vip/admin/fund-radar` |
+| `fund_radar_sec_user_agent` | Required by SEC fair-access policy, e.g. `Pier Fund Radar ops@yourdomain.com` |
+| `fund_radar_cron_secret` | Shared secret the cron job sends in `x-fund-radar-secret` |
+| `fund_radar_function_url` | Used by the cron job to call the function |
+| `fund_radar_slack_webhook_url` | Optional Slack incoming webhook; alerts wait until it is set |
+| `fund_radar_ui_url` | Optional link in alerts, e.g. `https://pier.vip/admin/fund-radar` |
 
 Deploy with `verify_jwt = false` (the function checks its own secret).
 

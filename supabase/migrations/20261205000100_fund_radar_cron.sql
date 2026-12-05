@@ -29,3 +29,21 @@ select cron.schedule(
   '30 4 * * *',
   $$ delete from public.fund_radar_runs where started_at < now() - interval '90 days'; $$
 );
+
+-- Runtime settings for the edge function live in Vault, readable only by the service role:
+--   fund_radar_cron_secret, fund_radar_sec_user_agent, and optionally fund_radar_slack_webhook_url, fund_radar_ui_url.
+-- Function env vars of the same names (upper-case) take precedence when set.
+create or replace function public.fund_radar_runtime_config()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb)
+  from vault.decrypted_secrets
+  where name in ('fund_radar_cron_secret', 'fund_radar_sec_user_agent', 'fund_radar_slack_webhook_url', 'fund_radar_ui_url');
+$$;
+
+revoke all on function public.fund_radar_runtime_config() from public, anon, authenticated;
+grant execute on function public.fund_radar_runtime_config() to service_role;
