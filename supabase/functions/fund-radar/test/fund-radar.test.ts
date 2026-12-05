@@ -4,6 +4,7 @@ import { classify, normalizeKey, parseFundName, romanToInt } from '../lib/classi
 import { extractAmount, isFundAnnouncement, matchFamily, parseRss, eventTypeOf } from '../lib/news.ts';
 import { formatUsd, sizeLabel, slackDigest } from '../lib/alerts.ts';
 import type { FormDFiling } from '../lib/formd.ts';
+import { SecClient } from '../lib/sec.ts';
 
 const fixture = (name: string) => Deno.readTextFileSync(new URL(`./fixtures/${name}`, import.meta.url));
 
@@ -262,4 +263,27 @@ Deno.test('alerts: size labels and Slack digest', () => {
   assert(json.includes('+1 parallel vehicle'));
   assert(json.includes('Venture · $150M target · $42.5M raised · San Francisco, CA'));
   assert(json.includes('A &lt;b&gt; fund'));
+});
+
+Deno.test('SecClient retries a failed or stalled request, then gives up with a clear error', async () => {
+  let calls = 0;
+  const flaky = ((_url: string) => {
+    calls++;
+    return calls === 1 ? Promise.reject(new Error('timed out')) : Promise.resolve(new Response('ok'));
+  }) as typeof fetch;
+  const sec = new SecClient('Test test@example.com', 0, flaky, 50);
+  assertEquals(await sec.get('https://www.sec.gov/x'), 'ok');
+  assertEquals(calls, 2);
+
+  const dead = (() => Promise.reject(new Error('timed out'))) as typeof fetch;
+  const failing = new SecClient('Test test@example.com', 0, dead, 50);
+  const origTimeout = globalThis.setTimeout;
+  // Skip the backoff waits so the test stays fast.
+  globalThis.setTimeout = ((fn: () => void) => origTimeout(fn, 0)) as typeof setTimeout;
+  try {
+    const err = await failing.get('https://www.sec.gov/y').catch((e) => e as Error);
+    assertMatch(String(err), /SEC request failed .*timed out/);
+  } finally {
+    globalThis.setTimeout = origTimeout;
+  }
 });

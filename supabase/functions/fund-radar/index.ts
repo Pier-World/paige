@@ -17,7 +17,10 @@ type RuntimeConfig = Partial<
 /** Env vars win; otherwise settings come from Vault via fund_radar_runtime_config() (service role only). */
 const setting = (cfg: RuntimeConfig, key: keyof RuntimeConfig) => Deno.env.get(key.toUpperCase()) || cfg[key] || null;
 
+const RUN_BUDGET_MS = 95_000;
+
 Deno.serve(async (req) => {
+  const startedAt = Date.now();
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   });
@@ -38,6 +41,9 @@ Deno.serve(async (req) => {
     maxFilings: Math.min(Number(body.maxFilings) || (body.mode === 'backfill' ? 400 : 150), 600),
     skipNews: body.skipNews === true,
     skipAlerts: body.skipAlerts === true,
+    // Edge functions are stopped at 150s wall clock; stop starting filings well before that so news,
+    // alerts and the run record still complete. Unprocessed filings are picked up next run.
+    deadline: startedAt + RUN_BUDGET_MS,
   };
 
   const sec = new SecClient(setting(config, 'fund_radar_sec_user_agent') ?? '');

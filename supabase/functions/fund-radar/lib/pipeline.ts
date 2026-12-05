@@ -14,6 +14,8 @@ export type RunOptions = {
   maxFilings: number;
   skipNews: boolean;
   skipAlerts: boolean;
+  /** Epoch ms after which no new filings are started; the rest is left as backlog for the next run. */
+  deadline?: number;
 };
 
 type RunStats = {
@@ -165,7 +167,11 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
   stats.backlog = queue.length - batch.length;
   const newPrograms = new Map<string, { familyName: string; ciks: Set<string> }>();
 
-  for (const hit of batch) {
+  for (const [i, hit] of batch.entries()) {
+    if (opts.deadline && Date.now() > opts.deadline) {
+      stats.backlog += batch.length - i;
+      break;
+    }
     const docUrl = SecClient.primaryDocUrl(hit.cik, hit.accession);
     let parsed: Parsed;
     try {
@@ -214,7 +220,7 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
     else if ('filing' in parsed) stats.filings_parsed++;
   }
 
-  if (opts.mode === 'hourly') await enrichFundHistory(db, sec, newPrograms, stats);
+  if (opts.mode === 'hourly') await enrichFundHistory(db, sec, newPrograms, stats, opts.deadline);
 }
 
 /** Fund progression: how many other funds from the same family have filed Form Ds before. */
@@ -223,8 +229,10 @@ async function enrichFundHistory(
   sec: SecClient,
   programs: Map<string, { familyName: string; ciks: Set<string> }>,
   stats: RunStats,
+  deadline?: number,
 ) {
   for (const [programKey, p] of [...programs].slice(0, 25)) {
+    if (deadline && Date.now() > deadline) break;
     if (normalizeKey(p.familyName).length < 3) continue;
     try {
       const hits = await sec.searchFormD({ start: '2001-01-01', end: daysAgo(0), query: `"${p.familyName.replace(/"/g, '')}"`, maxPages: 2 });
@@ -248,19 +256,22 @@ async function enrichFundHistory(
 
 async function ingestNews(db: SupabaseClient, stats: RunStats) {
   const items: NewsItem[] = [];
-  for (const src of NEWS_SOURCES) {
-    try {
-      const res = await fetch(src.url, {
-        headers: { 'User-Agent': 'PierFundRadar/1.0 (+internal research)' },
-        signal: AbortSignal.timeout(20_000),
-      });
-      const body = await res.text();
-      if (!res.ok) throw new Error(`${res.status}`);
-      items.push(...(src.kind === 'gdelt' ? parseGdelt(body, src) : parseRss(body, src)));
-    } catch (e) {
-      stats.errors.push(`news ${src.id}: ${(e as Error).message}`);
-    }
-  }
+  // Sources are independent hosts, so fetch them together; each has its own timeout.
+  await Promise.all(
+    NEWS_SOURCES.map(async (src) => {
+      try {
+        const res = await fetch(src.url, {
+          headers: { 'User-Agent': 'PierFundRadar/1.0 (+internal research)' },
+          signal: AbortSignal.timeout(15_000),
+        });
+        const body = await res.text();
+        if (!res.ok) throw new Error(`${res.status}`);
+        items.push(...(src.kind === 'gdelt' ? parseGdelt(body, src) : parseRss(body, src)));
+      } catch (e) {
+        stats.errors.push(`news ${src.id}: ${(e as Error).message}`);
+      }
+    }),
+  );
   if (!items.length) return;
 
   const { data: fams } = await db

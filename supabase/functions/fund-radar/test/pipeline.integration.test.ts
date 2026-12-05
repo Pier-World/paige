@@ -81,6 +81,10 @@ Deno.test({
       { acc: '0000000006-26-000001', cik: '0000000006', form: 'D/A', date: today, xml: doc({ cik: '0000000006', name: 'Old Oak Buyout Fund IV LP', type: 'Private Equity Fund', amendment: true }) },
     ];
     const opts = { mode: 'hourly' as const, maxFilings: 100, skipNews: true, skipAlerts: false };
+    // Past its time budget, a run starts no filings and leaves them all as backlog.
+    const r0 = await run(db, fakeSec(filings), { ...opts, skipAlerts: true, deadline: Date.now() - 1 });
+    assertEquals([r0.filings_parsed, r0.backlog], [0, 6]);
+
     const r1 = await run(db, fakeSec(filings), opts, { slackWebhookUrl: hook });
     assertEquals(r1.status, 'ok', JSON.stringify(r1));
     assertEquals(r1.filings_new, 6);
@@ -123,7 +127,7 @@ Deno.test({
     assertEquals(lead!.is_new_raise, true);
 
     const { data: runs } = await db.from('fund_radar_runs').select('status').order('started_at');
-    assertEquals(runs!.map((r) => r.status), ['ok', 'ok']);
+    assertEquals(runs!.map((r) => r.status), ['ok', 'ok', 'ok']);
 
     // Search vector is maintained by trigger.
     const { data: found } = await db.from('fund_radar_funds').select('name').textSearch('search', 'jane', { config: 'simple' });

@@ -17,6 +17,7 @@ export class SecClient {
     private userAgent: string,
     private minIntervalMs = 125, // 8 req/s ceiling
     private fetchImpl: typeof fetch = fetch,
+    private timeoutMs = 20_000, // a stalled connection must not eat the whole run
   ) {
     if (!/@/.test(userAgent)) {
       throw new Error('SEC_USER_AGENT must include a contact email, e.g. "Pier Fund Radar ops@example.com"');
@@ -33,9 +34,17 @@ export class SecClient {
   async get(url: string, accept = '*/*'): Promise<string> {
     for (let attempt = 0; attempt < 4; attempt++) {
       await this.throttle();
-      const res = await this.fetchImpl(url, {
-        headers: { 'User-Agent': this.userAgent, 'Accept-Encoding': 'gzip, deflate', Accept: accept },
-      });
+      let res: Response;
+      try {
+        res = await this.fetchImpl(url, {
+          headers: { 'User-Agent': this.userAgent, 'Accept-Encoding': 'gzip, deflate', Accept: accept },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch (e) {
+        if (attempt === 3) throw new Error(`SEC request failed for ${url}: ${(e as Error).message}`);
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+        continue;
+      }
       if (res.ok) return await res.text();
       await res.body?.cancel();
       if (res.status === 429 || res.status >= 500) {
