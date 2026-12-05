@@ -94,7 +94,6 @@ export function OpportunityRow({ deal, compact = false }: { deal: CapitalDeal; c
   return (
     <Link
       to={`/deals/${deal.id}`}
-      state={termsLocked ? { openFundGate: true } : undefined}
       className={cn(
         'group flex w-full min-w-0 max-w-full flex-col overflow-hidden rounded-[4px] border bg-surface transition-colors',
         compact ? 'px-4 py-4 sm:px-5' : 'px-5 py-5 sm:px-6 sm:py-5',
