@@ -1,6 +1,5 @@
 // Fund Radar ingestion job. Invoked hourly by pg_cron (see migration 20261205000100_fund_radar_cron.sql),
 // or manually with { "mode": "backfill", "start": "2026-09-01", "end": "2026-12-04" }.
-// { "mode": "import_venture", "table": "venture_firms", "rows": [...] } bulk-loads Venture Terminal tables.
 //
 // Settings (Vault secret name, or the same name upper-cased as a function env var):
 //   fund_radar_sec_user_agent    required, e.g. "Pier Fund Radar ops@yourdomain.com" (SEC fair-access policy)
@@ -10,7 +9,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { SecClient } from './lib/sec.ts';
 import { run, type RunOptions } from './lib/pipeline.ts';
-import { importVentureRows, isVentureTable } from './lib/ventureImport.ts';
 
 type RuntimeConfig = Partial<
   Record<'fund_radar_cron_secret' | 'fund_radar_sec_user_agent' | 'fund_radar_slack_webhook_url' | 'fund_radar_ui_url', string>
@@ -35,11 +33,6 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 });
   }
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
-  if (body.mode === 'import_venture') {
-    if (!isVentureTable(body.table)) return new Response(JSON.stringify({ error: 'unknown table' }), { status: 400 });
-    const result = await importVentureRows(db, body.table, body.rows);
-    return new Response(JSON.stringify(result), { status: result.status === 'error' ? 500 : 200, headers: { 'Content-Type': 'application/json' } });
-  }
   const opts: RunOptions = {
     mode: ['backfill', 'enrich', 'reclassify'].includes(body.mode) ? body.mode : 'hourly',
     after: typeof body.after === 'string' ? body.after : undefined,

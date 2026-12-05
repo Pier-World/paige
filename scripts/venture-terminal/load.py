@@ -1,45 +1,57 @@
-"""Upload build.py output to the Venture Terminal tables through the fund-radar edge function.
+"""Upsert build.py output into the Venture Terminal tables over the Supabase REST API.
 
-  FUND_RADAR_URL=https://<ref>.supabase.co/functions/v1/fund-radar FUND_RADAR_SECRET=... python3 load.py out/
+  SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=... python3 load.py out/ [table]
 
-Firms go first (sources and funds reference them by firm_key). Batches are upserts, so a rerun is safe.
+The tables are admin-read-only for signed-in users, so loading needs the service role key. Firms go first
+(sources and funds reference them by firm_key). Every batch is an upsert, so a rerun is safe.
 """
 import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 
-BATCH = {'venture_firms': 1000, 'venture_firm_sources': 500, 'venture_funds': 1000}
-FILES = [('venture_firms', 'firms.json'), ('venture_firm_sources', 'sources.json'), ('venture_funds', 'funds.json')]
+TABLES = [
+    ('venture_firms', 'firms.json', 'firm_key', 1000),
+    ('venture_firm_sources', 'sources.json', 'source,source_key', 500),
+    ('venture_funds', 'funds.json', 'cik', 1000),
+]
 
 
-def post(url, secret, table, rows, attempts=4):
-    body = json.dumps({'mode': 'import_venture', 'table': table, 'rows': rows}).encode()
+def upsert(base, key, table, conflict, rows, attempts=4):
+    req = urllib.request.Request(
+        f'{base}/rest/v1/{table}?on_conflict={conflict}',
+        data=json.dumps(rows).encode(),
+        method='POST',
+        headers={'apikey': key, 'Authorization': f'Bearer {key}', 'Content-Type': 'application/json',
+                 'Prefer': 'resolution=merge-duplicates,return=minimal'},
+    )
     for attempt in range(attempts):
-        req = urllib.request.Request(url, data=body, method='POST', headers={'Content-Type': 'application/json', 'x-fund-radar-secret': secret})
         try:
-            with urllib.request.urlopen(req, timeout=140) as res:
-                return json.loads(res.read())
-        except Exception as err:  # network blips and 5xx: back off and retry the same batch
+            with urllib.request.urlopen(req, timeout=120):
+                return
+        except urllib.error.HTTPError as err:
+            detail = err.read().decode()[:500]
+            if err.code < 500 or attempt == attempts - 1:
+                sys.exit(f'{table}: HTTP {err.code} {detail}')
+        except OSError as err:
             if attempt == attempts - 1:
                 raise
-            print(f'  retry {table} after {err}', file=sys.stderr)
-            time.sleep(2 ** attempt)
+            print(f'  retry {table}: {err}', file=sys.stderr)
+        time.sleep(2 ** attempt)
 
 
 def main(out_dir, only=None):
-    url, secret = os.environ['FUND_RADAR_URL'], os.environ['FUND_RADAR_SECRET']
-    for table, name in FILES:
+    base = (os.environ.get('SUPABASE_URL') or os.environ['VITE_SUPABASE_URL']).rstrip('/')
+    key = os.environ['SUPABASE_SERVICE_ROLE_KEY']
+    for table, name, conflict, size in TABLES:
         if only and table != only:
             continue
         rows = json.load(open(os.path.join(out_dir, name)))
-        size = BATCH[table]
         for i in range(0, len(rows), size):
-            res = post(url, secret, table, rows[i:i + size])
-            if res.get('status') != 'ok':
-                sys.exit(f'{table} batch {i}: {res}')
-            print(f'{table}: {min(i + size, len(rows))}/{len(rows)}')
+            upsert(base, key, table, conflict, rows[i:i + size])
+            print(f'{table}: {min(i + size, len(rows))}/{len(rows)}', flush=True)
 
 
 if __name__ == '__main__':

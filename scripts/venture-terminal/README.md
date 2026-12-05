@@ -22,7 +22,7 @@ that never file Form D.
 3. `python3 build.py venture_hist.json emm.json shai.csv fm.json es.json out/` merges everything on a normalized
    firm name (exact, then without generic words, then website domain; a same-name firm in another country is
    kept separate) and writes `firms.json`, `sources.json`, `funds.json` and `coverage.json`.
-4. `FUND_RADAR_URL=... FUND_RADAR_SECRET=... python3 load.py out/` upserts into `venture_firms`,
-   `venture_firm_sources` and `venture_funds` through the fund-radar function's `import_venture` mode.
+4. `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python3 load.py out/` upserts into `venture_firms`,
+   `venture_firm_sources` and `venture_funds` over the REST API (service role).
 
 Tests: `python3 test_build.py`.

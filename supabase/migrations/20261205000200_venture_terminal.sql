@@ -5,7 +5,7 @@
 --   venture_funds          historical venture funds from the SEC Form D quarterly data sets (2008 onward)
 --
 -- Fund Radar (fund_radar_*) stays the live hourly feed; these tables hold history and outside lists.
--- All three are admin-only, like Fund Radar. Writes come from the fund-radar edge function (service role).
+-- All three are admin-only, like Fund Radar. Writes come from scripts/venture-terminal/load.py (service role).
 
 create table public.venture_firms (
   firm_key text primary key,                 -- normalized firm name; the merge key across sources
