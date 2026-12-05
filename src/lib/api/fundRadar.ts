@@ -267,7 +267,7 @@ export async function getRadarSummary() {
   const week = daysAgoIso(7);
   const month = daysAgoIso(30);
   const [runs, newWeek, firstTime, newsWeek, raising] = await Promise.all([
-    db.from('fund_radar_runs').select('*').order('started_at', { ascending: false }).limit(1),
+    db.from('fund_radar_runs').select('*').eq('trigger', 'hourly').order('started_at', { ascending: false }).limit(1),
     db.from('fund_radar_programs').select('program_key', { count: 'exact', head: true }).eq('is_new_raise', true).gte('first_filed_on', week),
     db
       .from('fund_radar_programs')

@@ -11,6 +11,12 @@ export const NEWS_SOURCES: NewsSource[] = [
   { id: 'techcrunch-venture', name: 'TechCrunch · Venture', kind: 'rss', url: 'https://techcrunch.com/category/venture/feed/' },
   { id: 'hedgeweek', name: 'Hedgeweek', kind: 'rss', url: 'https://www.hedgeweek.com/feed/' },
   { id: 'pe-wire', name: 'Private Equity Wire', kind: 'rss', url: 'https://www.privateequitywire.co.uk/feed/' },
+  { id: 'prn-hedge', name: 'PR Newswire · Hedge Funds', kind: 'rss', url: 'https://www.prnewswire.com/rss/financial-services-latest-news/hedge-funds-list.rss' },
+  // HedgeCo republishes fund-launch and fund-close press releases across hedge, PE, VC and credit.
+  { id: 'hedgeco', name: 'HedgeCo News', kind: 'rss', url: 'https://www.hedgeco.net/news/feed/' },
+  { id: 'techcrunch-fundraising', name: 'TechCrunch · Fundraising', kind: 'rss', url: 'https://techcrunch.com/tag/fundraising/feed/' },
+  { id: 'tech-eu', name: 'Tech.eu', kind: 'rss', url: 'https://tech.eu/feed/' },
+  { id: 'crunchbase-news', name: 'Crunchbase News', kind: 'rss', url: 'https://news.crunchbase.com/feed/' },
   {
     id: 'gdelt',
     name: 'GDELT news index',
@@ -41,7 +47,7 @@ const ACTION_NEAR_FUND =
 const CLOSE_PHRASE = /\b(first|final|initial|interim|hard[- ]cap) close\b|\bat (its )?hard cap\b|\b(debut|inaugural|maiden) fund\b/i;
 // Startup rounds and market commentary are the main false positives.
 const NOISE =
-  /\b(series [a-h]|seed round|funding round|round led by|led the round|raises? \S+ from|stake|holdings|selloff|sell-off|exposure|warns?|outflows?|inflows?|redemptions?|performance|returns?|assets hit|aum|index fund|etf|mutual fund|sovereign wealth fund|pension fund|imf|monetary fund|leverage|regulat\w*|reforms?|rules?)\b/i;
+  /\b(series [a-h]|seed round|funding round|round led by|led the round|raises? \S+ from|stake|holdings|selloff|sell-off|exposure|warns?|outflows?|inflows?|redemptions?|performance|returns?|assets hit|aum|index fund|etf|mutual fund|sovereign wealth fund|pension fund|imf|monetary fund|leverage|regulat\w*|reforms?|rules?|to new (capital|investors|money|subscriptions))\b/i;
 
 export function isFundAnnouncement(title: string, _summary = ''): boolean {
   if (NOISE.test(title)) return false;

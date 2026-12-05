@@ -30,13 +30,18 @@ const doc = (o: { cik: string; name: string; type?: string; industry?: string; a
     .replace('<totalAmountSold>42500000</totalAmountSold>', `<totalAmountSold>${o.sold ?? '42500000'}</totalAmountSold>`);
 
 type Fake = { acc: string; cik: string; form: string; date: string; xml: string };
-function fakeSec(filings: Fake[]) {
+type Prior = { acc: string; cik: string; date: string; name: string };
+function fakeSec(filings: Fake[], priorFor: (q: string) => Prior[] = () => []) {
   const fetchImpl = (async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('efts.sec.gov')) {
       const q = new URL(url).searchParams.get('q');
-      const hits = q
-        ? [] // fund-history lookups: no prior funds
+      // A quoted name is a fund-history lookup; no query or the pooled-fund query lists the window's filings.
+      const hits = q && !q.includes('Pooled Investment Fund')
+        ? priorFor(q).map((p) => ({
+            _id: `${p.acc}:primary_doc.xml`,
+            _source: { adsh: p.acc, ciks: [p.cik], form: 'D', file_date: p.date, display_names: [`${p.name}  (CIK ${p.cik})`] },
+          }))
         : filings.map((f) => ({
             _id: `${f.acc}:primary_doc.xml`,
             _source: { adsh: f.acc, ciks: [f.cik], form: f.form, file_date: f.date, display_names: [`X  (CIK ${f.cik})`] },
@@ -45,7 +50,7 @@ function fakeSec(filings: Fake[]) {
     }
     if (url.includes('getcurrent')) return new Response('<feed></feed>');
     const f = filings.find((x) => url.includes(x.acc.replace(/-/g, '')));
-    return f ? new Response(f.xml) : new Response('not found', { status: 404 });
+    return f?.xml ? new Response(f.xml) : new Response('not found', { status: 404 });
   }) as typeof fetch;
   return new SecClient('Test Suite test@example.com', 0, fetchImpl);
 }
@@ -83,7 +88,7 @@ Deno.test({
     const opts = { mode: 'hourly' as const, maxFilings: 100, skipNews: true, skipAlerts: false };
     // Past its time budget, a run starts no filings and leaves them all as backlog.
     const r0 = await run(db, fakeSec(filings), { ...opts, skipAlerts: true, deadline: Date.now() - 1 });
-    assertEquals([r0.filings_parsed, r0.backlog], [0, 6]);
+    assertEquals([r0.filings_parsed, r0.backlog], [0, 6], JSON.stringify(r0));
 
     const r1 = await run(db, fakeSec(filings), opts, { slackWebhookUrl: hook });
     assertEquals(r1.status, 'ok', JSON.stringify(r1));
@@ -133,5 +138,67 @@ Deno.test({
     const { data: found } = await db.from('fund_radar_funds').select('name').textSearch('search', 'jane', { config: 'simple' });
     assert(found!.length >= 3);
     await server.shutdown();
+  },
+});
+
+const daysBack = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+Deno.test({
+  name: 'pipeline: retries failed filings, keeps backfills quiet, closes stuck runs, checks fund history',
+  ignore: !REST || !SECRET,
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    const jwt = await serviceJwt(SECRET!);
+    const db = createClient('http://placeholder', jwt, {
+      auth: { persistSession: false },
+      global: {
+        headers: { Authorization: `Bearer ${jwt}` },
+        fetch: (input, init) => fetch(String(input).replace('http://placeholder/rest/v1', REST!), init),
+      },
+    });
+    const opts = { mode: 'hourly' as const, maxFilings: 100, skipNews: true, skipAlerts: false };
+
+    // A run the platform killed long ago is closed out by the next run.
+    const { data: stuck } = await db
+      .from('fund_radar_runs')
+      .insert({ trigger: 'hourly', started_at: new Date(Date.now() - 3_600_000).toISOString() })
+      .select('id')
+      .single();
+
+    // Hourly: one new fund (no Slack configured, so it stays pending) and one filing whose document fails to load.
+    const pending = { acc: '0000000101-26-000001', cik: '0000000101', form: 'D', date: today, xml: doc({ cik: '0000000101', name: 'Larkspur Credit Fund II LP', type: 'Private Equity Fund' }) };
+    const flaky = { acc: '0000000102-26-000001', cik: '0000000102', form: 'D', date: today, xml: doc({ cik: '0000000102', name: 'Juniper Ventures Fund I, L.P.' }) };
+    const r1 = await run(db, fakeSec([pending, { ...flaky, xml: '' }]), opts, {});
+    assertEquals(r1.filings_parsed, 1, JSON.stringify(r1));
+    const { data: failed } = await db.from('fund_radar_filings').select('parse_error').eq('accession', flaky.acc).single();
+    assert(failed!.parse_error);
+    const { data: closed } = await db.from('fund_radar_runs').select('status').eq('id', stuck!.id).single();
+    assertEquals(closed!.status, 'error');
+
+    // Next hourly: SEC no longer lists the failed filing in the window, but it is retried and now parses.
+    const r2 = await run(db, fakeSec([flaky]), opts, {});
+    assertEquals(r2.filings_parsed, 1, JSON.stringify(r2));
+    const { data: fixed } = await db.from('fund_radar_filings').select('parse_error, fund_id').eq('accession', flaky.acc).single();
+    assertEquals(fixed!.parse_error, null);
+    assert(fixed!.fund_id);
+
+    // Backfill: its own historical fund is never alerted, and it leaves the hourly fund pending.
+    const old = { acc: '0000000103-26-000001', cik: '0000000103', form: 'D', date: daysBack(2), xml: doc({ cik: '0000000103', name: 'Old Oak Buyout Fund V LP', type: 'Private Equity Fund' }) };
+    await run(db, fakeSec([old]), { ...opts, mode: 'backfill' }, {});
+    const { data: states } = await db.from('fund_radar_funds').select('cik, alerted_at').in('cik', [pending.cik, old.cik]).order('cik');
+    assertEquals(states!.map((s) => s.alerted_at === null), [true, false]);
+
+    // Enrich: the backfilled program gets its history check. A prior Old Oak fund on EDGAR clears the first-fund tag.
+    const history = fakeSec([old], (q) => (q.includes('Old Oak') ? [{ acc: '0000009999-15-000001', cik: '0000009999', date: '2015-03-01', name: 'Old Oak Buyout Fund IV LP' }] : []));
+    const r3 = await run(db, history, { ...opts, mode: 'enrich' }, {});
+    assertEquals(r3.status, 'ok', JSON.stringify(r3));
+    const { data: oak } = await db.from('fund_radar_funds').select('prior_fund_count, tags').eq('cik', old.cik).single();
+    assertEquals(oak!.prior_fund_count, 1);
+    assert(!oak!.tags.includes('possible_first_fund'));
+    // Juniper "Fund I" with no history keeps the tag and records zero prior funds.
+    const { data: juniper } = await db.from('fund_radar_funds').select('prior_fund_count, tags').eq('cik', flaky.cik).single();
+    assertEquals(juniper!.prior_fund_count, 0);
+    assert(juniper!.tags.includes('possible_first_fund'));
   },
 });

@@ -121,7 +121,9 @@ export const tidyName = (s: string | null): string | null => {
     .replace(/\b(Llc|Lp|Llp|Ltd|Gp|Lllp|Plc|Usa|Us|Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Scsp|Sca|Spv|Ai|Vc|Pe)\b/g, (m) =>
       m.toUpperCase(),
     )
-    .replace(/\bL\.p\./g, 'L.P.');
+    .replace(/\bL\.p\./g, 'L.P.')
+    // Short all-consonant tokens are acronyms ("Kc", "Rnf", "Bsc").
+    .replace(/\b([B-DF-HJ-NP-TV-Z][bcdfghjklmnpqrstvwxz]{1,3})\b/g, (m) => (/^(Ng|Mc|St|Dr|Mr|Ms|Jr|Sr)$/.test(m) ? m : m.toUpperCase()));
 };
 
 const NA = /^(n\/?a|none|null|not applicable|[-_.*\s]+)$/i;

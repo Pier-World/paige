@@ -1,8 +1,8 @@
 import { assert, assertEquals, assertMatch } from 'jsr:@std/assert@1';
 import { parseFormD, tidyName } from '../lib/formd.ts';
-import { classify, normalizeKey, parseFundName, romanToInt } from '../lib/classify.ts';
+import { classify, looksLikeSpvName, normalizeKey, parseFundName, romanToInt } from '../lib/classify.ts';
 import { extractAmount, isFundAnnouncement, matchFamily, parseRss, eventTypeOf } from '../lib/news.ts';
-import { formatUsd, sizeLabel, slackDigest } from '../lib/alerts.ts';
+import { formatUsd, placeLabel, sizeLabel, slackDigest } from '../lib/alerts.ts';
 import type { FormDFiling } from '../lib/formd.ts';
 import { SecClient } from '../lib/sec.ts';
 
@@ -286,4 +286,68 @@ Deno.test('SecClient retries a failed or stalled request, then gives up with a c
   } finally {
     globalThis.setTimeout = origTimeout;
   }
+});
+
+// Cases from the Dec 2026 audit of live data.
+Deno.test('classify: real funds are not mistaken for SPVs', () => {
+  const reason = (entityName: string) => classify(withFund({ entityName })).exclusionReason;
+  assertEquals(reason('Risk Parity Multi-Asset Fund, a series of The PanAgora Group Trust'), null);
+  assertEquals(reason('Martingale Investment Trust, Series 1-U.S. Low Volatility LargeCap'), null);
+  assertEquals(reason('Franklin Park Co-Investment Fund VII, L.P.'), null);
+  assertEquals(reason('AE Co-Invest Partners I, L.P.'), null);
+  assertEquals(reason('Saluda Grade Tactical Credit Holdings LLC'), null);
+  assertEquals(reason('Black Hills Capital Investors, LLC'), null);
+  assertEquals(reason('Acme Growth Fund LP - Series B'), null);
+  assertEquals(reason('Acme Fund LP - Series II'), null);
+});
+
+Deno.test('classify: single-deal vehicles and access platforms are set aside', () => {
+  const reason = (entityName: string, extra: Partial<FormDFiling> = {}) => classify(withFund({ entityName, ...extra })).exclusionReason;
+  for (const n of [
+    'Endur Opportunities LLC - Series Hyper3',
+    'TC I IS LLC - Series I251',
+    'Rosecliff Next Generation LP - Series Sand',
+    'Blue Sky Capital Group, LLC - BSC Vudoo',
+    'CP VIII Coinvestment A, L.P.',
+    'AEH Investors, LLC',
+  ]) assertMatch(reason(n) ?? 'null', /SPV|single-deal/, n);
+  assertMatch(reason('Graham Absolute Return ASP Fund, a series of Alternative Strategies Managed Futures & Commodities Platform, LLC')!, /Access/);
+  assertMatch(reason('Patina IS Access Fund, LLC')!, /Access/);
+  assertEquals(looksLikeSpvName('Wing Innovative Medicines Fund, L.P.'), false);
+});
+
+Deno.test('classify: industrial / logistics real estate and real-estate managers', () => {
+  const reason = (over: Partial<FormDFiling>) => classify(withFund(over)).exclusionReason;
+  const reGp = { name: 'EQT Real Estate Industrial Value Management VII', firstName: null, lastName: 'EQT Real Estate Industrial Value Management VII', isEntity: true, relationships: ['Promoter'], clarification: null, city: null, state: null };
+  assertEquals(reason({ entityName: 'EQT Exeter Industrial Value Fund VII, LP', investmentFundType: 'Private Equity Fund' }), 'Real estate vehicle');
+  assertEquals(reason({ entityName: 'Exeter VII Parallel LP', investmentFundType: 'Private Equity Fund', relatedPersons: [reGp] }), 'Real estate vehicle');
+  assertEquals(reason({ entityName: 'Acme Logistics Real Estate Fund II LP', investmentFundType: 'Other Investment Fund' }), 'Real estate vehicle');
+  assertEquals(reason({ entityName: 'Acme Industrial Technology Ventures II', investmentFundType: 'Venture Capital Fund' }), null);
+});
+
+Deno.test('classify: first-fund tag needs a "Fund I", not just a recent incorporation', () => {
+  const tags = (over: Partial<FormDFiling>) => classify(withFund(over)).tags;
+  assertEquals(tags({ entityName: 'PIMCO White River Fund LP', yearOfIncBucket: 'withinFiveYears' }).includes('possible_first_fund'), false);
+  assertEquals(tags({ entityName: 'Acme Ventures Fund I, L.P.' }).includes('possible_first_fund'), true);
+});
+
+Deno.test('alerts: non-US locations and Slack text limits', () => {
+  assertEquals(placeLabel({ city: 'Luxembourg', state: 'N4', stateDescription: 'Luxembourg' }), 'Luxembourg, Luxembourg');
+  assertEquals(placeLabel({ city: 'Austin', state: 'TX', stateDescription: 'Texas' }), 'Austin, TX');
+  const news = Array.from({ length: 10 }, (_, i) => ({ title: 'x'.repeat(400) + i, url: `https://example.com/${i}`, source: 'Wire', amountText: null, fundName: null }));
+  // deno-lint-ignore no-explicit-any
+  const blocks = slackDigest([], news, null).blocks as any[];
+  for (const b of blocks) if (b.text?.type === 'mrkdwn') assert(b.text.text.length <= 3000);
+  assertEquals(tidyName('APOLLO ABF OVERSEAS RNF 1 LP'), 'Apollo Abf Overseas RNF 1 LP');
+  assertEquals(tidyName('KC VC 6, LP'), 'KC VC 6, LP');
+  assertEquals(tidyName('JOHN NG'), 'John Ng');
+});
+
+Deno.test('news: "closed to new capital" is not a raise', () => {
+  assertEquals(isFundAnnouncement('Balyasny closes flagship fund to new capital'), false);
+  assertEquals(isFundAnnouncement('Altair Industries Closes Debut Fund at $650 Million, Above Target and at Hard Cap'), true);
+});
+
+Deno.test('tidyName: consonant-only acronyms, but not ordinary words', () => {
+  assertEquals(tidyName('ART ELM ASH CAPITAL LLC'), 'Art Elm Ash Capital LLC');
 });

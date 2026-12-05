@@ -1,13 +1,14 @@
 // Fund Radar pipeline: discover Form D filings, parse + classify them, ingest news, send alerts.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { parseFormD, type FormDFiling } from './formd.ts';
-import { classify, normalizeKey, type Classification } from './classify.ts';
+import { classify, looksLikeSpvName, normalizeKey, type Classification } from './classify.ts';
 import { SecClient, type EdgarHit } from './sec.ts';
 import { NEWS_SOURCES, parseGdelt, parseRss, matchFamily, type NewsItem } from './news.ts';
 import { deliver, type AlertFund, type AlertNews } from './alerts.ts';
 
 export type RunOptions = {
-  mode: 'hourly' | 'backfill';
+  /** hourly: new filings + news + alerts. backfill: a past date window, no alerts. enrich: fund-history checks only. */
+  mode: 'hourly' | 'backfill' | 'enrich';
   start?: string;
   end?: string;
   query?: string;
@@ -28,6 +29,8 @@ type RunStats = {
   alerts_sent: number;
   backlog: number;
   errors: string[];
+  /** Soft problems (e.g. one news site rate-limiting us) that don't make the run partial. */
+  warnings: string[];
 };
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
@@ -39,7 +42,43 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
-async function discover(sec: SecClient, opts: RunOptions): Promise<EdgarHit[]> {
+/**
+ * Hourly window start: 3 days back, or further if the last successful hourly run is older than that
+ * (e.g. the job was down), capped at 14 days so one run can't balloon.
+ */
+async function hourlyWindowStart(db: SupabaseClient): Promise<string> {
+  const { data } = await db
+    .from('fund_radar_runs')
+    .select('started_at')
+    .eq('trigger', 'hourly')
+    .in('status', ['ok', 'partial'])
+    .order('started_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const last = data?.started_at ? new Date(data.started_at).getTime() : 0;
+  const days = last ? Math.ceil((Date.now() - last) / 86_400_000) + 1 : 3;
+  return daysAgo(Math.min(Math.max(days, 3), 14));
+}
+
+/** Filings whose document fetch or parse failed earlier (e.g. SEC throttling) are retried on later runs, any age. */
+async function failedFilings(db: SupabaseClient, limit = 50): Promise<EdgarHit[]> {
+  const { data } = await db
+    .from('fund_radar_filings')
+    .select('accession, cik, form_type, filed_on, entity_name')
+    .not('parse_error', 'is', null)
+    .order('filed_on', { ascending: true })
+    .limit(limit);
+  return (data ?? []).map((r) => ({
+    accession: r.accession,
+    cik: r.cik,
+    form: r.form_type,
+    fileDate: r.filed_on,
+    displayName: r.entity_name,
+    bizLocation: null,
+  }));
+}
+
+async function discover(db: SupabaseClient, sec: SecClient, opts: RunOptions): Promise<EdgarHit[]> {
   const byAccession = new Map<string, EdgarHit>();
   if (opts.mode === 'backfill') {
     const hits = await sec.searchFormD({
@@ -57,9 +96,9 @@ async function discover(sec: SecClient, opts: RunOptions): Promise<EdgarHit[]> {
         console.warn('latest feed failed', e);
         return [] as EdgarHit[];
       }),
-      sec.searchFormD({ start: opts.start ?? daysAgo(3), end: opts.end ?? daysAgo(0) }),
+      sec.searchFormD({ start: opts.start ?? (await hourlyWindowStart(db)), end: opts.end ?? daysAgo(0) }),
     ]);
-    [...recent, ...latest].forEach((h) => byAccession.set(h.accession, h));
+    [...(await failedFilings(db)), ...recent, ...latest].forEach((h) => byAccession.set(h.accession, h));
   }
   return [...byAccession.values()];
 }
@@ -122,7 +161,12 @@ function fundRow(f: FormDFiling, c: Classification, hit: EdgarHit) {
 }
 
 /** Applies one parsed filing to the funds table. Older filings never overwrite newer data. */
-async function upsertFund(db: SupabaseClient, p: Extract<Parsed, { filing: FormDFiling }>, stats: RunStats) {
+async function upsertFund(
+  db: SupabaseClient,
+  p: Extract<Parsed, { filing: FormDFiling }>,
+  stats: RunStats,
+  opts: Pick<RunOptions, 'mode'>,
+) {
   const { filing: f, cls: c, hit } = p;
   const cik = f.cik || hit.cik;
   const { data: existing, error } = await db
@@ -136,7 +180,14 @@ async function upsertFund(db: SupabaseClient, p: Extract<Parsed, { filing: FormD
   if (!existing) {
     const { data, error: insErr } = await db
       .from('fund_radar_funds')
-      .insert({ ...row, first_filed_on: hit.fileDate, filing_count: 1, is_new_raise: !f.isAmendment })
+      .insert({
+        ...row,
+        first_filed_on: hit.fileDate,
+        filing_count: 1,
+        is_new_raise: !f.isAmendment,
+        // Funds loaded by a backfill are history, not news: they never trigger a Slack alert.
+        alerted_at: opts.mode === 'backfill' ? new Date().toISOString() : null,
+      })
       .select('id')
       .single();
     if (insErr) throw insErr;
@@ -165,7 +216,7 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
   const queue = [...hits].sort((a, b) => a.fileDate.localeCompare(b.fileDate) || a.accession.localeCompare(b.accession));
   const batch = queue.slice(0, opts.maxFilings);
   stats.backlog = queue.length - batch.length;
-  const newPrograms = new Map<string, { familyName: string; ciks: Set<string> }>();
+  const newPrograms = new Map<string, ProgramRef>();
 
   for (const [i, hit] of batch.entries()) {
     if (opts.deadline && Date.now() > opts.deadline) {
@@ -184,11 +235,16 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
     let fundId: string | null = null;
     if ('filing' in parsed && parsed.cls.isPooledFund) {
       try {
-        const res = await upsertFund(db, parsed, stats);
+        const res = await upsertFund(db, parsed, stats, opts);
         fundId = res.id;
         if (res.inserted && parsed.cls.isTracked && !parsed.filing.isAmendment) {
-          const entry = newPrograms.get(parsed.cls.programKey) ?? { familyName: parsed.cls.familyName, ciks: new Set() };
-          entry.ciks.add(parsed.filing.cik);
+          const entry: ProgramRef = newPrograms.get(parsed.cls.programKey) ?? {
+            programKey: parsed.cls.programKey,
+            familyName: parsed.cls.familyName,
+            managers: [],
+            firstFiledOn: hit.fileDate,
+          };
+          entry.managers = [...new Set([...entry.managers, ...parsed.cls.managers])];
           newPrograms.set(parsed.cls.programKey, entry);
         }
       } catch (e) {
@@ -220,38 +276,99 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
     else if ('filing' in parsed) stats.filings_parsed++;
   }
 
-  if (opts.mode === 'hourly') await enrichFundHistory(db, sec, newPrograms, stats, opts.deadline);
+  if (opts.mode === 'hourly') await enrichFundHistory(db, sec, [...newPrograms.values()].slice(0, 25), stats, opts.deadline);
 }
 
-/** Fund progression: how many other funds from the same family have filed Form Ds before. */
-async function enrichFundHistory(
-  db: SupabaseClient,
-  sec: SecClient,
-  programs: Map<string, { familyName: string; ciks: Set<string> }>,
-  stats: RunStats,
-  deadline?: number,
-) {
-  for (const [programKey, p] of [...programs].slice(0, 25)) {
-    if (deadline && Date.now() > deadline) break;
-    if (normalizeKey(p.familyName).length < 3) continue;
+type ProgramRef = { programKey: string; familyName: string; managers: string[]; firstFiledOn: string };
+
+const quoted = (s: string) => `"${s.replace(/"/g, '').trim()}"`;
+
+/**
+ * Fund progression. Counts earlier Form D funds (other issuers, filed before this program's first filing,
+ * ignoring single-deal SPVs) that share the program's family name or one of its named people, using both our
+ * own table and EDGAR full-text search back to 2001. A program with none keeps or gains the
+ * 'possible_first_fund' tag; one with prior funds loses it.
+ */
+async function enrichFundHistory(db: SupabaseClient, sec: SecClient, programs: ProgramRef[], stats: RunStats, deadline?: number) {
+  for (const p of programs) {
+    if (deadline && Date.now() > deadline) {
+      stats.backlog += 1;
+      continue;
+    }
     try {
-      const hits = await sec.searchFormD({ start: '2001-01-01', end: daysAgo(0), query: `"${p.familyName.replace(/"/g, '')}"`, maxPages: 2 });
-      const others = new Set(hits.map((h) => h.cik).filter((cik) => !p.ciks.has(cik)));
-      const { data: siblings } = await db.from('fund_radar_funds').select('cik').eq('program_key', programKey);
-      siblings?.forEach((s) => others.delete(s.cik));
-      await db.from('fund_radar_funds').update({ prior_fund_count: others.size }).eq('program_key', programKey);
-      if (others.size === 0) {
-        const { data: rows } = await db.from('fund_radar_funds').select('id, tags').eq('program_key', programKey);
-        for (const r of rows ?? []) {
-          if (!r.tags.includes('possible_first_fund')) {
-            await db.from('fund_radar_funds').update({ tags: [...r.tags, 'possible_first_fund'] }).eq('id', r.id);
-          }
-        }
+      const { data: rows, error } = await db.from('fund_radar_funds').select('id, cik, tags').eq('program_key', p.programKey);
+      if (error) throw error;
+      const own = new Set((rows ?? []).map((r) => r.cik));
+      const prior = new Set<string>();
+
+      const people = p.managers.filter((m) => m.split(' ').length >= 2).slice(0, 6);
+      if (people.length) {
+        const { data: shared } = await db
+          .from('fund_radar_funds')
+          .select('cik, name, first_filed_on')
+          .overlaps('managers', people)
+          .neq('program_key', p.programKey)
+          .lt('first_filed_on', p.firstFiledOn)
+          .limit(50);
+        shared?.forEach((r) => !looksLikeSpvName(r.name) && prior.add(r.cik));
+      }
+
+      const queries = [
+        ...(normalizeKey(p.familyName).length >= 3 ? [quoted(p.familyName)] : []),
+        ...people.slice(0, 2).map(quoted),
+      ];
+      for (const q of queries) {
+        if (prior.size) break; // one prior fund is enough to settle it
+        const hits = await sec.searchFormD({ start: '2001-01-01', end: p.firstFiledOn, query: q, maxPages: 1 });
+        hits
+          .filter((h) => !own.has(h.cik) && h.fileDate < p.firstFiledOn && !looksLikeSpvName(h.displayName))
+          .forEach((h) => prior.add(h.cik));
+      }
+
+      const first = prior.size === 0;
+      for (const r of rows ?? []) {
+        const tags: string[] = r.tags ?? [];
+        const next = first ? [...new Set([...tags, 'possible_first_fund'])] : tags.filter((t) => t !== 'possible_first_fund');
+        await db.from('fund_radar_funds').update({ prior_fund_count: prior.size, tags: next }).eq('id', r.id);
       }
     } catch (e) {
-      stats.errors.push(`history ${programKey}: ${(e as Error).message}`);
+      stats.errors.push(`history ${p.programKey}: ${(e as Error).message}`);
     }
   }
+}
+
+/** enrich mode: run the history check over new raises that haven't had one yet (e.g. after a backfill). */
+async function enrichPending(db: SupabaseClient, sec: SecClient, opts: RunOptions, stats: RunStats) {
+  const { data, error } = await db
+    .from('fund_radar_funds')
+    .select('program_key, family_name, managers, first_filed_on')
+    .eq('is_tracked', true)
+    .eq('is_new_raise', true)
+    .is('prior_fund_count', null)
+    .gte('first_filed_on', opts.start ?? '2000-01-01')
+    .order('first_filed_on', { ascending: false })
+    .limit(opts.maxFilings * 4);
+  if (error) throw error;
+  const programs = new Map<string, ProgramRef>();
+  for (const r of data ?? []) {
+    const cur = programs.get(r.program_key);
+    if (cur) {
+      cur.managers = [...new Set([...cur.managers, ...(r.managers ?? [])])];
+      if (r.first_filed_on < cur.firstFiledOn) cur.firstFiledOn = r.first_filed_on;
+    } else {
+      programs.set(r.program_key, {
+        programKey: r.program_key,
+        familyName: r.family_name,
+        managers: r.managers ?? [],
+        firstFiledOn: r.first_filed_on,
+      });
+    }
+  }
+  const batch = [...programs.values()].slice(0, opts.maxFilings);
+  stats.filings_discovered = programs.size;
+  await enrichFundHistory(db, sec, batch, stats, opts.deadline);
+  stats.filings_parsed = batch.length - stats.backlog;
+  if (programs.size > batch.length) stats.backlog += programs.size - batch.length;
 }
 
 async function ingestNews(db: SupabaseClient, stats: RunStats) {
@@ -268,7 +385,8 @@ async function ingestNews(db: SupabaseClient, stats: RunStats) {
         if (!res.ok) throw new Error(`${res.status}`);
         items.push(...(src.kind === 'gdelt' ? parseGdelt(body, src) : parseRss(body, src)));
       } catch (e) {
-        stats.errors.push(`news ${src.id}: ${(e as Error).message}`);
+        // One news site being down or rate-limiting is routine; it shouldn't mark the run partial.
+        stats.warnings.push(`news ${src.id}: ${(e as Error).message}`);
       }
     }),
   );
@@ -313,7 +431,7 @@ async function sendAlerts(db: SupabaseClient, opts: RunOptions, stats: RunStats,
   const since = daysAgo(7);
   const { data: funds, error } = await db
     .from('fund_radar_funds')
-    .select('id, cik, program_key, name, strategy, vehicle_role, offering_amount, offering_indefinite, amount_sold, city, state_or_country, manager_firm, managers, first_filed_on, priority, tags')
+    .select('id, cik, program_key, name, strategy, vehicle_role, offering_amount, offering_indefinite, amount_sold, city, state_or_country, state_or_country_description, manager_firm, managers, first_filed_on, priority, tags')
     .is('alerted_at', null)
     .eq('is_tracked', true)
     .eq('is_new_raise', true)
@@ -344,6 +462,7 @@ async function sendAlerts(db: SupabaseClient, opts: RunOptions, stats: RunStats,
         amountSold: f.amount_sold,
         city: f.city,
         state: f.state_or_country,
+        stateDescription: f.state_or_country_description,
         managerFirm: f.manager_firm,
         managers: f.managers ?? [],
         vehicleCount: 1,
@@ -377,8 +496,10 @@ async function sendAlerts(db: SupabaseClient, opts: RunOptions, stats: RunStats,
   const now = new Date().toISOString();
   const fundIds = fundAlerts.flatMap((f) => f.ids);
   const newsIds = (news ?? []).map((n) => n.id);
-  // Backfills and explicit skips mark items as handled without pinging anyone.
-  if (!opts.skipAlerts && opts.mode === 'hourly') {
+  // Only hourly runs deliver. Backfills never touch alert state (their own inserts are pre-marked as alerted);
+  // an explicit skipAlerts marks everything pending as handled without pinging anyone.
+  if (opts.mode !== 'hourly') return;
+  if (!opts.skipAlerts) {
     const result = await deliver(fundAlerts, newsAlerts, env);
     if (result.error) {
       stats.errors.push(`alert ${result.channel}: ${result.error}`);
@@ -405,7 +526,14 @@ export async function run(db: SupabaseClient, sec: SecClient, opts: RunOptions, 
     alerts_sent: 0,
     backlog: 0,
     errors: [],
+    warnings: [],
   };
+  // A run killed by the platform (wall-clock limit) never records its end; close those out so status is honest.
+  await db
+    .from('fund_radar_runs')
+    .update({ status: 'error', error: 'Run was stopped before it finished (platform time limit)', finished_at: new Date().toISOString() })
+    .eq('status', 'running')
+    .lt('started_at', new Date(Date.now() - 10 * 60_000).toISOString());
   const { data: runRow } = await db
     .from('fund_radar_runs')
     .insert({ trigger: opts.mode, window_start: opts.start ?? null, window_end: opts.end ?? null })
@@ -415,13 +543,17 @@ export async function run(db: SupabaseClient, sec: SecClient, opts: RunOptions, 
   let status: 'ok' | 'partial' | 'error' = 'ok';
   let fatal: string | null = null;
   try {
-    const hits = await discover(sec, opts);
-    stats.filings_discovered = hits.length;
-    const fresh = await unseen(db, hits);
-    stats.filings_new = fresh.length;
-    await ingestFilings(db, sec, fresh, opts, stats);
-    if (!opts.skipNews && opts.mode === 'hourly') await ingestNews(db, stats);
-    await sendAlerts(db, opts, stats, alertEnv);
+    if (opts.mode === 'enrich') {
+      await enrichPending(db, sec, opts, stats);
+    } else {
+      const hits = await discover(db, sec, opts);
+      stats.filings_discovered = hits.length;
+      const fresh = await unseen(db, hits);
+      stats.filings_new = fresh.length;
+      await ingestFilings(db, sec, fresh, opts, stats);
+      if (!opts.skipNews && opts.mode === 'hourly') await ingestNews(db, stats);
+      await sendAlerts(db, opts, stats, alertEnv);
+    }
     if (stats.errors.length) status = 'partial';
   } catch (e) {
     status = 'error';
@@ -429,7 +561,7 @@ export async function run(db: SupabaseClient, sec: SecClient, opts: RunOptions, 
   }
 
   if (runRow?.id) {
-    const { errors, ...counts } = stats;
+    const { errors, warnings, ...counts } = stats;
     await db
       .from('fund_radar_runs')
       .update({
@@ -437,7 +569,7 @@ export async function run(db: SupabaseClient, sec: SecClient, opts: RunOptions, 
         status,
         error: fatal,
         finished_at: new Date().toISOString(),
-        details: { errors: errors.slice(0, 50) },
+        details: { errors: errors.slice(0, 50), warnings: warnings.slice(0, 50) },
       })
       .eq('id', runRow.id);
   }

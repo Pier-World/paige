@@ -10,6 +10,8 @@ export type AlertFund = {
   amountSold: number | null;
   city: string | null;
   state: string | null;
+  /** EDGAR's description of the state/country code, used for non-US codes like "N4" (Luxembourg). */
+  stateDescription?: string | null;
   managerFirm: string | null;
   managers: string[];
   vehicleCount: number;
@@ -49,6 +51,27 @@ export function sizeLabel(f: Pick<AlertFund, 'offeringAmount' | 'offeringIndefin
   return 'size not disclosed';
 }
 
+const US_STATES = new Set(
+  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY GU VI'.split(' '),
+);
+
+export function placeLabel(f: Pick<AlertFund, 'city' | 'state' | 'stateDescription'>): string {
+  const region = f.state && !US_STATES.has(f.state) && f.stateDescription ? f.stateDescription : f.state;
+  return [f.city, region].filter(Boolean).join(', ');
+}
+
+/** Slack rejects section text over 3,000 characters; keep whole lines and stop before the limit. */
+function fitLines(lines: string[], max = 2900): string {
+  const out: string[] = [];
+  let len = 0;
+  for (const l of lines) {
+    if (len + l.length + 1 > max) break;
+    out.push(l);
+    len += l.length + 1;
+  }
+  return out.join('\n');
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function slackDigest(funds: AlertFund[], news: AlertNews[], uiUrl: string | null) {
@@ -58,7 +81,7 @@ export function slackDigest(funds: AlertFund[], news: AlertNews[], uiUrl: string
   blocks.push({ type: 'header', text: { type: 'plain_text', text: headline.slice(0, 150) } });
 
   for (const f of funds.slice(0, 20)) {
-    const where = [f.city, f.state].filter(Boolean).join(', ');
+    const where = placeLabel(f);
     const who = f.managers.slice(0, 4).join(', ');
     const lines = [
       `*<${f.secUrl}|${esc(f.name)}>*${f.vehicleCount > 1 ? ` (+${f.vehicleCount - 1} parallel vehicle${f.vehicleCount > 2 ? 's' : ''})` : ''}`,
@@ -76,10 +99,11 @@ export function slackDigest(funds: AlertFund[], news: AlertNews[], uiUrl: string
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: news
-          .slice(0, 10)
-          .map((n) => `• <${n.url}|${esc(n.title)}>${n.amountText ? ` · ${esc(n.amountText)}` : ''} _(${esc(n.source)})_`)
-          .join('\n'),
+        text: fitLines(
+          news
+            .slice(0, 10)
+            .map((n) => `• <${n.url}|${esc(n.title)}>${n.amountText ? ` · ${esc(n.amountText)}` : ''} _(${esc(n.source)})_`),
+        ),
       },
     });
   }

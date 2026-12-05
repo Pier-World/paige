@@ -15,7 +15,7 @@ export class SecClient {
   private gate: Promise<void> = Promise.resolve();
   constructor(
     private userAgent: string,
-    private minIntervalMs = 125, // 8 req/s ceiling
+    private minIntervalMs = 200, // 5 req/s: well under SEC's 10/s, leaves room for overlapping runs
     private fetchImpl: typeof fetch = fetch,
     private timeoutMs = 20_000, // a stalled connection must not eat the whole run
   ) {

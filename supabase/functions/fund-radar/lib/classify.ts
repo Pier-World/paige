@@ -33,25 +33,53 @@ export type Classification = {
 /** Keyword rules, evaluated against the fund's name (and previous names). Order matters within a rule list. */
 const KEYWORDS = {
   realEstate:
-    /\b(real estate|realty|reits?|propert(y|ies)|apartments?|multi-?family|self[- ]storage|storage partners|housing|residential|industrial outdoor storage|(?<!data |energy |battery |cloud )storage|ios|hospitality|hotels?|rentals?|build[- ]to[- ]rent|btr|opportunity zone|qof|qozb?|dst|single[- ]family|manufactured homes?|mobile home|rv park|student housing|senior living|medical office|retail center|shopping center|land fund|farmland|timberland)\b/i,
+    /\b(real estate|realty|reits?|propert(y|ies)|apartments?|multi-?family|self[- ]storage|storage partners|housing|residential|industrial outdoor storage|(?<!data |energy |battery |cloud )storage|ios|hospitality|hotels?|rentals?|build[- ]to[- ]rent|btr|opportunity zone|qof|qozb?|dst|single[- ]family|manufactured homes?|mobile home|rv park|student housing|senior living|medical office|retail center|shopping center|land fund|farmland|timberland|industrial (value|logistics|outdoor|propert(y|ies)|real estate|income|partners)|logistics (real estate|propert(y|ies)|parks?|value)|net lease|triple[- ]net|cold storage|workforce housing)\b/i,
   credit:
     /\b(credit|lending|lender|loans?|debt|direct lending|mezzanine|mezz|income|yield|private debt|specialty finance|asset[- ]based|abf|structured|clo|receivables|royalt(y|ies)|distressed|special situations|mortgage)\b/i,
   quant:
     /\b(quant|quantitative|systematic|algorithmic|algo|statistical|stat[- ]arb|arbitrage|machine learning|\bml\b|high[- ]frequency|hft|market[- ]neutral|cta|managed futures|trend[- ]following|volatility arbitrage)\b/i,
   venture:
     /\b(venture|ventures|vc|seed|pre-?seed|early[- ]stage|growth[- ]stage|angels?|accelerator|venture studio)\b/i,
-  hedge: /\b(hedge|long[- ]short|long\/short|macro|master fund|absolute return|global equity|activist)\b/i,
+  hedge:
+    /\b(hedge|long[- ]short|long\/short|macro|master fund|absolute return|global equity|activist|crypto|digital assets?|bitcoin|blockchain)\b/i,
   fundOfFunds: /\b(fund of funds|fof|multi[- ]manager|secondar(y|ies)|gp stakes|emerging manager program)\b/i,
-  privateEquity: /\b(private equity|buyout|equity partners|lbo|search fund|holdco|growth equity)\b/i,
+  privateEquity:
+    /\b(private equity|buyout|equity partners|lbo|search fund|holdco|growth equity|infrastructure|infra|energy transition)\b/i,
 };
 
 /** Signals that a vehicle is a single-deal SPV / series of a platform LLC rather than a commingled fund. */
 const SPV_NAME =
-  /(\ba series of\b|\bseries\s+\d+\b|-\s*series\s+\d|\bspv\b|\bspecial purpose\b|\bco-?invest(ment)?\b|\bcoinvest\b|\bsidecar\b|\bdeal\s*\d+\b|\bproject\s+[a-z]+\b|\b(investors?|investment|holdings),?\s+llc\.?$|\b\d{2,5}\s+[a-z]+\s+(st|street|ave|avenue|rd|road|blvd|drive|dr|lane|way)\b)/i;
+  /(\ba series of\b|\bseries\s+\d+\b|-\s*series\s+\d|\bspv\b|\bspecial purpose\b|\bsidecar\b|\bdeal\s*\d+\b|\bproject\s+[a-z]+\b|\b\d{2,5}\s+[a-z]+\s+(st|street|ave|avenue|rd|road|blvd|drive|dr|lane|way)\b)/i;
+
+/** "Fund LP - Series Sand", "LLC - Series I251": a named series at the end (single-letter share classes and roman numerals excepted). */
+const NAMED_SERIES_SUFFIX = /\bseries\s+(?![ivxl]+\s*$)(?:[a-z]*\d[a-z\d-]*|[a-z]{2,}[a-z\d-]*)\s*$/i;
+
+/** "Blue Sky Capital Group, LLC - BSC Vudoo": a deal-named vehicle hung off a platform entity. */
+const ENTITY_DASH_DEAL = /\b(llc|l\.?p\.?)\s*[-\u2013]\s+(?!(series|class)\s+[a-z0-9]{1,2}\s*$)\S/i;
+
+/** "AEH Investors, LLC", "Acme Holdings LLC": typical single-purpose holding vehicles, unless the name also reads like a fund. */
+const HOLDING_VEHICLE = /\b(investors?|investment|holdings),?\s+llc\.?$/i;
+const FUND_WORDS = /\b(fund|credit|capital|partners|opportunit(y|ies)|strateg(y|ies)|ventures?)\b/i;
+
+/** Single-deal co-investment vehicles. A numbered co-investment *fund* or *partners* program is a real raise. */
+const CO_INVEST = /\bco-?invest(ment)?\b|\bcoinvest(ment)?\b/i;
+const CO_INVEST_PROGRAM = /\bco-?invest(ment)?\s+(fund|partners|opportunities)\b/i;
 
 /** SPV / fund-admin platforms that file Form Ds for single-asset series on behalf of syndicate leads. */
 const SPV_PLATFORMS =
   /\b(sydecar|angellist|angel list|belltower|assure spv|assure fund management|allocations\.com|roll ?up vehicles?|carta spv|cgf20\d\d|mv portfolios)\b/i;
+
+/** Access / feeder platforms that wrap another manager's fund for wealth or insurance channels: not a new manager raise. */
+const ACCESS_PLATFORMS =
+  /\b(icapital|cais|alternative strategies (?:[\w&]+ )*platform|sali (multi-series|fund partners)|insurance dedicated fund|bluearc core alternatives|moonfare|titanbay|opto investments|access (fund|llc|l\.?p\.?)|feeder platform)\b/i;
+
+/** Single-deal vehicle test on a name alone. Also used to discount earlier SPV filings when judging fund history. */
+export function looksLikeSpvName(name: string): boolean {
+  if (/\btrust\b/i.test(name) && !SPV_PLATFORMS.test(name)) return false; // "Fund X, a series of Y Trust" is a real fund
+  if (CO_INVEST.test(name) && !CO_INVEST_PROGRAM.test(name)) return true;
+  if (HOLDING_VEHICLE.test(name) && !FUND_WORDS.test(name.replace(HOLDING_VEHICLE, ''))) return true;
+  return SPV_NAME.test(name) || NAMED_SERIES_SUFFIX.test(name) || ENTITY_DASH_DEAL.test(name);
+}
 
 const VEHICLE_ROLES: [VehicleRole, RegExp][] = [
   ['continuation', /\bcontinuation\b/i],
@@ -130,9 +158,13 @@ export const normalizeKey = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** The GP or manager entity names real estate outright ("EQT Real Estate Industrial Value Management"). */
+const REAL_ESTATE_MANAGER = /\b(real estate|realty|reits?|propert(y|ies))\b/i;
+
 function pickStrategy(f: FormDFiling, haystack: string): Strategy {
   const ft = (f.investmentFundType ?? '').toLowerCase();
   if (KEYWORDS.realEstate.test(haystack)) return 'real_estate';
+  if (f.relatedPersons.some((p) => p.isEntity && REAL_ESTATE_MANAGER.test(p.name))) return 'real_estate';
   if (KEYWORDS.fundOfFunds.test(haystack)) return 'fund_of_funds';
   if (ft.includes('hedge')) {
     if (KEYWORDS.quant.test(haystack)) return 'quant';
@@ -197,7 +229,8 @@ export function classify(f: FormDFiling): Classification {
   else if (f.is40Act) exclusionReason = 'Registered (40 Act) fund';
   else if (strategy === 'real_estate') exclusionReason = 'Real estate vehicle';
   else if (SPV_PLATFORMS.test(platformText)) exclusionReason = 'SPV platform series';
-  else if (SPV_NAME.test(f.entityName)) exclusionReason = 'Looks like an SPV / single-deal vehicle';
+  else if (ACCESS_PLATFORMS.test(platformText)) exclusionReason = "Access / feeder platform (wraps another manager's fund)";
+  else if (looksLikeSpvName(f.entityName)) exclusionReason = 'Looks like an SPV / single-deal vehicle';
 
   if (exclusionReason?.startsWith('SPV') || exclusionReason?.startsWith('Looks like an SPV')) vehicleRole = 'spv';
 
@@ -205,7 +238,9 @@ export function classify(f: FormDFiling): Classification {
   const managers = [...new Set(f.relatedPersons.filter((p) => !p.isEntity).map((p) => p.name))];
 
   const size = f.offeringAmount ?? f.amountSold ?? 0;
-  if (fundNumber === 1 || (!fundNumber && f.yearOfIncBucket === 'withinFiveYears')) tags.push('possible_first_fund');
+  // Only a numbered "Fund I" is a hint on its own. Unnumbered funds are judged later against the managers' EDGAR history
+  // (pipeline enrichFundHistory), which also clears this tag when the managers have raised before.
+  if (fundNumber === 1) tags.push('possible_first_fund');
   if (f.firstSaleYetToOccur) tags.push('pre_first_close');
   if (f.offeringIndefinite) tags.push('indefinite_offering');
   if (f.salesRecipients.length) tags.push('placement_agent');
