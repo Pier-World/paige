@@ -1,0 +1,378 @@
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@200;300;500&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+/* Venture Terminal: a dark editorial surface, scoped under .vt so it never leaks into the platform theme. */
+.vt {
+  --vt-bg: #0c0d0b;
+  --vt-bg-raise: #141512;
+  --vt-bg-card: #181915;
+  --vt-ink: #ece8de;
+  --vt-ink-2: #b9b5aa;
+  --vt-mute: #7f7c73;
+  --vt-line: rgba(236, 232, 222, 0.09);
+  --vt-line-2: rgba(236, 232, 222, 0.16);
+  --vt-ember: #ef7a45;
+  --vt-ember-dim: rgba(239, 122, 69, 0.14);
+  --vt-display: 'Big Shoulders Display', 'Oswald', sans-serif;
+  --vt-serif: 'Instrument Serif', 'Times New Roman', serif;
+  --vt-sans: 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif;
+  --vt-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  min-height: 100vh;
+  color: var(--vt-ink);
+  font-family: var(--vt-sans);
+  background:
+    radial-gradient(1200px 600px at 78% -10%, rgba(239, 122, 69, 0.07), transparent 60%),
+    radial-gradient(900px 700px at -10% 30%, rgba(120, 140, 120, 0.06), transparent 60%),
+    linear-gradient(var(--vt-line) 1px, transparent 1px) 0 0 / 100% 96px,
+    linear-gradient(90deg, rgba(236, 232, 222, 0.035) 1px, transparent 1px) 0 0 / 96px 100%,
+    var(--vt-bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+.vt ::selection {
+  background: var(--vt-ember);
+  color: var(--vt-bg);
+}
+
+.vt-label {
+  font-family: var(--vt-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--vt-mute);
+}
+
+.vt-display {
+  font-family: var(--vt-display);
+  font-weight: 200;
+  letter-spacing: -0.01em;
+  line-height: 0.86;
+}
+
+.vt-serif {
+  font-family: var(--vt-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.vt-num {
+  font-family: var(--vt-display);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.vt-reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: vt-rise 700ms cubic-bezier(0.2, 0.7, 0.1, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+@keyframes vt-rise {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-reveal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.vt-chip {
+  font-family: var(--vt-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--vt-line-2);
+  border-radius: 999px;
+  padding: 5px 11px;
+  color: var(--vt-ink-2);
+  background: transparent;
+  transition: border-color 150ms, color 150ms, background 150ms;
+  white-space: nowrap;
+}
+.vt-chip:hover {
+  border-color: rgba(236, 232, 222, 0.4);
+  color: var(--vt-ink);
+}
+.vt-chip[aria-pressed='true'] {
+  background: var(--vt-ink);
+  border-color: var(--vt-ink);
+  color: var(--vt-bg);
+}
+
+.vt-input,
+.vt-select {
+  font-family: var(--vt-sans);
+  font-size: 14px;
+  color: var(--vt-ink);
+  background: rgba(236, 232, 222, 0.03);
+  border: 1px solid var(--vt-line-2);
+  border-radius: 2px;
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color 150ms;
+}
+.vt-input:focus,
+.vt-select:focus {
+  border-color: var(--vt-ember);
+}
+.vt-input::placeholder {
+  color: var(--vt-mute);
+}
+.vt-select option {
+  background: var(--vt-bg-raise);
+  color: var(--vt-ink);
+}
+
+.vt-tab {
+  position: relative;
+  font-family: var(--vt-display);
+  font-weight: 300;
+  font-size: 26px;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--vt-mute);
+  padding: 4px 0 10px;
+  transition: color 150ms;
+}
+.vt-tab:hover {
+  color: var(--vt-ink-2);
+}
+.vt-tab[aria-selected='true'] {
+  color: var(--vt-ink);
+}
+.vt-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--vt-ember);
+}
+
+.vt-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--vt-bg-card);
+  border: 1px solid var(--vt-line);
+  border-radius: 3px;
+  padding: 10px 11px 11px;
+  transition: border-color 150ms, transform 150ms, background 150ms;
+}
+.vt-card:hover {
+  border-color: rgba(236, 232, 222, 0.32);
+  background: #1d1e1a;
+  transform: translateY(-1px);
+}
+.vt-card[data-debut='true'] {
+  box-shadow: inset 2px 0 0 var(--vt-ember);
+}
+
+.vt-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--vt-ember);
+}
+.vt-dot[data-kind='repeat'] {
+  background: transparent;
+  border: 1px solid var(--vt-mute);
+}
+
+.vt-pill {
+  font-family: var(--vt-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vt-ink-2);
+  border: 1px solid var(--vt-line-2);
+  border-radius: 2px;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+
+.vt-row {
+  border-bottom: 1px solid var(--vt-line);
+  transition: background 120ms;
+  cursor: pointer;
+}
+.vt-row:hover {
+  background: rgba(236, 232, 222, 0.035);
+}
+
+.vt-scroll::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.vt-scroll::-webkit-scrollbar-thumb {
+  background: var(--vt-line-2);
+  border-radius: 8px;
+}
+
+.vt-drawer {
+  animation: vt-slide 260ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+@keyframes vt-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+/* Proof: how much public coverage backs a manager. Ember is kept for debut funds; proof uses a cool sage. */
+.vt {
+  --vt-proof: #9fc3a4;
+  --vt-proof-dim: rgba(159, 195, 164, 0.14);
+}
+.vt-proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--vt-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--vt-ink-2);
+}
+.vt-proof[data-level='none'] {
+  color: var(--vt-mute);
+  opacity: 0.7;
+}
+.vt-proof[data-level='published'] {
+  color: var(--vt-proof);
+}
+.vt-proof-pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid var(--vt-proof);
+}
+.vt-proof[data-level='published'] .vt-proof-pip,
+.vt-proof-pip[data-level='published'] {
+  background: var(--vt-proof);
+}
+.vt-proof-item {
+  display: block;
+  border: 1px solid var(--vt-line);
+  border-left: 2px solid var(--vt-proof);
+  border-radius: 3px;
+  padding: 10px 12px 11px;
+  background: rgba(159, 195, 164, 0.03);
+  transition: border-color 150ms, background 150ms;
+}
+.vt-proof-item:hover {
+  border-color: rgba(236, 232, 222, 0.28);
+  border-left-color: var(--vt-proof);
+  background: var(--vt-proof-dim);
+}
+.vt-pill[data-kind='linkedin_post'],
+.vt-pill[data-kind='news'],
+.vt-pill[data-kind='press_release'],
+.vt-pill[data-kind='x_post'] {
+  color: var(--vt-proof);
+  border-color: rgba(159, 195, 164, 0.35);
+}
+.vt-chip-quiet {
+  border-style: dashed;
+}
+
+/* Region picker for the phone map */
+.vt-region {
+  display: flex;
+  text-align: left;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 112px;
+  padding: 10px 12px;
+  border: 1px solid var(--vt-line-2);
+  border-radius: 3px;
+  color: var(--vt-ink-2);
+  background: transparent;
+  transition: border-color 150ms, background 150ms, color 150ms;
+}
+.vt-region[aria-selected='true'] {
+  color: var(--vt-ink);
+  border-color: var(--vt-ember);
+  background: var(--vt-ember-dim);
+}
+
+/* A table row as a stacked card on phones */
+.vt-rowcard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px 0;
+  transition: background 120ms;
+}
+.vt-rowcard:active {
+  background: rgba(236, 232, 222, 0.04);
+}
+
+.vt-drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -2rem;
+  padding: 18px 2rem 12px;
+  background: linear-gradient(var(--vt-bg-raise) 75%, transparent);
+}
+.vt-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  border-radius: 999px;
+  color: var(--vt-mute);
+  transition: color 150ms, background 150ms;
+}
+.vt-close:hover {
+  color: var(--vt-ink);
+  background: rgba(236, 232, 222, 0.06);
+}
+
+.vt-tabbar [role='tablist'] {
+  scrollbar-width: none;
+}
+.vt-tabbar [role='tablist']::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .vt-tab {
+    font-size: 22px;
+  }
+  .vt-chip {
+    padding: 7px 12px; /* a thumb-sized target */
+  }
+  .vt-input,
+  .vt-select {
+    font-size: 16px; /* stops iOS zooming into the field */
+  }
+  .vt-drawer-head {
+    margin: 0 -1.25rem;
+    padding: 14px 1.25rem 10px;
+  }
+}
+
+/* Keyboard focus that reads on the dark surface */
+.vt :focus-visible {
+  outline: 1px solid var(--vt-ember);
+  outline-offset: 2px;
+}
+.vt-tabbar .vt-tab[aria-selected='true']::after {
+  bottom: 0;
+}
