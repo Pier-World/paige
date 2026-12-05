@@ -24,6 +24,7 @@ const OnboardingPage = lazy(() => importWithChunkReloadOnce(() => import('./page
 const NewMember = lazy(() => importWithChunkReloadOnce(() => import('./pages/admin/NewMember')));
 const CapitalDealsAdmin = lazy(() => importWithChunkReloadOnce(() => import('./pages/admin/CapitalDealsAdmin')));
 const FundRadarAdmin = lazy(() => importWithChunkReloadOnce(() => import('./pages/admin/FundRadarAdmin')));
+const VentureTerminal = lazy(() => importWithChunkReloadOnce(() => import('./pages/admin/VentureTerminal')));
 const CapitalMarketsDashboardPage = lazy(() =>
   importWithChunkReloadOnce(() => import('./pages/capital-markets/DashboardPage'))
 );
@@ -240,6 +241,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <FundRadarAdmin />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/venture"
+              element={
+                <ProtectedRoute>
+                  <VentureTerminal />
                 </ProtectedRoute>
               }
             />

@@ -298,3 +298,38 @@ export function formatFundSize(n: number | null | undefined): string {
 
 export const secIssuerUrl = (cik: string) =>
   `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=D&dateb=&owner=include&count=40`;
+
+/** Columns the Venture Terminal reads; contacts and review fields stay out of it. */
+const VENTURE_COLUMNS =
+  'program_key,lead_cik,name,family_name,fund_number,strategy,manager_firm,managers,city,state_or_country,' +
+  'state_or_country_description,minimum_investment,offering_amount,offering_indefinite,amount_sold,total_investors,' +
+  'first_filed_on,latest_filed_on,vehicle_count,is_new_raise,prior_fund_count,vehicle_names,tags';
+
+export type VentureProgramRow = Pick<
+  FundProgram,
+  | 'program_key' | 'lead_cik' | 'name' | 'family_name' | 'fund_number' | 'strategy' | 'manager_firm' | 'managers'
+  | 'city' | 'state_or_country' | 'state_or_country_description' | 'minimum_investment' | 'offering_amount'
+  | 'offering_indefinite' | 'amount_sold' | 'total_investors' | 'first_filed_on' | 'latest_filed_on' | 'vehicle_count'
+  | 'is_new_raise' | 'prior_fund_count' | 'vehicle_names' | 'tags'
+>;
+
+/**
+ * Every venture program except single-deal SPVs and access/feeder wrappers. The set is
+ * small (low thousands), so the terminal loads it whole and groups it in the browser.
+ */
+export async function listVenturePrograms(): Promise<VentureProgramRow[]> {
+  const pageSize = 1000;
+  const rows: VentureProgramRow[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await db
+      .from('fund_radar_programs')
+      .select(VENTURE_COLUMNS)
+      .eq('strategy', 'venture')
+      .not('tags', 'ov', '{notable_spv,access_wrapper}')
+      .order('program_key')
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as unknown as VentureProgramRow[]));
+    if (!data || data.length < pageSize) return rows;
+  }
+}
