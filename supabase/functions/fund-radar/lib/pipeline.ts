@@ -373,6 +373,8 @@ async function sendAlerts(db: SupabaseClient, opts: RunOptions, stats: RunStats,
       stats.errors.push(`alert ${result.channel}: ${result.error}`);
       return; // keep items un-alerted so the next run retries delivery
     }
+    // No channel configured yet: keep items pending so they are delivered once one is set up.
+    if (result.channel === 'none') return;
     if (result.sent) stats.alerts_sent = fundAlerts.length + newsAlerts.length;
   }
   for (const part of chunk(fundIds, 200)) await db.from('fund_radar_funds').update({ alerted_at: now }).in('id', part);
