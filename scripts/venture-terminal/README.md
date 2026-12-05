@@ -19,10 +19,17 @@ that never file Form D.
    - EverythingStartups: the free preview rows on /new-vc-funds only (the full table is a paid membership).
    - Not pulled: VC Sheet and Shipshape (terms forbid scraping), Venture Terminal and OpenVC (bot protection),
      Investor Hunt (robots.txt blocks AI crawlers), Dealroom and PitchBook (paid licences), AIraiz (login only).
-3. `python3 build.py venture_hist.json emm.json shai.csv fm.json es.json out/` merges everything on a normalized
+3. `python3 fetch_radar.py radar.json` pulls Fund Radar's live venture funds (everything newer than the last
+   quarterly data set), then
+   `python3 build.py venture_hist.json emm.json shai.csv fm.json es.json out/ radar.json` merges everything on a normalized
    firm name (exact, then without generic words, then website domain; a same-name firm in another country is
    kept separate) and writes `firms.json`, `sources.json`, `funds.json` and `coverage.json`.
-4. `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python3 load.py out/` upserts into `venture_firms`,
-   `venture_firm_sources` and `venture_funds` over the REST API (service role).
+4. `python3 evidence.py out/ [web_finds.json ...]` collects proof per manager into `out/evidence.json`: articles
+   cited by Shai's sheet and FundMomentum, LinkedIn and X pages from the Emerging Manager Map, Fund Radar's matched
+   news, and any web-finds files (news and LinkedIn posts found by searching a fund's name; see the docstring for
+   the format). Proof is what the page shows instead of filings.
+5. `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python3 load.py out/` upserts into `venture_firms`,
+   `venture_firm_sources`, `venture_funds` and `venture_evidence` over the REST API (service role), then deletes
+   funds and firms the build no longer produces.
 
-Tests: `python3 test_build.py`.
+Tests: `python3 -m unittest test_build.py test_evidence.py`.

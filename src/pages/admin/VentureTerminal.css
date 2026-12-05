@@ -227,3 +227,152 @@
     opacity: 0;
   }
 }
+
+/* Proof: how much public coverage backs a manager. Ember is kept for debut funds; proof uses a cool sage. */
+.vt {
+  --vt-proof: #9fc3a4;
+  --vt-proof-dim: rgba(159, 195, 164, 0.14);
+}
+.vt-proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--vt-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--vt-ink-2);
+}
+.vt-proof[data-level='none'] {
+  color: var(--vt-mute);
+  opacity: 0.7;
+}
+.vt-proof[data-level='published'] {
+  color: var(--vt-proof);
+}
+.vt-proof-pip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid var(--vt-proof);
+}
+.vt-proof[data-level='published'] .vt-proof-pip,
+.vt-proof-pip[data-level='published'] {
+  background: var(--vt-proof);
+}
+.vt-proof-item {
+  display: block;
+  border: 1px solid var(--vt-line);
+  border-left: 2px solid var(--vt-proof);
+  border-radius: 3px;
+  padding: 10px 12px 11px;
+  background: rgba(159, 195, 164, 0.03);
+  transition: border-color 150ms, background 150ms;
+}
+.vt-proof-item:hover {
+  border-color: rgba(236, 232, 222, 0.28);
+  border-left-color: var(--vt-proof);
+  background: var(--vt-proof-dim);
+}
+.vt-pill[data-kind='linkedin_post'],
+.vt-pill[data-kind='news'],
+.vt-pill[data-kind='press_release'],
+.vt-pill[data-kind='x_post'] {
+  color: var(--vt-proof);
+  border-color: rgba(159, 195, 164, 0.35);
+}
+.vt-chip-quiet {
+  border-style: dashed;
+}
+
+/* Region picker for the phone map */
+.vt-region {
+  display: flex;
+  text-align: left;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 112px;
+  padding: 10px 12px;
+  border: 1px solid var(--vt-line-2);
+  border-radius: 3px;
+  color: var(--vt-ink-2);
+  background: transparent;
+  transition: border-color 150ms, background 150ms, color 150ms;
+}
+.vt-region[aria-selected='true'] {
+  color: var(--vt-ink);
+  border-color: var(--vt-ember);
+  background: var(--vt-ember-dim);
+}
+
+/* A table row as a stacked card on phones */
+.vt-rowcard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px 0;
+  transition: background 120ms;
+}
+.vt-rowcard:active {
+  background: rgba(236, 232, 222, 0.04);
+}
+
+.vt-drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -2rem;
+  padding: 18px 2rem 12px;
+  background: linear-gradient(var(--vt-bg-raise) 75%, transparent);
+}
+.vt-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  border-radius: 999px;
+  color: var(--vt-mute);
+  transition: color 150ms, background 150ms;
+}
+.vt-close:hover {
+  color: var(--vt-ink);
+  background: rgba(236, 232, 222, 0.06);
+}
+
+.vt-tabbar [role='tablist'] {
+  scrollbar-width: none;
+}
+.vt-tabbar [role='tablist']::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .vt-tab {
+    font-size: 22px;
+  }
+  .vt-chip {
+    padding: 7px 12px; /* a thumb-sized target */
+  }
+  .vt-input,
+  .vt-select {
+    font-size: 16px; /* stops iOS zooming into the field */
+  }
+  .vt-drawer-head {
+    margin: 0 -1.25rem;
+    padding: 14px 1.25rem 10px;
+  }
+}
+
+/* Keyboard focus that reads on the dark surface */
+.vt :focus-visible {
+  outline: 1px solid var(--vt-ember);
+  outline-offset: 2px;
+}
+.vt-tabbar .vt-tab[aria-selected='true']::after {
+  bottom: 0;
+}

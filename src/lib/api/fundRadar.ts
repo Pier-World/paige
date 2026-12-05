@@ -1,6 +1,7 @@
 // Data access for the internal Fund Radar page (admin-only tables written by the `fund-radar` edge function).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { PUBLISHED_KINDS, sortEvidence, type EvidenceKind, type VentureEvidence } from '../ventureTerminal';
 
 // The generated Database types predate these tables; query them through an untyped client.
 const db = supabase as unknown as SupabaseClient;
@@ -339,7 +340,7 @@ export async function listVenturePrograms(): Promise<VentureProgramRow[]> {
 export type VentureSource = 'sec_form_d' | 'emerging_manager_map' | 'shai_sheet' | 'fundmomentum' | 'everythingstartups';
 
 export const VENTURE_SOURCE_LABELS: Record<VentureSource, string> = {
-  sec_form_d: 'SEC Form D',
+  sec_form_d: 'Fund filings',
   emerging_manager_map: 'Emerging Manager Map',
   shai_sheet: "Shai's new VCs",
   fundmomentum: 'FundMomentum',
@@ -377,19 +378,67 @@ export type VentureFirm = {
 
 export type VentureFirmFilters = {
   search: string;
-  source: VentureSource | 'outside_sec' | null;
+  /** An outside list the manager appears on. */
+  source: Exclude<VentureSource, 'sec_form_d'> | null;
+  /** published: news, a press release or a public post; any: also a LinkedIn or X page. */
+  proof: 'published' | 'any' | null;
   geography: 'us' | 'international' | null;
   sort: 'recent' | 'funds' | 'name';
 };
 
+// ---------------------------------------------------------------------------- Proof (news, press, posts)
+
+const EVIDENCE_COLUMNS = 'firm_key,fund_cik,kind,url,title,publisher,published_on,event,amount_usd,found_via';
+const IN_CHUNK = 150;
+
+async function inChunks<T>(values: string[], fetchChunk: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < values.length; i += IN_CHUNK) chunks.push(values.slice(i, i + IN_CHUNK));
+  return (await Promise.all(chunks.map(fetchChunk))).flat();
+}
+
+/** Manager behind each fund (by CIK), for funds the Venture Terminal shows from Fund Radar. */
+export async function getFirmKeysForFunds(ciks: string[]): Promise<Map<string, string>> {
+  const rows = await inChunks([...new Set(ciks)], async (chunk) => {
+    const { data, error } = await db.from('venture_funds').select('cik,firm_key').in('cik', chunk);
+    if (error) throw error;
+    return (data ?? []) as { cik: string; firm_key: string }[];
+  });
+  return new Map(rows.map((r) => [r.cik, r.firm_key]));
+}
+
+/** Proof for a set of managers, grouped by manager. */
+export async function getEvidenceForFirms(firmKeys: string[]): Promise<Map<string, VentureEvidence[]>> {
+  const rows = await inChunks([...new Set(firmKeys)], async (chunk) => {
+    const { data, error } = await db.from('venture_evidence').select(EVIDENCE_COLUMNS).in('firm_key', chunk).limit(5000);
+    if (error) throw error;
+    return (data ?? []) as VentureEvidence[];
+  });
+  const byFirm = new Map<string, VentureEvidence[]>();
+  for (const r of rows) byFirm.set(r.firm_key, [...(byFirm.get(r.firm_key) ?? []), r]);
+  return byFirm;
+}
+
+/** Links a person can open to look for more proof by hand; nothing is fetched from these sites. */
+export function proofSearchLinks(query: string) {
+  const q = encodeURIComponent(query);
+  return {
+    news: `https://news.google.com/search?q=${q}`,
+    linkedin: `https://www.linkedin.com/search/results/content/?keywords=${q}`,
+  };
+}
+
 export const FIRM_PAGE_SIZE = 60;
 
+export type VentureFirmWithProof = VentureFirm & { proof: Pick<VentureEvidence, 'kind' | 'published_on'>[] };
+
 export async function listVentureFirms(filters: VentureFirmFilters, page: number) {
-  let q = db.from('venture_firms').select('*', { count: 'exact' });
+  const proofJoin = filters.proof ? ',matched:venture_evidence!inner(kind)' : '';
+  let q = db.from('venture_firms').select(`*,proof:venture_evidence(kind,published_on)${proofJoin}`, { count: 'exact' });
   const terms = likeValue(filters.search.toLowerCase()).split(/\s+/).filter(Boolean);
   for (const term of terms) q = q.or(`name.ilike.%${term}%,hq_city.ilike.%${term}%,latest_fund_name.ilike.%${term}%`);
-  if (filters.source === 'outside_sec') q = q.not('sources', 'cs', '{sec_form_d}');
-  else if (filters.source) q = q.contains('sources', [filters.source]);
+  if (filters.source) q = q.contains('sources', [filters.source]);
+  if (filters.proof === 'published') q = q.in('matched.kind', PUBLISHED_KINDS);
   if (filters.geography === 'us') q = q.eq('hq_country', 'United States');
   else if (filters.geography === 'international') q = q.not('hq_country', 'is', null).neq('hq_country', 'United States');
   if (filters.sort === 'funds') q = q.order('fund_count', { ascending: false, nullsFirst: false });
@@ -398,7 +447,7 @@ export async function listVentureFirms(filters: VentureFirmFilters, page: number
   q = q.order('firm_key');
   const { data, error, count } = await q.range(page * FIRM_PAGE_SIZE, page * FIRM_PAGE_SIZE + FIRM_PAGE_SIZE - 1);
   if (error) throw error;
-  return { rows: (data ?? []) as VentureFirm[], count: count ?? 0 };
+  return { rows: (data ?? []) as unknown as VentureFirmWithProof[], count: count ?? 0 };
 }
 
 export type VentureFirmSourceRow = {
@@ -426,7 +475,7 @@ export type VentureFundRow = {
 };
 
 export async function getVentureFirmDetail(firmKey: string) {
-  const [sources, funds] = await Promise.all([
+  const [sources, funds, evidence] = await Promise.all([
     db.from('venture_firm_sources').select('source,source_key,name,source_url,match_method,fetched_at').eq('firm_key', firmKey).order('source'),
     db
       .from('venture_funds')
@@ -434,10 +483,16 @@ export async function getVentureFirmDetail(firmKey: string) {
       .eq('firm_key', firmKey)
       .order('first_filed_on', { ascending: false, nullsFirst: false })
       .limit(200),
+    db.from('venture_evidence').select(EVIDENCE_COLUMNS).eq('firm_key', firmKey).limit(500),
   ]);
   if (sources.error) throw sources.error;
   if (funds.error) throw funds.error;
-  return { sources: (sources.data ?? []) as VentureFirmSourceRow[], funds: (funds.data ?? []) as VentureFundRow[] };
+  if (evidence.error) throw evidence.error;
+  return {
+    sources: (sources.data ?? []) as VentureFirmSourceRow[],
+    funds: (funds.data ?? []) as VentureFundRow[],
+    evidence: sortEvidence((evidence.data ?? []) as VentureEvidence[]),
+  };
 }
 
 type FirmQuery = ReturnType<ReturnType<typeof db.from>['select']>;
@@ -448,23 +503,35 @@ async function countFirms(apply: (q: FirmQuery) => FirmQuery = (q) => q): Promis
   return count ?? 0;
 }
 
-/** Head counts for the universe header: every firm, firms per source, and firms no SEC filing covers. */
+export const OUTSIDE_LISTS = (Object.keys(VENTURE_SOURCE_LABELS) as VentureSource[]).filter(
+  (s): s is Exclude<VentureSource, 'sec_form_d'> => s !== 'sec_form_d',
+);
+
+/** Head counts for the universe header: every firm, firms with proof, firms per outside list, and funds tracked. */
 export async function getVentureUniverseCounts() {
-  const sources = Object.keys(VENTURE_SOURCE_LABELS) as VentureSource[];
   const fundCount = db.from('venture_funds').select('cik', { count: 'exact', head: true });
-  const [total, outsideSec, us, funds, ...perSource] = await Promise.all([
+  const withProof = countFirmsWith;
+  const [total, published, anyProof, funds, ...perSource] = await Promise.all([
     countFirms(),
-    countFirms((q) => q.not('sources', 'cs', '{sec_form_d}')),
-    countFirms((q) => q.eq('hq_country', 'United States')),
+    withProof(PUBLISHED_KINDS),
+    withProof(null),
     fundCount,
-    ...sources.map((s) => countFirms((q) => q.contains('sources', [s]))),
+    ...OUTSIDE_LISTS.map((s) => countFirms((q) => q.contains('sources', [s]))),
   ]);
   if (funds.error) throw funds.error;
   return {
     total,
-    outsideSec,
-    us,
-    secFunds: funds.count ?? 0,
-    bySource: Object.fromEntries(sources.map((s, i) => [s, perSource[i]])) as Record<VentureSource, number>,
+    published,
+    anyProof,
+    funds: funds.count ?? 0,
+    bySource: Object.fromEntries(OUTSIDE_LISTS.map((s, i) => [s, perSource[i]])) as Record<Exclude<VentureSource, 'sec_form_d'>, number>,
   };
+}
+
+async function countFirmsWith(kinds: EvidenceKind[] | null): Promise<number> {
+  let q = db.from('venture_firms').select('firm_key,matched:venture_evidence!inner(kind)', { count: 'exact', head: true });
+  if (kinds) q = q.in('matched.kind', kinds);
+  const { count, error } = await q;
+  if (error) throw error;
+  return count ?? 0;
 }

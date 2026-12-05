@@ -370,3 +370,54 @@ export function countBy<F extends VentureFund, K extends string>(funds: F[], key
   }
   return m;
 }
+
+/* ------------------------------------------------------------------ Proof: news, press and posts */
+
+export type EvidenceKind = 'news' | 'press_release' | 'linkedin_post' | 'linkedin_page' | 'x_post' | 'x_profile';
+/** Something someone published about a raise, as opposed to a profile page that only shows the firm exists. */
+export const PUBLISHED_KINDS: EvidenceKind[] = ['news', 'press_release', 'linkedin_post', 'x_post'];
+export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
+  news: 'News',
+  press_release: 'Press release',
+  linkedin_post: 'LinkedIn post',
+  linkedin_page: 'LinkedIn',
+  x_post: 'Post on X',
+  x_profile: 'X',
+};
+export const EVIDENCE_EVENT_LABELS: Record<string, string> = {
+  launch: 'Launch',
+  first_close: 'First close',
+  final_close: 'Final close',
+  raise: 'Raise',
+};
+
+export type VentureEvidence = {
+  firm_key: string;
+  fund_cik: string | null;
+  kind: EvidenceKind;
+  url: string;
+  title: string | null;
+  publisher: string | null;
+  published_on: string | null;
+  event: string | null;
+  amount_usd: number | null;
+  found_via: string;
+};
+
+export type ProofSummary = { published: number; linkedin: number; x: number; latest: string | null };
+
+export function summarizeProof(rows: Pick<VentureEvidence, 'kind' | 'published_on'>[]): ProofSummary {
+  const published = rows.filter((r) => PUBLISHED_KINDS.includes(r.kind));
+  return {
+    published: published.length,
+    linkedin: rows.filter((r) => r.kind === 'linkedin_post' || r.kind === 'linkedin_page').length,
+    x: rows.filter((r) => r.kind === 'x_post' || r.kind === 'x_profile').length,
+    latest: published.map((r) => r.published_on).filter((d): d is string => !!d).sort().at(-1) ?? null,
+  };
+}
+
+/** Newest first; undated items after dated ones, published items before profile pages. */
+export function sortEvidence<T extends Pick<VentureEvidence, 'kind' | 'published_on'>>(rows: T[]): T[] {
+  const rank = (r: T) => (PUBLISHED_KINDS.includes(r.kind) ? 0 : 1);
+  return [...rows].sort((a, b) => rank(a) - rank(b) || (b.published_on ?? '').localeCompare(a.published_on ?? ''));
+}

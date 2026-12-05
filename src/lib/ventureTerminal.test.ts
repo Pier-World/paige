@@ -10,7 +10,9 @@ import {
   isVentureManagerFund,
   regionOf,
   sizeBandOf,
+  sortEvidence,
   summarize,
+  summarizeProof,
   titleCase,
   toVentureFund,
   vintageOf,
@@ -131,4 +133,26 @@ test('filters, matrix, stats and weekly counts', () => {
   assert.equal(weeks.at(-1)?.week, '2026-11-30');
   assert.equal(weeks.reduce((n, w) => n + w.total, 0), 4);
   assert.ok(weeks.some((w) => w.total === 0), 'empty weeks are kept');
+});
+
+test('summarizeProof counts published items apart from profile pages', () => {
+  const s = summarizeProof([
+    { kind: 'news', published_on: '2024-02-01' },
+    { kind: 'linkedin_post', published_on: '2025-06-10' },
+    { kind: 'linkedin_page', published_on: null },
+    { kind: 'x_profile', published_on: null },
+    { kind: 'press_release', published_on: null },
+  ]);
+  assert.deepEqual(s, { published: 3, linkedin: 2, x: 1, latest: '2025-06-10' });
+  assert.deepEqual(summarizeProof([]), { published: 0, linkedin: 0, x: 0, latest: null });
+});
+
+test('sortEvidence puts published items first, newest first, undated last', () => {
+  const sorted = sortEvidence([
+    { kind: 'linkedin_page', published_on: null, id: 'page' },
+    { kind: 'news', published_on: null, id: 'undated' },
+    { kind: 'news', published_on: '2021-01-01', id: 'old' },
+    { kind: 'press_release', published_on: '2026-04-28', id: 'new' },
+  ]);
+  assert.deepEqual(sorted.map((r) => r.id), ['new', 'old', 'undated', 'page']);
 });

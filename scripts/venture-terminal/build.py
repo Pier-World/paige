@@ -6,6 +6,7 @@ Inputs (paths as arguments, see README.md):
   shai.csv            Shai Goldman's "New VCs under $200M" sheet, tab "$200M fund data"
   fm.json             FundMomentum public closings feed items
   es.json             EverythingStartups new-funds free preview rows
+  radar.json          optional: Fund Radar's live venture funds (fetch_radar.py); wins for a CIK in both
 Outputs (to out_dir): firms.json, sources.json, funds.json, coverage.json
 
 Firms are merged on a normalized name key. Each outside record is matched to an SEC manager first by
@@ -301,10 +302,17 @@ def merge(firm, fields, source):
             ranks[k] = SOURCE_RANK[source]
 
 
-def main(hist_path, emm, shai, fm, es, out_dir):
+def combine_history(hist, radar):
+    """Form D data sets plus Fund Radar's live rows; Fund Radar is newer, so its row wins for a CIK in both."""
+    by_cik = {r['cik']: r for r in hist}
+    by_cik.update({r['cik']: r for r in radar})
+    return list(by_cik.values())
+
+
+def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    hist = json.load(open(hist_path))
+    hist = combine_history(json.load(open(hist_path)), json.load(open(radar_path)) if radar_path else [])
     firms, funds = sec_firms(hist)
     for f in firms.values():
         f['_rank'] = {k: SOURCE_RANK['sec_form_d'] for k, v in f.items() if v not in (None, [])}
@@ -369,4 +377,4 @@ def main(hist_path, emm, shai, fm, es, out_dir):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:8])

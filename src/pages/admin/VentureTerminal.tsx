@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Search, X } from 'lucide-react';
+import { ArrowUpRight, SlidersHorizontal, Search, X } from 'lucide-react';
 import './VentureTerminal.css';
 import VentureManagers from './VentureManagers';
-import { formatFundSize, listVenturePrograms, secIssuerUrl, type VentureProgramRow } from '../../lib/api/fundRadar';
+import { formatFundSize, listVenturePrograms, type VentureProgramRow } from '../../lib/api/fundRadar';
+import { ProofList, ProofMark, useFundProof, useNarrow, type FundProof } from './VentureProof';
 import { useAdminGate } from '../../lib/useAdminGate';
 import {
   EMPTY_FILTERS,
@@ -18,6 +19,7 @@ import {
   countBy,
   sortNewest,
   summarize,
+  summarizeProof,
   titleCase,
   toVentureFund,
   weeklyCounts,
@@ -51,7 +53,7 @@ const fmtDateLong = (iso: string | null) =>
     ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : '—';
 
-/** Fund names on Form D carry legal suffixes the map has no room for. */
+/** Fund names carry legal suffixes the map has no room for. */
 const shortName = (name: string) =>
   titleCase(name)
     .replace(/,?\s+(L\.?\s?P\.?|LLC|Ltd\.?|LLP|SCSp|SCA|S\.?C\.?A\.?|Inc\.?)\s*$/i, '')
@@ -77,6 +79,9 @@ export default function VentureTerminal() {
   const [filters, setFilters] = useState<VentureFilters>(EMPTY_FILTERS);
   const [selected, setSelected] = useState<VentureFund | null>(null);
   const [directoryLimit, setDirectoryLimit] = useState(DIRECTORY_STEP);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const narrow = useNarrow();
+  const proof = useFundProof(useMemo(() => (all ? all.map((f) => f.lead_cik) : null), [all]));
 
   useEffect(() => {
     if (!authorized) return;
@@ -106,6 +111,9 @@ export default function VentureTerminal() {
     setTab('directory');
   };
   const scoped = filters.vintages.length > 0 || filters.regions.length > 0 || filters.sizeBands.length > 0 || filters.focus !== null;
+  const activeFilters =
+    filters.vintages.length + filters.regions.length + filters.sizeBands.length + (filters.focus ? 1 : 0) + (filters.newRaisesOnly ? 0 : 1);
+  const onManagers = tab === 'managers';
 
   if (!authorized) {
     return (
@@ -119,61 +127,69 @@ export default function VentureTerminal() {
     <div className="vt">
       <div className="mx-auto max-w-[1480px] px-6 pb-24 pt-6 md:px-10">
         {/* Masthead */}
-        <header className="flex items-center justify-between border-b border-[var(--vt-line)] pb-4">
-          <div className="flex items-center gap-3">
+        <header className="flex items-center justify-between gap-4 border-b border-[var(--vt-line)] pb-4">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="vt-label" style={{ color: 'var(--vt-ink)' }}>
               Pier
             </span>
             <span className="h-3 w-px bg-[var(--vt-line-2)]" />
-            <span className="vt-label">Venture Terminal</span>
-            <span className="vt-pill ml-2" style={{ color: 'var(--vt-ember)', borderColor: 'var(--vt-ember-dim)' }}>
+            <span className="vt-label truncate">Venture Terminal</span>
+            <span className="vt-pill ml-1 hidden sm:inline" style={{ color: 'var(--vt-ember)', borderColor: 'var(--vt-ember-dim)' }}>
               Internal
             </span>
           </div>
-          <div className="flex items-center gap-5">
-            <span className="vt-label hidden md:inline">Source: SEC Form D, checked hourly</span>
+          <div className="flex shrink-0 items-center gap-5">
+            <span className="vt-label hidden lg:inline">Updated hourly</span>
             <Link to="/admin/fund-radar" className="vt-label inline-flex items-center gap-1 hover:text-[var(--vt-ink)]">
-              All funds in Fund Radar <ArrowUpRight size={12} />
+              <span className="hidden sm:inline">All funds in</span> Fund Radar <ArrowUpRight size={12} />
             </Link>
           </div>
         </header>
 
         {/* Hero */}
-        <section className="grid gap-10 pb-10 pt-12 lg:grid-cols-[1.05fr_1fr] lg:items-end">
+        <section className={`grid gap-8 pt-8 md:gap-10 md:pt-12 ${onManagers ? 'pb-6' : 'pb-8 md:pb-10'} lg:grid-cols-[1.05fr_1fr] lg:items-end`}>
           <div className="vt-reveal" style={{ '--i': 0 } as CSSProperties}>
-            <h1 className="vt-display text-[64px] uppercase md:text-[104px]">
-              Funds in
+            <h1 className="vt-display text-[56px] uppercase sm:text-[72px] md:text-[104px]">
+              {onManagers ? 'Every' : 'Funds in'}
               <br />
               <span className="vt-serif normal-case text-[var(--vt-ember)]" style={{ fontSize: '0.96em', letterSpacing: '-0.02em' }}>
-                formation
+                {onManagers ? 'manager' : 'formation'}
               </span>
             </h1>
-            <p className="mt-6 max-w-[520px] text-[15px] leading-relaxed text-[var(--vt-ink-2)]">
-              Every venture fund our radar has picked up, mapped by vintage and region. Deal-by-deal SPVs, feeder wrappers
-              and non-venture funds stay in the database and out of this view.
+            <p className="mt-5 max-w-[520px] text-[15px] leading-relaxed text-[var(--vt-ink-2)] md:mt-6">
+              {onManagers
+                ? 'Every venture manager we know of, from our fund tracking and outside VC lists, with the news, press and posts that show they are real.'
+                : 'Every venture fund our radar has picked up, mapped by vintage and region, with the news and posts that back each one. Deal-by-deal SPVs, feeder wrappers and non-venture funds stay out of this view.'}
             </p>
           </div>
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3">
-            <Stat i={1} label="Venture funds" value={stats.funds.toLocaleString()} loading={!all} />
-            <Stat i={2} label="Managers raising" value={stats.managers.toLocaleString()} loading={!all} />
-            <Stat i={3} label="Target capital" {...money(stats.targetCapital)} loading={!all} />
-            <Stat i={4} label="Debut funds" value={stats.debuts.toLocaleString()} accent loading={!all} />
-            <Stat i={5} label="Raised so far" {...money(stats.sold)} loading={!all} />
-            <Stat i={6} label="Filed, last 30 days" value={stats.last30.toLocaleString()} loading={!all} />
-          </dl>
+          {!onManagers && (
+            <dl className="grid grid-cols-3 gap-x-5 gap-y-6 md:gap-x-8 md:gap-y-8">
+              <Stat i={1} label="Venture funds" value={stats.funds.toLocaleString()} loading={!all} />
+              <Stat i={2} label="Managers raising" value={stats.managers.toLocaleString()} loading={!all} />
+              <Stat i={3} label="Target capital" {...money(stats.targetCapital)} loading={!all} />
+              <Stat i={4} label="Debut funds" value={stats.debuts.toLocaleString()} accent loading={!all} />
+              <Stat i={5} label="Raised so far" {...money(stats.sold)} loading={!all} />
+              <Stat
+                i={6}
+                label="With public proof"
+                value={proof ? visible.filter((f) => summarizeProof(proof.get(f.lead_cik)?.evidence ?? []).published > 0).length.toLocaleString() : '—'}
+                loading={!all}
+              />
+            </dl>
+          )}
         </section>
 
         {/* Tabs + filters */}
-        <nav className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--vt-line)]">
-          <div className="flex gap-8" role="tablist">
+        <nav className="vt-tabbar flex items-end justify-between gap-4 border-b border-[var(--vt-line)]">
+          <div className="vt-scroll -mb-px flex gap-6 overflow-x-auto md:gap-8" role="tablist">
             {(['map', 'directory', 'pulse', 'managers'] as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className="vt-tab" onClick={() => setTab(t)}>
                 {t}
               </button>
             ))}
           </div>
-          <div className={`flex items-center gap-2 pb-3 ${tab === 'managers' ? 'invisible' : ''}`}>
-            <span className="vt-label mr-1">First filed</span>
+          <div className={`hidden items-center gap-2 pb-3 md:flex ${onManagers ? 'md:invisible' : ''}`}>
+            <span className="vt-label mr-1">First seen</span>
             {WINDOWS.map((w) => (
               <button key={w.label} className="vt-chip" aria-pressed={filters.sinceDays === w.value} onClick={() => set('sinceDays', w.value)}>
                 {w.label}
@@ -182,8 +198,8 @@ export default function VentureTerminal() {
           </div>
         </nav>
 
-        <div className={`flex flex-wrap items-center gap-3 py-4 ${tab === 'managers' ? 'hidden' : ''}`}>
-          <label className="relative min-w-[240px] flex-1 md:max-w-[360px]">
+        <div className={`flex flex-wrap items-center gap-3 py-4 ${onManagers ? 'hidden' : ''}`}>
+          <label className="relative min-w-0 flex-1 md:min-w-[240px] md:max-w-[360px]">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--vt-mute)]" />
             <input
               className="vt-input w-full"
@@ -193,6 +209,23 @@ export default function VentureTerminal() {
               onChange={(e) => set('search', e.target.value)}
             />
           </label>
+          <button
+            className="vt-chip inline-flex items-center gap-1.5 md:hidden"
+            aria-expanded={filtersOpen}
+            aria-pressed={filtersOpen}
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            <SlidersHorizontal size={12} /> Filters{activeFilters ? ` · ${activeFilters}` : ''}
+          </button>
+          <div className={`vt-filter-set w-full grid-cols-2 gap-2 md:contents ${filtersOpen ? 'grid' : 'hidden'}`}>
+          <div className="col-span-2 flex items-center gap-2 md:hidden">
+            <span className="vt-label mr-1">First seen</span>
+            {WINDOWS.map((w) => (
+              <button key={w.label} className="vt-chip" aria-pressed={filters.sinceDays === w.value} onClick={() => set('sinceDays', w.value)}>
+                {w.label}
+              </button>
+            ))}
+          </div>
           <select
             className="vt-select"
             aria-label="Fund size"
@@ -246,9 +279,10 @@ export default function VentureTerminal() {
               </option>
             ))}
           </select>
-          <button className="vt-chip" aria-pressed={!filters.newRaisesOnly} onClick={() => set('newRaisesOnly', !filters.newRaisesOnly)}>
-            Include amendments
+          <button className="vt-chip col-span-2 justify-self-start" aria-pressed={!filters.newRaisesOnly} onClick={() => set('newRaisesOnly', !filters.newRaisesOnly)}>
+            Include updated raises
           </button>
+          </div>
           {(scoped || filters.search) && (
             <button
               className="vt-label inline-flex items-center gap-1 hover:text-[var(--vt-ink)]"
@@ -260,12 +294,15 @@ export default function VentureTerminal() {
               <X size={12} /> Clear
             </button>
           )}
-          <span className="vt-label ml-auto flex items-center gap-4">
+          <span className="vt-label hidden items-center gap-4 md:ml-auto md:flex">
             <span className="inline-flex items-center gap-1.5">
               <span className="vt-dot" /> Debut
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="vt-dot" data-kind="repeat" /> Repeat manager
+              <span className="vt-dot" data-kind="repeat" /> Repeat
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="vt-proof-pip" data-level="published" /> Public proof
             </span>
           </span>
         </div>
@@ -273,10 +310,17 @@ export default function VentureTerminal() {
         {error && <p className="py-10 text-[14px] text-[var(--vt-ember)]">{error}</p>}
         {!all && !error && tab !== 'managers' && <p className="vt-label py-16">Loading the venture universe</p>}
 
-        {all && tab === 'map' && <MapView matrix={matrix} onOpen={setSelected} onCell={openCell} total={visible.length} />}
+        {all && tab === 'map' &&
+          (narrow ? (
+            <MapStack matrix={matrix} proof={proof} onOpen={setSelected} onCell={openCell} total={visible.length} />
+          ) : (
+            <MapView matrix={matrix} proof={proof} onOpen={setSelected} onCell={openCell} total={visible.length} />
+          ))}
         {all && tab === 'directory' && (
           <DirectoryView
             rows={directory}
+            proof={proof}
+            narrow={narrow}
             limit={directoryLimit}
             onMore={() => setDirectoryLimit((n) => n + DIRECTORY_STEP)}
             onOpen={setSelected}
@@ -286,7 +330,7 @@ export default function VentureTerminal() {
         {tab === 'managers' && <VentureManagers />}
       </div>
 
-      {selected && <FundDrawer fund={selected} onClose={() => setSelected(null)} />}
+      {selected && <FundDrawer fund={selected} proof={proof?.get(selected.lead_cik) ?? null} onClose={() => setSelected(null)} />}
     </div>
   );
 }
@@ -300,7 +344,7 @@ function Stat({ i, label, value, unit, accent, loading }: { i: number; label: st
   return (
     <div className="vt-reveal border-t border-[var(--vt-line-2)] pt-3" style={{ '--i': i } as CSSProperties}>
       <dt className="vt-label">{label}</dt>
-      <dd className="vt-num mt-2 text-[52px] leading-none md:text-[64px]" style={accent ? { color: 'var(--vt-ember)' } : undefined}>
+      <dd className="vt-num mt-2 text-[40px] leading-none sm:text-[52px] md:text-[64px]" style={accent ? { color: 'var(--vt-ember)' } : undefined}>
         {loading ? '—' : value}
         {!loading && unit && <span className="ml-0.5 text-[0.5em] text-[var(--vt-mute)]">{unit}</span>}
       </dd>
@@ -310,17 +354,19 @@ function Stat({ i, label, value, unit, accent, loading }: { i: number; label: st
 
 /* ------------------------------------------------------------------ Map */
 
-function MapView({
-  matrix,
-  total,
-  onOpen,
-  onCell,
-}: {
+type ProofIndex = Map<string, FundProof> | null;
+
+type MapProps = {
   matrix: Map<string, VentureFund[]>;
+  proof: ProofIndex;
   total: number;
   onOpen: (f: VentureFund) => void;
   onCell: (v: Vintage, r: Region) => void;
-}) {
+};
+
+const proofOf = (proof: ProofIndex, f: VentureFund) => (proof ? summarizeProof(proof.get(f.lead_cik)?.evidence ?? []) : null);
+
+function MapView({ matrix, proof, total, onOpen, onCell }: MapProps) {
   const colTotals = REGIONS.map((r) => VINTAGES.reduce((n, v) => n + (matrix.get(cellKey(v.key, r.key))?.length ?? 0), 0));
   const regions = REGIONS.filter((_, idx) => colTotals[idx] > 0);
   if (!total) return <Empty />;
@@ -331,8 +377,8 @@ function MapView({
       <div style={{ display: 'grid', gridTemplateColumns: columns, minWidth: 128 + regions.length * 170 }}>
         <div className="border-b border-[var(--vt-line-2)] pb-3" />
         {regions.map((r) => (
-          <div key={r.key} className="border-b border-l border-[var(--vt-line-2)] px-3 pb-3">
-            <div className="vt-label" style={{ color: 'var(--vt-ink-2)' }}>
+          <div key={r.key} className="flex flex-col justify-end border-b border-l border-[var(--vt-line-2)] px-3 pb-3">
+            <div className="vt-label truncate" style={{ color: 'var(--vt-ink-2)' }} title={r.label}>
               {r.label}
             </div>
             <div className="vt-num mt-1 text-[28px] leading-none">{colTotals[REGIONS.indexOf(r)]}</div>
@@ -357,7 +403,7 @@ function MapView({
                     style={{ '--i': rowIdx * 2 + colIdx } as CSSProperties}
                   >
                     {list.slice(0, CARDS_PER_CELL).map((f) => (
-                      <FundCard key={f.program_key} fund={f} onOpen={onOpen} />
+                      <FundCard key={f.program_key} fund={f} proof={proofOf(proof, f)} onOpen={onOpen} />
                     ))}
                     {more > 0 && (
                       <button className="vt-label mt-0.5 self-start px-1 py-1 hover:text-[var(--vt-ink)]" onClick={() => onCell(v.key, r.key)}>
@@ -378,7 +424,54 @@ function MapView({
 
 const Row = ({ children }: { children: ReactNode }) => <div style={{ display: 'contents' }}>{children}</div>;
 
-function FundCard({ fund, onOpen }: { fund: VentureFund; onOpen: (f: VentureFund) => void }) {
+/** The map on a phone: pick a region, then read down the vintages. A grid of seven columns does not fit. */
+function MapStack({ matrix, proof, total, onOpen, onCell }: MapProps) {
+  const counts = REGIONS.map((r) => ({ ...r, n: VINTAGES.reduce((n, v) => n + (matrix.get(cellKey(v.key, r.key))?.length ?? 0), 0) })).filter(
+    (r) => r.n > 0,
+  );
+  const [region, setRegion] = useState<Region | null>(null);
+  const active = counts.find((r) => r.key === region) ?? counts[0];
+  if (!total || !active) return <Empty />;
+  return (
+    <div className="pb-4">
+      <div className="vt-scroll -mx-6 flex gap-2 overflow-x-auto px-6 pb-4" role="tablist" aria-label="Region">
+        {counts.map((r) => (
+          <button key={r.key} role="tab" aria-selected={r.key === active.key} className="vt-region" onClick={() => setRegion(r.key)}>
+            <span className="vt-label" style={{ color: 'inherit' }}>
+              {r.label}
+            </span>
+            <span className="vt-num text-[24px] leading-none">{r.n}</span>
+          </button>
+        ))}
+      </div>
+      {VINTAGES.map((v) => {
+        const list = matrix.get(cellKey(v.key, active.key)) ?? [];
+        if (!list.length) return null;
+        const more = list.length - CARDS_PER_CELL;
+        return (
+          <section key={v.key} className="border-t border-[var(--vt-line)] py-5">
+            <header className="mb-3 flex items-baseline justify-between">
+              <h3 className="vt-display text-[30px] uppercase">{v.label}</h3>
+              <span className="vt-label">{list.length} funds</span>
+            </header>
+            <div className="grid gap-2">
+              {list.slice(0, CARDS_PER_CELL).map((f) => (
+                <FundCard key={f.program_key} fund={f} proof={proofOf(proof, f)} onOpen={onOpen} />
+              ))}
+            </div>
+            {more > 0 && (
+              <button className="vt-chip mt-3" onClick={() => onCell(v.key, active.key)}>
+                See all {list.length}
+              </button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function FundCard({ fund, proof, onOpen }: { fund: VentureFund; proof: ReturnType<typeof proofOf>; onOpen: (f: VentureFund) => void }) {
   return (
     <button className="vt-card" data-debut={fund.debut} onClick={() => onOpen(fund)}>
       <div className="flex items-start justify-between gap-2">
@@ -389,9 +482,10 @@ function FundCard({ fund, onOpen }: { fund: VentureFund; onOpen: (f: VentureFund
         <span className="vt-num text-[20px] leading-none">{fund.target ? formatFundSize(fund.target) : 'Open'}</span>
         <span className="truncate text-[11.5px] text-[var(--vt-mute)]">{fund.city ? titleCase(fund.city) : '—'}</span>
       </div>
-      {fund.focus && (
-        <div className="mt-2">
-          <span className="vt-pill">{FOCUS_LABELS[fund.focus]}</span>
+      {(fund.focus || (proof && proof.published > 0)) && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {fund.focus ? <span className="vt-pill">{FOCUS_LABELS[fund.focus]}</span> : <span />}
+          {proof && proof.published > 0 && <ProofMark summary={proof} compact />}
         </div>
       )}
     </button>
@@ -402,11 +496,15 @@ function FundCard({ fund, onOpen }: { fund: VentureFund; onOpen: (f: VentureFund
 
 function DirectoryView({
   rows,
+  proof,
+  narrow,
   limit,
   onMore,
   onOpen,
 }: {
   rows: VentureFund[];
+  proof: ProofIndex;
+  narrow: boolean;
   limit: number;
   onMore: () => void;
   onOpen: (f: VentureFund) => void;
@@ -414,12 +512,38 @@ function DirectoryView({
   if (!rows.length) return <Empty />;
   return (
     <div>
+      {narrow ? (
+        <ul className="divide-y divide-[var(--vt-line)] border-t border-[var(--vt-line)]">
+          {rows.slice(0, limit).map((f) => (
+            <li key={f.program_key}>
+              <button className="vt-rowcard" onClick={() => onOpen(f)}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="vt-dot shrink-0" data-kind={f.debut ? 'debut' : 'repeat'} />
+                      <span className="truncate text-[15px] font-medium">{shortName(f.name)}</span>
+                    </div>
+                    <div className="mt-0.5 truncate pl-[15px] text-[12px] text-[var(--vt-mute)]">
+                      {[VINTAGE_LABEL[f.vintage], place(f), fmtDate(f.first_filed_on)].join(' · ')}
+                    </div>
+                  </div>
+                  <span className="vt-num shrink-0 text-[22px] leading-none">{f.target ? formatFundSize(f.target) : 'Open'}</span>
+                </div>
+                <div className="mt-2 flex items-center gap-2 pl-[15px]">
+                  {f.focus && <span className="vt-pill">{FOCUS_LABELS[f.focus]}</span>}
+                  <ProofMark summary={proofOf(proof, f)} />
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <div className="vt-scroll overflow-x-auto">
         <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr className="border-b border-[var(--vt-line-2)]">
-              {['Fund', 'Vintage', 'Target', 'Raised', 'Investors', 'Location', 'Focus', 'First filed', ''].map((h) => (
-                <th key={h} className="vt-label py-3 pr-4 font-normal">
+              {['Fund', 'Vintage', 'Target', 'Raised', 'Investors', 'Location', 'Focus', 'First seen', 'Proof'].map((h) => (
+                <th key={h} className="vt-label whitespace-nowrap py-3 pr-4 font-normal">
                   {h}
                 </th>
               ))}
@@ -453,16 +577,8 @@ function DirectoryView({
                   <td className="py-3 pr-4 text-[13px] text-[var(--vt-ink-2)]">{place(f)}</td>
                   <td className="py-3 pr-4">{f.focus ? <span className="vt-pill">{FOCUS_LABELS[f.focus]}</span> : <span className="text-[var(--vt-mute)]">—</span>}</td>
                   <td className="py-3 pr-4 font-[var(--vt-mono)] text-[12px] text-[var(--vt-ink-2)]">{fmtDate(f.first_filed_on)}</td>
-                  <td className="py-3 text-right">
-                    <a
-                      href={secIssuerUrl(f.lead_cik)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="vt-label inline-flex items-center gap-1 hover:text-[var(--vt-ink)]"
-                    >
-                      SEC <ArrowUpRight size={11} />
-                    </a>
+                  <td className="py-3">
+                    {ProofMark({ summary: proofOf(proof, f) }) ?? <span className="text-[var(--vt-mute)]">—</span>}
                   </td>
                 </tr>
               );
@@ -470,6 +586,7 @@ function DirectoryView({
           </tbody>
         </table>
       </div>
+      )}
       <div className="flex items-center justify-between py-5">
         <span className="vt-label">
           Showing {Math.min(limit, rows.length).toLocaleString()} of {rows.length.toLocaleString()}
@@ -498,19 +615,19 @@ function PulseView({ funds }: { funds: VentureFund[] }) {
   return (
     <div className="grid gap-x-12 gap-y-14 py-6 lg:grid-cols-2">
       <section className="lg:col-span-2">
-        <ChartHead title="New venture funds per week" note="By the week of the first Form D filing. The ember share is debut funds." />
+        <ChartHead title="New venture funds per week" note="By the week we first saw each fund. The ember share is debut funds." />
         <WeeklyBars weeks={weeks} />
       </section>
       <section>
-        <ChartHead title="Where they are" note="Form D principal place of business." />
+        <ChartHead title="Where they are" note="Where the manager is based." />
         <HBars rows={REGIONS.map((r) => ({ label: r.label, value: byRegion.get(r.key) ?? 0 }))} total={funds.length} />
       </section>
       <section>
-        <ChartHead title="Which fund" note="Fund I includes unnumbered funds with no earlier fund on EDGAR." />
+        <ChartHead title="Which fund" note="Fund I includes unnumbered funds from managers with no earlier fund on record." />
         <HBars rows={VINTAGES.map((v) => ({ label: v.label, value: byVintage.get(v.key) ?? 0 }))} total={funds.length} />
       </section>
       <section>
-        <ChartHead title="How big" note="Form D target. Open-ended offerings have no stated target." />
+        <ChartHead title="How big" note="Target size the manager set. Open-ended raises have no stated target." />
         <HBars rows={SIZE_BANDS.map((b) => ({ label: BAND_LABEL[b.key], value: byBand.get(b.key) ?? 0 }))} total={funds.length} />
       </section>
       <section>
@@ -586,7 +703,7 @@ function HBars({ rows, total }: { rows: { label: string; value: number }[]; tota
   return (
     <ul className="space-y-2.5">
       {rows.map((r) => (
-        <li key={r.label} className="group grid grid-cols-[150px_1fr_64px] items-center gap-3" title={`${r.label}: ${r.value}`}>
+        <li key={r.label} className="group grid grid-cols-[104px_1fr_58px] items-center gap-3 sm:grid-cols-[150px_1fr_64px]" title={`${r.label}: ${r.value}`}>
           <span className="truncate text-[13px] text-[var(--vt-ink-2)] group-hover:text-[var(--vt-ink)]">{r.label}</span>
           <span className="h-[10px] bg-[rgba(236,232,222,0.05)]">
             <span
@@ -606,7 +723,7 @@ function HBars({ rows, total }: { rows: { label: string; value: number }[]; tota
 
 /* ------------------------------------------------------------------ Drawer */
 
-function FundDrawer({ fund, onClose }: { fund: VentureFund; onClose: () => void }) {
+function FundDrawer({ fund, proof, onClose }: { fund: VentureFund; proof: FundProof | null; onClose: () => void }) {
   const facts: [string, ReactNode][] = [
     ['Vintage', VINTAGE_LABEL[fund.vintage]],
     ['Target', fund.target ? formatFundSize(fund.target) : 'Open-ended'],
@@ -616,28 +733,30 @@ function FundDrawer({ fund, onClose }: { fund: VentureFund; onClose: () => void 
     ['Size band', BAND_LABEL[fund.sizeBand]],
     ['Region', REGION_LABEL[fund.region]],
     ['Location', place(fund)],
-    ['First filed', fmtDateLong(fund.first_filed_on)],
-    ['Latest filing', fmtDateLong(fund.latest_filed_on)],
+    ['First seen', fmtDateLong(fund.first_filed_on)],
+    ['Last update', fmtDateLong(fund.latest_filed_on)],
     ['Earlier funds found', fund.prior_fund_count ?? 'Not checked yet'],
     ['Stated focus', fund.focus ? FOCUS_LABELS[fund.focus] : 'Not in the name'],
   ];
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={fund.name}>
       <button className="absolute inset-0 bg-black/55" aria-label="Close" onClick={onClose} />
-      <aside className="vt-drawer vt-scroll relative h-full w-full max-w-[520px] overflow-y-auto border-l border-[var(--vt-line-2)] bg-[var(--vt-bg-raise)] px-8 py-7">
-        <div className="flex items-start justify-between gap-4">
+      <aside className="vt-drawer vt-scroll relative h-full w-full max-w-[520px] overflow-y-auto border-l border-[var(--vt-line-2)] bg-[var(--vt-bg-raise)] px-5 pb-10 sm:px-8">
+        <div className="vt-drawer-head flex items-center justify-between gap-4">
           <span className="vt-label inline-flex items-center gap-2">
             <span className="vt-dot" data-kind={fund.debut ? 'debut' : 'repeat'} />
             {fund.debut ? 'Debut fund' : 'Repeat manager'}
           </span>
-          <button onClick={onClose} className="text-[var(--vt-mute)] hover:text-[var(--vt-ink)]" aria-label="Close">
+          <button onClick={onClose} className="vt-close" aria-label="Close">
             <X size={18} />
           </button>
         </div>
-        <h2 className="vt-display mt-5 text-[44px] uppercase leading-[0.92]">{shortName(fund.name)}</h2>
-        {fund.manager_firm && <p className="vt-serif mt-3 text-[22px] text-[var(--vt-ink-2)]">{titleCase(fund.manager_firm)}</p>}
+        <h2 className="vt-display mt-3 text-[36px] uppercase leading-[0.92] sm:text-[44px]">{shortName(fund.name)}</h2>
+        {fund.manager_firm && <p className="vt-serif mt-3 text-[20px] text-[var(--vt-ink-2)] sm:text-[22px]">{titleCase(fund.manager_firm)}</p>}
 
-        <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5">
+        <ProofList evidence={proof ? proof.evidence : null} fundCik={fund.lead_cik} searchFor={titleCase(fund.family_name || fund.name)} />
+
+        <dl className="mt-9 grid grid-cols-2 gap-x-6 gap-y-5">
           {facts.map(([k, v]) => (
             <div key={k} className="border-t border-[var(--vt-line)] pt-2">
               <dt className="vt-label">{k}</dt>
@@ -648,7 +767,7 @@ function FundDrawer({ fund, onClose }: { fund: VentureFund; onClose: () => void 
 
         {fund.managers?.length > 0 && (
           <section className="mt-8">
-            <h3 className="vt-label">People on the filing</h3>
+            <h3 className="vt-label">People</h3>
             <ul className="mt-2 space-y-1 text-[14px] text-[var(--vt-ink-2)]">
               {fund.managers.map((m) => (
                 <li key={m}>{titleCase(m)}</li>
@@ -669,16 +788,13 @@ function FundDrawer({ fund, onClose }: { fund: VentureFund; onClose: () => void 
         )}
 
         <div className="mt-10 flex flex-wrap gap-3">
-          <a href={secIssuerUrl(fund.lead_cik)} target="_blank" rel="noreferrer" className="vt-chip inline-flex items-center gap-1">
-            Form D filings on EDGAR <ArrowUpRight size={12} />
-          </a>
           <Link to="/admin/fund-radar" className="vt-chip inline-flex items-center gap-1">
             Review in Fund Radar <ArrowUpRight size={12} />
           </Link>
         </div>
         <p className="mt-8 text-[12px] leading-relaxed text-[var(--vt-mute)]">
-          Public data from SEC Form D. Manager-verified details (thesis, check size, team) will appear here once a manager
-          confirms them on a call or in the State of the Markets survey.
+          Size and investor counts are what the manager reported when the raise opened. Manager-verified details (thesis,
+          check size, team) will appear here once a manager confirms them on a call or in the State of the Markets survey.
         </p>
       </aside>
     </div>
