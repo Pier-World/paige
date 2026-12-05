@@ -339,6 +339,8 @@ def main(hist_path, emm, shai, fm, es, out_dir):
         fund_rows.append(row)
 
     json.dump(firm_rows, open(out / 'firms.json', 'w'))
+    # A list can repeat a row (same firm, fund and year): keep one record per source key.
+    sources = list({(r['source'], r['source_key']): r for r in sources}.values())
     json.dump(sources, open(out / 'sources.json', 'w'))
     json.dump(fund_rows, open(out / 'funds.json', 'w'))
     summary = {
