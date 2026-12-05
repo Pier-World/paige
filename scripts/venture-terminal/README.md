@@ -1,0 +1,28 @@
+# Venture Terminal data build
+
+Builds the venture manager universe behind `/admin/venture` (Managers tab): every venture fund on SEC Form D
+since 2008, merged with outside VC lists. Fund Radar keeps the live hourly feed; this fills history and firms
+that never file Form D.
+
+1. **SEC Form D history.** Download every quarterly data set listed at
+   https://www.sec.gov/data-research/sec-markets-data/form-d-data-sets (send a User-Agent with a contact email,
+   stay under 10 requests a second), then:
+   `python3 formd_extract.py <zip dir> filings.jsonl` and
+   `deno run --no-config -A classify_history.ts filings.jsonl venture_hist.json`.
+   The classifier is Fund Radar's own (`supabase/functions/fund-radar/lib/classify.ts`), so SPVs, wrappers and
+   non-venture funds are treated the same way in both places.
+2. **Outside lists** (only what each site allows):
+   - Emerging Manager Map: the public directory JSON the directory page loads (`/rest/v1/vc_firms?visibility=eq.public`).
+   - Shai Goldman's "New VCs under $200M" sheet: tab `$200M fund data` exported as CSV.
+   - FundMomentum: the public closings feed `https://fundmomentum.vc/_api/closings/feed?limit=100` (their terms
+     forbid pulling the whole fund database; a Pro plan or export agreement is the route to more).
+   - EverythingStartups: the free preview rows on /new-vc-funds only (the full table is a paid membership).
+   - Not pulled: VC Sheet and Shipshape (terms forbid scraping), Venture Terminal and OpenVC (bot protection),
+     Investor Hunt (robots.txt blocks AI crawlers), Dealroom and PitchBook (paid licences), AIraiz (login only).
+3. `python3 build.py venture_hist.json emm.json shai.csv fm.json es.json out/` merges everything on a normalized
+   firm name (exact, then without generic words, then website domain; a same-name firm in another country is
+   kept separate) and writes `firms.json`, `sources.json`, `funds.json` and `coverage.json`.
+4. `FUND_RADAR_URL=... FUND_RADAR_SECRET=... python3 load.py out/` upserts into `venture_firms`,
+   `venture_firm_sources` and `venture_funds` through the fund-radar function's `import_venture` mode.
+
+Tests: `python3 test_build.py`.

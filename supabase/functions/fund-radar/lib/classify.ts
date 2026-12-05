@@ -58,6 +58,12 @@ const NAMED_SERIES_SUFFIX = /\bseries\s+(?![ivxl]+\s*$)(?:[a-z]*\d[a-z\d-]*|[a-z
 /** "Blue Sky Capital Group, LLC - BSC Vudoo": a deal-named vehicle hung off a platform entity. */
 const ENTITY_DASH_DEAL = /\b(llc|l\.?p\.?)\s*[-\u2013]\s+(?!(series|class)\s+[a-z0-9]{1,2}\s*$)\S/i;
 
+/** "OurCrowd (Investment in Kela) L.P.", "AVSF - Secureframe 2022, LLC", "Coinbase FC Fund I LLC" (FundersClub),
+ *  "American Ventures LLC, Series XIX SKBL": per-deal vehicles that syndicate platforms file one at a time. */
+const DEAL_VEHICLE = /(\(\s*investment in\b|\bFC Fund\b|\b(llc|l\.?p\.?),?\s+series\s+(?![a-z]\s*$|[ivxl]+\s*$)\S+)/i;
+/** Upper-case platform prefix, a dash, the company and a year: "AVSF - Levels 2022, LLC". */
+const PLATFORM_DEAL_YEAR = /^[A-Z0-9]{2,6}\s*[-\u2013]\s+.+\b(19|20)\d{2}\b/;
+
 /** "AEH Investors, LLC", "Acme Holdings LLC": typical single-purpose holding vehicles, unless the name also reads like a fund. */
 const HOLDING_VEHICLE = /\b(investors?|investment|holdings),?\s+llc\.?$/i;
 const FUND_WORDS = /\b(fund|credit|capital|partners|opportunit(y|ies)|strateg(y|ies)|ventures?)\b/i;
@@ -68,18 +74,18 @@ const CO_INVEST_PROGRAM = /\bco-?invest(ment)?\s+(fund|partners|opportunities)\b
 
 /** SPV / fund-admin platforms that file Form Ds for single-asset series on behalf of syndicate leads. */
 const SPV_PLATFORMS =
-  /\b(sydecar|angellist|angel list|belltower|assure spv|assure fund management|allocations\.com|roll ?up vehicles?|carta spv|cgf20\d\d|mv portfolios)\b/i;
+  /\b(sydecar|angellist|angel list|fundersclub|belltower|assure spv|assure fund management|allocations\.com|roll ?up vehicles?|carta spv|cgf20\d\d|mv portfolios)\b/i;
 
 /** Access / feeder platforms that wrap another manager's fund for wealth or insurance channels: not a new manager raise. */
 const ACCESS_PLATFORMS =
-  /\b(icapital|cais|alternative strategies (?:[\w&]+ )*platform|sali (multi-series|fund partners)|insurance dedicated fund|bluearc core alternatives|moonfare|titanbay|opto investments|access (fund|llc|l\.?p\.?)|feeder platform)\b/i;
+  /\b(icapital|cais|alternative strategies (?:[\w&]+ )*platform|sali (multi-series|fund partners)|insurance dedicated fund|bluearc core alternatives|moonfare|titanbay|opto investments|allocate access|access (fund|llc|l\.?p\.?)|feeder platform)\b/i;
 
 /** Single-deal vehicle test on a name alone. Also used to discount earlier SPV filings when judging fund history. */
 export function looksLikeSpvName(name: string): boolean {
   if (/\btrust\b/i.test(name) && !SPV_PLATFORMS.test(name)) return false; // "Fund X, a series of Y Trust" is a real fund
   if (CO_INVEST.test(name) && !CO_INVEST_PROGRAM.test(name)) return true;
   if (HOLDING_VEHICLE.test(name) && !FUND_WORDS.test(name.replace(HOLDING_VEHICLE, ''))) return true;
-  return SPV_NAME.test(name) || NAMED_SERIES_SUFFIX.test(name) || ENTITY_DASH_DEAL.test(name);
+  return SPV_NAME.test(name) || NAMED_SERIES_SUFFIX.test(name) || ENTITY_DASH_DEAL.test(name) || DEAL_VEHICLE.test(name) || PLATFORM_DEAL_YEAR.test(name);
 }
 
 const VEHICLE_ROLES: [VehicleRole, RegExp][] = [

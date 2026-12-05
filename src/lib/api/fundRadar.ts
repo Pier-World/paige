@@ -333,3 +333,138 @@ export async function listVenturePrograms(): Promise<VentureProgramRow[]> {
     if (!data || data.length < pageSize) return rows;
   }
 }
+
+// ---------------------------------------------------------------------------- Venture manager universe
+
+export type VentureSource = 'sec_form_d' | 'emerging_manager_map' | 'shai_sheet' | 'fundmomentum' | 'everythingstartups';
+
+export const VENTURE_SOURCE_LABELS: Record<VentureSource, string> = {
+  sec_form_d: 'SEC Form D',
+  emerging_manager_map: 'Emerging Manager Map',
+  shai_sheet: "Shai's new VCs",
+  fundmomentum: 'FundMomentum',
+  everythingstartups: 'EverythingStartups',
+};
+
+export type VentureFirm = {
+  firm_key: string;
+  name: string;
+  website: string | null;
+  linkedin_url: string | null;
+  hq_city: string | null;
+  hq_state: string | null;
+  hq_country: string | null;
+  founded_year: number | null;
+  aum_usd: number | null;
+  latest_fund_name: string | null;
+  latest_fund_size_usd: number | null;
+  latest_fund_vintage: number | null;
+  fund_count: number | null;
+  stages: string[];
+  sectors: string[];
+  check_min_usd: number | null;
+  check_max_usd: number | null;
+  lead_follow: string | null;
+  solo_gp: boolean | null;
+  partners: string[];
+  about: string | null;
+  sources: VentureSource[];
+  sec_ciks: string[];
+  first_fund_filed_on: string | null;
+  latest_fund_filed_on: string | null;
+  review_notes: string | null;
+};
+
+export type VentureFirmFilters = {
+  search: string;
+  source: VentureSource | 'outside_sec' | null;
+  geography: 'us' | 'international' | null;
+  sort: 'recent' | 'funds' | 'name';
+};
+
+export const FIRM_PAGE_SIZE = 60;
+
+export async function listVentureFirms(filters: VentureFirmFilters, page: number) {
+  let q = db.from('venture_firms').select('*', { count: 'exact' });
+  const terms = likeValue(filters.search.toLowerCase()).split(/\s+/).filter(Boolean);
+  for (const term of terms) q = q.or(`name.ilike.%${term}%,hq_city.ilike.%${term}%,latest_fund_name.ilike.%${term}%`);
+  if (filters.source === 'outside_sec') q = q.not('sources', 'cs', '{sec_form_d}');
+  else if (filters.source) q = q.contains('sources', [filters.source]);
+  if (filters.geography === 'us') q = q.eq('hq_country', 'United States');
+  else if (filters.geography === 'international') q = q.not('hq_country', 'is', null).neq('hq_country', 'United States');
+  if (filters.sort === 'funds') q = q.order('fund_count', { ascending: false, nullsFirst: false });
+  else if (filters.sort === 'name') q = q.order('name');
+  else q = q.order('latest_fund_filed_on', { ascending: false, nullsFirst: false }).order('latest_fund_vintage', { ascending: false, nullsFirst: false });
+  q = q.order('firm_key');
+  const { data, error, count } = await q.range(page * FIRM_PAGE_SIZE, page * FIRM_PAGE_SIZE + FIRM_PAGE_SIZE - 1);
+  if (error) throw error;
+  return { rows: (data ?? []) as VentureFirm[], count: count ?? 0 };
+}
+
+export type VentureFirmSourceRow = {
+  source: VentureSource;
+  source_key: string;
+  name: string;
+  source_url: string | null;
+  match_method: string | null;
+  fetched_at: string;
+};
+
+export type VentureFundRow = {
+  cik: string;
+  name: string;
+  fund_number: number | null;
+  vehicle_role: string | null;
+  city: string | null;
+  state_or_country: string | null;
+  offering_amount: number | null;
+  offering_indefinite: boolean;
+  amount_sold: number | null;
+  total_investors: number | null;
+  first_filed_on: string | null;
+  latest_filed_on: string | null;
+};
+
+export async function getVentureFirmDetail(firmKey: string) {
+  const [sources, funds] = await Promise.all([
+    db.from('venture_firm_sources').select('source,source_key,name,source_url,match_method,fetched_at').eq('firm_key', firmKey).order('source'),
+    db
+      .from('venture_funds')
+      .select('cik,name,fund_number,vehicle_role,city,state_or_country,offering_amount,offering_indefinite,amount_sold,total_investors,first_filed_on,latest_filed_on')
+      .eq('firm_key', firmKey)
+      .order('first_filed_on', { ascending: false, nullsFirst: false })
+      .limit(200),
+  ]);
+  if (sources.error) throw sources.error;
+  if (funds.error) throw funds.error;
+  return { sources: (sources.data ?? []) as VentureFirmSourceRow[], funds: (funds.data ?? []) as VentureFundRow[] };
+}
+
+type FirmQuery = ReturnType<ReturnType<typeof db.from>['select']>;
+
+async function countFirms(apply: (q: FirmQuery) => FirmQuery = (q) => q): Promise<number> {
+  const { count, error } = await apply(db.from('venture_firms').select('firm_key', { count: 'exact', head: true }));
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** Head counts for the universe header: every firm, firms per source, and firms no SEC filing covers. */
+export async function getVentureUniverseCounts() {
+  const sources = Object.keys(VENTURE_SOURCE_LABELS) as VentureSource[];
+  const fundCount = db.from('venture_funds').select('cik', { count: 'exact', head: true });
+  const [total, outsideSec, us, funds, ...perSource] = await Promise.all([
+    countFirms(),
+    countFirms((q) => q.not('sources', 'cs', '{sec_form_d}')),
+    countFirms((q) => q.eq('hq_country', 'United States')),
+    fundCount,
+    ...sources.map((s) => countFirms((q) => q.contains('sources', [s]))),
+  ]);
+  if (funds.error) throw funds.error;
+  return {
+    total,
+    outsideSec,
+    us,
+    secFunds: funds.count ?? 0,
+    bySource: Object.fromEntries(sources.map((s, i) => [s, perSource[i]])) as Record<VentureSource, number>,
+  };
+}

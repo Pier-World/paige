@@ -393,3 +393,22 @@ Deno.test('news: "closed to new capital" is not a raise', () => {
 Deno.test('tidyName: consonant-only acronyms, but not ordinary words', () => {
   assertEquals(tidyName('ART ELM ASH CAPITAL LLC'), 'Art Elm Ash Capital LLC');
 });
+
+Deno.test('syndicate deal vehicles are SPVs, real funds from the same platforms are not', () => {
+  for (const name of [
+    'OURCROWD (INVESTMENT IN KELA) L.P.',
+    'AVSF - Secureframe 2022, LLC',
+    'AVGSF - HYPR 2019',
+    'Coinbase FC Fund I LLC',
+    'American Ventures LLC, Series XIX SKBL',
+    'GSV VENTURES I LLC, SERIES H-8',
+  ]) assertEquals(looksLikeSpvName(name), true, name);
+  for (const name of [
+    'PROOF Fund II, LP',
+    'Point 406 Ventures III, L.P.',
+    'Acme Ventures Fund LLC, Series A',
+    'Acme Ventures Fund LLC, Series II',
+    'GSV VENTURES III LLC',
+    'NextGen Ventures Fund II (QP), L.P.',
+  ]) assertEquals(looksLikeSpvName(name), false, name);
+});

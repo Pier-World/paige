@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Search, X } from 'lucide-react';
 import './VentureTerminal.css';
+import VentureManagers from './VentureManagers';
 import { formatFundSize, listVenturePrograms, secIssuerUrl, type VentureProgramRow } from '../../lib/api/fundRadar';
 import { useAdminGate } from '../../lib/useAdminGate';
 import {
@@ -28,7 +29,7 @@ import {
   type Vintage,
 } from '../../lib/ventureTerminal';
 
-type Tab = 'map' | 'directory' | 'pulse';
+type Tab = 'map' | 'directory' | 'pulse' | 'managers';
 type VentureFund = VentureFundOf<VentureProgramRow>;
 
 const CARDS_PER_CELL = 3;
@@ -154,7 +155,7 @@ export default function VentureTerminal() {
           </div>
           <dl className="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3">
             <Stat i={1} label="Venture funds" value={stats.funds.toLocaleString()} loading={!all} />
-            <Stat i={2} label="Managers" value={stats.managers.toLocaleString()} loading={!all} />
+            <Stat i={2} label="Managers raising" value={stats.managers.toLocaleString()} loading={!all} />
             <Stat i={3} label="Target capital" {...money(stats.targetCapital)} loading={!all} />
             <Stat i={4} label="Debut funds" value={stats.debuts.toLocaleString()} accent loading={!all} />
             <Stat i={5} label="Raised so far" {...money(stats.sold)} loading={!all} />
@@ -165,13 +166,13 @@ export default function VentureTerminal() {
         {/* Tabs + filters */}
         <nav className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--vt-line)]">
           <div className="flex gap-8" role="tablist">
-            {(['map', 'directory', 'pulse'] as Tab[]).map((t) => (
+            {(['map', 'directory', 'pulse', 'managers'] as Tab[]).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className="vt-tab" onClick={() => setTab(t)}>
                 {t}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 pb-3">
+          <div className={`flex items-center gap-2 pb-3 ${tab === 'managers' ? 'invisible' : ''}`}>
             <span className="vt-label mr-1">First filed</span>
             {WINDOWS.map((w) => (
               <button key={w.label} className="vt-chip" aria-pressed={filters.sinceDays === w.value} onClick={() => set('sinceDays', w.value)}>
@@ -181,7 +182,7 @@ export default function VentureTerminal() {
           </div>
         </nav>
 
-        <div className="flex flex-wrap items-center gap-3 py-4">
+        <div className={`flex flex-wrap items-center gap-3 py-4 ${tab === 'managers' ? 'hidden' : ''}`}>
           <label className="relative min-w-[240px] flex-1 md:max-w-[360px]">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--vt-mute)]" />
             <input
@@ -270,7 +271,7 @@ export default function VentureTerminal() {
         </div>
 
         {error && <p className="py-10 text-[14px] text-[var(--vt-ember)]">{error}</p>}
-        {!all && !error && <p className="vt-label py-16">Loading the venture universe</p>}
+        {!all && !error && tab !== 'managers' && <p className="vt-label py-16">Loading the venture universe</p>}
 
         {all && tab === 'map' && <MapView matrix={matrix} onOpen={setSelected} onCell={openCell} total={visible.length} />}
         {all && tab === 'directory' && (
@@ -282,6 +283,7 @@ export default function VentureTerminal() {
           />
         )}
         {all && tab === 'pulse' && <PulseView funds={visible} />}
+        {tab === 'managers' && <VentureManagers />}
       </div>
 
       {selected && <FundDrawer fund={selected} onClose={() => setSelected(null)} />}
