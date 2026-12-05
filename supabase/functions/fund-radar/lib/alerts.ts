@@ -1,5 +1,6 @@
 // Formats and delivers the hourly digest of newly found funds and announcements.
 // Delivery is configured with env vars; with none set, alerts are only recorded (alerted_at) and visible in the UI.
+import { spvCompanyOf } from './classify.ts';
 
 export type AlertFund = {
   programKey: string;
@@ -88,6 +89,8 @@ export function slackDigest(funds: AlertFund[], news: AlertNews[], uiUrl: string
       [STRATEGY_LABEL[f.strategy] ?? f.strategy, sizeLabel(f), where].filter(Boolean).join(' · '),
       [f.managerFirm && `Manager: ${esc(f.managerFirm)}`, who && `People: ${esc(who)}`].filter(Boolean).join(' · '),
       f.tags.includes('possible_first_fund') ? '_Possible first-time fund_' : '',
+      spvCompanyOf(f.tags) ? `_SPV into ${esc(spvCompanyOf(f.tags)!)}_` : '',
+      f.tags.includes('access_wrapper') ? "_Access / feeder vehicle into another manager's fund_" : '',
     ].filter(Boolean);
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: lines.join('\n') } });
   }

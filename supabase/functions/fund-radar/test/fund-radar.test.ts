@@ -311,9 +311,49 @@ Deno.test('classify: single-deal vehicles and access platforms are set aside', (
     'CP VIII Coinvestment A, L.P.',
     'AEH Investors, LLC',
   ]) assertMatch(reason(n) ?? 'null', /SPV|single-deal/, n);
-  assertMatch(reason('Graham Absolute Return ASP Fund, a series of Alternative Strategies Managed Futures & Commodities Platform, LLC')!, /Access/);
-  assertMatch(reason('Patina IS Access Fund, LLC')!, /Access/);
   assertEquals(looksLikeSpvName('Wing Innovative Medicines Fund, L.P.'), false);
+});
+
+Deno.test('classify: access / feeder wrappers are tracked and labelled, without the first-fund tag', () => {
+  for (const n of [
+    'Graham Absolute Return ASP Fund, a series of Alternative Strategies Managed Futures & Commodities Platform, LLC',
+    'Patina IS Access Fund I, LLC',
+    'Blue Owl Direct Lending Insurance Dedicated Fund Series Interests of the SALI Multi-Series Fund, L.P.',
+  ]) {
+    const c = classify(withFund({ entityName: n }));
+    assertEquals([c.isTracked, c.exclusionReason, c.vehicleRole], [true, null, 'feeder'], n);
+    assert(c.tags.includes('access_wrapper'), n);
+    assert(!c.tags.includes('possible_first_fund'), n);
+  }
+});
+
+Deno.test('classify: SPVs into notable late-stage companies are tracked; other SPVs stay set aside', () => {
+  const cls = (entityName: string, extra: Partial<FormDFiling> = {}) => classify(withFund({ entityName, ...extra }));
+  for (const [n, company] of [
+    ['Augurey Ventures Qp Fund, LLC - Series Anthropic Sp-6', 'Anthropic'],
+    ['Openai SPV', 'OpenAI'],
+    ['HII Kalshi-06, a Series of HII Kalshi-A LLC', 'Kalshi'],
+    ['Ramp 39 a Series of Denver Ventures I LLC', 'Ramp'],
+    ['WCM Partners X, LLC - Series X4, Databricks', 'Databricks'],
+    ['Payward (Kraken) 2026 1, a Series of Join Odin Master LP', 'Kraken'],
+  ] as const) {
+    const c = cls(n);
+    assertEquals([c.isTracked, c.vehicleRole], [true, 'spv'], n);
+    assert(c.tags.includes(`company:${company}`), `${n} -> ${c.tags}`);
+    assert(!c.tags.includes('possible_first_fund'), n);
+  }
+  // Also on an SPV platform, and ranked below a manager's own new fund of the same size.
+  const sydecar = { name: 'Sydecar Inc', firstName: null, lastName: 'Sydecar Inc', isEntity: true, relationships: ['Promoter'], clarification: null, city: null, state: null };
+  assert(cls('Cognition Fund I LLC', { relatedPersons: [sydecar] }).isTracked);
+  assert(cls('Openai SPV').priority < cls('Northwind Ventures Fund III, L.P.').priority);
+  // Unknown or coded deals, and look-alike names, stay set aside.
+  for (const n of ['AM-0901 Fund I, a series of Mute Ventures, LP', 'Mercury Fund II A Series of V360 Holdings LLC', 'Harvey Capital SPV I LLC', 'Endur Opportunities LLC - Series Hyper3']) {
+    assertEquals(cls(n).isTracked, false, n);
+  }
+  // A real fund that happens to share a company's name is untouched.
+  const ramp = cls('Ramp Capital Fund II LP');
+  assertEquals([ramp.isTracked, ramp.vehicleRole], [true, 'main']);
+  assert(!ramp.tags.includes('notable_spv'));
 });
 
 Deno.test('classify: industrial / logistics real estate and real-estate managers', () => {

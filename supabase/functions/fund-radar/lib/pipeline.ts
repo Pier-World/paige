@@ -1,7 +1,7 @@
 // Fund Radar pipeline: discover Form D filings, parse + classify them, ingest news, send alerts.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { parseFormD, type FormDFiling } from './formd.ts';
-import { classify, looksLikeSpvName, normalizeKey, type Classification } from './classify.ts';
+import { classify, isSpvOrWrapper, looksLikeSpvName, normalizeKey, type Classification } from './classify.ts';
 import { SecClient, type EdgarHit } from './sec.ts';
 import { NEWS_SOURCES, parseGdelt, parseRss, matchFamily, type NewsItem } from './news.ts';
 import { deliver, type AlertFund, type AlertNews } from './alerts.ts';
@@ -242,7 +242,7 @@ async function ingestFilings(db: SupabaseClient, sec: SecClient, hits: EdgarHit[
       try {
         const res = await upsertFund(db, parsed, stats, opts);
         fundId = res.id;
-        if (res.inserted && parsed.cls.isTracked && !parsed.filing.isAmendment) {
+        if (res.inserted && parsed.cls.isTracked && !parsed.filing.isAmendment && !isSpvOrWrapper(parsed.cls.tags)) {
           const entry: ProgramRef = newPrograms.get(parsed.cls.programKey) ?? {
             programKey: parsed.cls.programKey,
             familyName: parsed.cls.familyName,
@@ -379,7 +379,7 @@ async function reclassifyStored(db: SupabaseClient, opts: RunOptions, stats: Run
     // Keep a settled history verdict; otherwise take the rules' hint.
     const tags = c.tags.filter((t) => t !== 'possible_first_fund');
     const first = fund.prior_fund_count === null ? c.tags.includes('possible_first_fund') : fund.prior_fund_count === 0;
-    if (first && c.isTracked) tags.push('possible_first_fund');
+    if (first && c.isTracked && !isSpvOrWrapper(c.tags)) tags.push('possible_first_fund');
     const { error: updErr } = await db
       .from('fund_radar_funds')
       .update({
@@ -406,16 +406,19 @@ async function reclassifyStored(db: SupabaseClient, opts: RunOptions, stats: Run
 async function enrichPending(db: SupabaseClient, sec: SecClient, opts: RunOptions, stats: RunStats) {
   const { data, error } = await db
     .from('fund_radar_funds')
-    .select('program_key, family_name, manager_firm, managers, first_filed_on')
+    .select('program_key, family_name, manager_firm, managers, first_filed_on, tags')
     .eq('is_tracked', true)
     .eq('is_new_raise', true)
     .is('prior_fund_count', null)
+    .not('tags', 'cs', '{notable_spv}')
+    .not('tags', 'cs', '{access_wrapper}')
     .gte('first_filed_on', opts.start ?? '2000-01-01')
     .order('first_filed_on', { ascending: false })
     .limit(opts.maxFilings * 4);
   if (error) throw error;
   const programs = new Map<string, ProgramRef>();
   for (const r of data ?? []) {
+    if (isSpvOrWrapper(r.tags ?? [])) continue;
     const cur = programs.get(r.program_key);
     if (cur) {
       cur.managers = [...new Set([...cur.managers, ...(r.managers ?? [])])];

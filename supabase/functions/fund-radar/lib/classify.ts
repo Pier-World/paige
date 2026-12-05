@@ -2,6 +2,7 @@
 // worth tracking (vs. SPVs, deal-by-deal vehicles, real estate syndications), fund family,
 // fund number and vehicle role, and a priority score used to rank alerts.
 import type { FormDFiling } from './formd.ts';
+import { notableCompanyIn } from './notable.ts';
 
 export type Strategy =
   | 'venture'
@@ -158,6 +159,12 @@ export const normalizeKey = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** Tracked SPVs and access wrappers are not a manager's own fund, so they skip the first-fund history check. */
+export const isSpvOrWrapper = (tags: string[]) => tags.includes('notable_spv') || tags.includes('access_wrapper');
+
+/** The company a tracked SPV invests in, from its `company:` tag. */
+export const spvCompanyOf = (tags: string[]) => tags.find((t) => t.startsWith('company:'))?.slice('company:'.length) ?? null;
+
 /** The GP or manager entity names real estate outright ("EQT Real Estate Industrial Value Management"). */
 const REAL_ESTATE_MANAGER = /\b(real estate|realty|reits?)\b/i;
 
@@ -224,15 +231,33 @@ export function classify(f: FormDFiling): Classification {
     f.entityName,
   ].join(' | ');
 
+  // Wrappers of another manager's fund (iCapital, SALI, insurance-dedicated series...) are tracked and labelled.
+  // Single-deal SPVs are set aside unless their name says they invest in a notable late-stage company.
+  const wrapper = isPooledFund && ACCESS_PLATFORMS.test(platformText);
+  const spvReason = SPV_PLATFORMS.test(platformText)
+    ? 'SPV platform series'
+    : !wrapper && looksLikeSpvName(f.entityName)
+      ? 'Looks like an SPV / single-deal vehicle'
+      : null;
+  const spvCompany = spvReason || wrapper ? notableCompanyIn(names) : null;
+
   let exclusionReason: string | null = null;
   if (!isPooledFund) exclusionReason = `Not a pooled fund (${f.industryGroup ?? 'unknown industry'})`;
   else if (f.is40Act) exclusionReason = 'Registered (40 Act) fund';
   else if (strategy === 'real_estate') exclusionReason = 'Real estate vehicle';
-  else if (SPV_PLATFORMS.test(platformText)) exclusionReason = 'SPV platform series';
-  else if (ACCESS_PLATFORMS.test(platformText)) exclusionReason = "Access / feeder platform (wraps another manager's fund)";
-  else if (looksLikeSpvName(f.entityName)) exclusionReason = 'Looks like an SPV / single-deal vehicle';
+  else if (spvReason && !spvCompany) exclusionReason = spvReason;
 
-  if (exclusionReason?.startsWith('SPV') || exclusionReason?.startsWith('Looks like an SPV')) vehicleRole = 'spv';
+  let effectiveStrategy = strategy;
+  if (isPooledFund && !exclusionReason && spvCompany) {
+    vehicleRole = 'spv';
+    tags.push('notable_spv', `company:${spvCompany}`);
+    if (effectiveStrategy === 'other') effectiveStrategy = 'venture'; // a direct stake in a late-stage private company
+  } else if (isPooledFund && !exclusionReason && wrapper) {
+    vehicleRole = 'feeder';
+    tags.push('access_wrapper');
+  } else if (spvReason) {
+    vehicleRole = 'spv';
+  }
 
   // People (not entities) named on the filing: executive officers, directors and promoters of the fund or its GP.
   const managers = [...new Set(f.relatedPersons.filter((p) => !p.isEntity).map((p) => p.name))];
@@ -240,7 +265,7 @@ export function classify(f: FormDFiling): Classification {
   const size = f.offeringAmount ?? f.amountSold ?? 0;
   // Only a numbered "Fund I" is a hint on its own. Unnumbered funds are judged later against the managers' EDGAR history
   // (pipeline enrichFundHistory), which also clears this tag when the managers have raised before.
-  if (fundNumber === 1) tags.push('possible_first_fund');
+  if (fundNumber === 1 && !isSpvOrWrapper(tags)) tags.push('possible_first_fund');
   if (f.firstSaleYetToOccur) tags.push('pre_first_close');
   if (f.offeringIndefinite) tags.push('indefinite_offering');
   if (f.salesRecipients.length) tags.push('placement_agent');
@@ -250,7 +275,8 @@ export function classify(f: FormDFiling): Classification {
   let priority = 0;
   if (isPooledFund && !exclusionReason) {
     priority += 40;
-    priority += { venture: 15, private_equity: 12, credit: 12, hedge: 12, quant: 15, fund_of_funds: 6, other: 0, real_estate: 0 }[strategy];
+    priority += { venture: 15, private_equity: 12, credit: 12, hedge: 12, quant: 15, fund_of_funds: 6, other: 0, real_estate: 0 }[effectiveStrategy];
+    if (isSpvOrWrapper(tags)) priority -= 10; // a manager's own new fund ranks above a deal SPV or a feeder
     if (!f.isAmendment) priority += 15;
     if (vehicleRole === 'main') priority += 8;
     if (size >= 500_000_000) priority += 12;
@@ -264,7 +290,7 @@ export function classify(f: FormDFiling): Classification {
 
   return {
     isPooledFund,
-    strategy,
+    strategy: effectiveStrategy,
     isTracked: isPooledFund && !exclusionReason,
     exclusionReason,
     familyName,

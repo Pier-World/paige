@@ -27,6 +27,9 @@ type Summary = Awaited<ReturnType<typeof getRadarSummary>>;
 type Detail = Awaited<ReturnType<typeof getProgramDetail>>;
 type ExcludedRow = Awaited<ReturnType<typeof listExcluded>>['rows'][number];
 
+/** Tracked SPVs carry the company they invest in as a `company:<name>` tag. */
+const spvCompany = (tags: string[]) => tags.find((t) => t.startsWith('company:'))?.slice('company:'.length) ?? null;
+
 const STRATEGY_FILTERS: FundStrategy[] = ['venture', 'private_equity', 'credit', 'hedge', 'quant', 'fund_of_funds', 'other'];
 const SINCE_OPTIONS: { label: string; value: number | null }[] = [
   { label: 'Last 24 hours', value: 1 },
@@ -451,6 +454,8 @@ function FundsTable({ rows, onSelect, selectedKey }: { rows: FundProgram[]; onSe
                   {p.vehicle_count > 1 ? <span>{p.vehicle_count} vehicles</span> : null}
                   {p.tags.includes('possible_first_fund') ? <span className="text-olive">Possible first fund</span> : null}
                   {p.tags.includes('pre_first_close') ? <span>Pre first sale</span> : null}
+                  {spvCompany(p.tags) ? <span className="text-ink">SPV into {spvCompany(p.tags)}</span> : null}
+                  {p.tags.includes('access_wrapper') ? <span>Feeder into another manager's fund</span> : null}
                   {!p.is_new_raise ? <span>Amendment</span> : null}
                 </p>
               </td>
