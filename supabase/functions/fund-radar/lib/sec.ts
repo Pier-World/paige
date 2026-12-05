@@ -56,8 +56,10 @@ export class SecClient {
     const out = new Map<string, EdgarHit>();
     const maxPages = opts.maxPages ?? 50;
     for (let page = 0; page < maxPages; page++) {
+      // EFTS filters on root form: `forms=D` returns originals and D/A amendments alike, while
+      // `forms=D,D/A` (checked Dec 2026) silently drops most original filings.
       const params = new URLSearchParams({
-        forms: 'D,D/A',
+        forms: 'D',
         dateRange: 'custom',
         startdt: opts.start,
         enddt: opts.end,
