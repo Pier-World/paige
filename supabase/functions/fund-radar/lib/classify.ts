@@ -123,7 +123,7 @@ export const normalizeKey = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\b(the|capital|partners|management|ventures?|fund|funds|group|investments?|advisors?|lp|llc)\b/g, ' ')
