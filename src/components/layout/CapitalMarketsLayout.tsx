@@ -4,6 +4,8 @@ import { CapitalMarketsSidebar } from './CapitalMarketsSidebar';
 import { PageTransition } from '../motion/PageTransition';
 import { LoadingState } from '../../pages/capital-markets/PageStates';
 import { Suspense } from 'react';
+import { FeedbackLauncher } from '../capital-markets/FeedbackDialog';
+import { Toaster } from '../ui/Toaster';
 
 function warmCapitalRoutes() {
   void import('../../pages/capital-markets/DashboardPage');
@@ -60,6 +62,8 @@ export function CapitalMarketsLayout() {
           </PageTransition>
         </Suspense>
       </main>
+      <FeedbackLauncher />
+      <Toaster />
     </div>
   );
 }

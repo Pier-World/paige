@@ -15,6 +15,40 @@ import {
 
 const CODE_LENGTH = 6;
 const RESEND_COOLDOWN_SEC = 60;
+const CODE_SENT_KEY_PREFIX = 'pier:sign-in-code-sent:';
+
+/**
+ * When we last emailed a code to this address, shared across tabs. Supabase
+ * allows one email per address per minute, and each new code invalidates the
+ * last, so a second tab or a password fallback should reuse a fresh code
+ * instead of requesting another one.
+ */
+function readCodeSentAt(email: string): number | null {
+  try {
+    const raw = window.localStorage.getItem(CODE_SENT_KEY_PREFIX + email.trim().toLowerCase());
+    const at = raw ? Number(raw) : NaN;
+    return Number.isFinite(at) ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCodeSentAt(email: string, at: number) {
+  try {
+    window.localStorage.setItem(CODE_SENT_KEY_PREFIX + email.trim().toLowerCase(), String(at));
+  } catch {
+    // Storage can be unavailable (private mode); the cooldown still applies in this tab.
+  }
+}
+
+function secondsUntilResend(sentAt: number | null): number {
+  if (!sentAt) return 0;
+  return Math.max(0, Math.ceil(RESEND_COOLDOWN_SEC - (Date.now() - sentAt) / 1000));
+}
+
+function formatSentTime(at: number): string {
+  return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 
 function AuthAlert({ error }: { error: Error | null }) {
   if (!error) return null;
@@ -58,6 +92,9 @@ const LoginPage: React.FC = () => {
   const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
   const [otpCode, setOtpCode] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [codeSentAt, setCodeSentAt] = useState<number | null>(null);
+  const [reusedCode, setReusedCode] = useState(false);
+  const [passwordFailed, setPasswordFailed] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { signIn, sendMagicLink, verifyMagicLinkCode } = useAuth();
   const navigate = useNavigate();
@@ -68,9 +105,28 @@ const LoginPage: React.FC = () => {
     return () => clearInterval(t);
   }, [resendCooldown]);
 
-  const handleSendMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const showCodeStep = (sentAt: number, reused: boolean) => {
+    setStep('code');
+    setOtpCode(Array(CODE_LENGTH).fill(''));
+    setCodeSentAt(sentAt);
+    setReusedCode(reused);
+    setPasswordFailed(false);
+    setResendCooldown(secondsUntilResend(sentAt));
+    window.setTimeout(() => inputRefs.current[0]?.focus(), 0);
+  };
+
+  /**
+   * Email a sign-in code, unless one went to this address within the last
+   * minute (from this tab or another). Then reuse it: requesting again would
+   * hit the rate limit and void the code the member may already be reading.
+   */
+  const requestCode = async ({ force = false }: { force?: boolean } = {}) => {
     setAuthError(null);
+    const recent = readCodeSentAt(email);
+    if (!force && recent && secondsUntilResend(recent) > 0) {
+      showCodeStep(recent, true);
+      return;
+    }
     setIsLoading(true);
     try {
       const { error: sendError } = await sendMagicLink(email);
@@ -78,13 +134,17 @@ const LoginPage: React.FC = () => {
         setAuthError(coerceToAuthUserFacingError(sendError, 'otp_send'));
         return;
       }
-      setStep('code');
-      setOtpCode(Array(CODE_LENGTH).fill(''));
-      setResendCooldown(RESEND_COOLDOWN_SEC);
-      inputRefs.current[0]?.focus();
+      const sentAt = Date.now();
+      writeCodeSentAt(email, sentAt);
+      showCodeStep(sentAt, false);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSendMagicLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    void requestCode();
   };
 
   const submitOtpToken = React.useCallback(
@@ -160,6 +220,7 @@ const LoginPage: React.FC = () => {
       const { data, error: signInError } = await signIn(email, password);
       if (signInError) {
         setAuthError(coerceToAuthUserFacingError(signInError, 'password'));
+        setPasswordFailed(true);
         return;
       }
       if (data) navigate(postAuthPath(data));
@@ -180,10 +241,34 @@ const LoginPage: React.FC = () => {
         <p className="mb-8 text-left text-sm text-slate">
           {step === 'email' && 'We’ll email you a one-time code.'}
           {step === 'code' && 'Enter the code we sent you.'}
-          {step === 'password' && 'Sign in with your member password.'}
+          {step === 'password' && 'For members who have set a password.'}
         </p>
 
-        <AuthAlert error={authError} />
+        {step === 'password' && passwordFailed ? null : <AuthAlert error={authError} />}
+
+        {step === 'password' && passwordFailed && (
+          <div role="alert" className="mb-8 rounded-pier border border-border bg-paper px-4 py-4">
+            <p className="text-sm font-medium text-ink">
+              {authError?.message.toLowerCase().includes('incorrect')
+                ? 'That email and password didn’t match'
+                : authError?.message || 'That didn’t work'}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-slate">
+              Most members sign in with an emailed code. If you joined by invitation, you may not have
+              set a password.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-3 w-full"
+              loading={isLoading}
+              disabled={!email}
+              onClick={() => void requestCode()}
+            >
+              Email me a sign-in code
+            </Button>
+          </div>
+        )}
 
         {step === 'email' && (
           <form onSubmit={handleSendMagicLink}>
@@ -206,8 +291,16 @@ const LoginPage: React.FC = () => {
               Continue
             </Button>
             <div className="mt-8 text-left">
-              <button type="button" onClick={() => setStep('password')} className={authSecondaryClass}>
-                Sign in with password instead
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('password');
+                  setAuthError(null);
+                  setPasswordFailed(false);
+                }}
+                className={authSecondaryClass}
+              >
+                Sign in with a password
               </button>
             </div>
           </form>
@@ -215,9 +308,21 @@ const LoginPage: React.FC = () => {
 
         {step === 'code' && (
           <>
-            <p className="mb-8 text-left text-sm text-slate">
-              We sent a code to <span className="font-medium text-ink">{email}</span>.
-            </p>
+            <div className="mb-8 text-left text-sm leading-relaxed text-slate">
+              <p>
+                {reusedCode && codeSentAt ? (
+                  <>
+                    We already sent a code to <span className="font-medium text-ink">{email}</span> at{' '}
+                    {formatSentTime(codeSentAt)}. Use that one.
+                  </>
+                ) : (
+                  <>
+                    We sent a code to <span className="font-medium text-ink">{email}</span>.
+                  </>
+                )}
+              </p>
+              <p className="mt-2">Only the newest email from Pier works. Each new code replaces the last.</p>
+            </div>
             <form onSubmit={handleVerifyCode}>
               <div className="mb-8 flex justify-center gap-2">
                 {otpCode.map((digit, i) => (
@@ -246,7 +351,7 @@ const LoginPage: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => handleSendMagicLink({ preventDefault: () => {} } as React.FormEvent)}
+                    onClick={() => void requestCode({ force: true })}
                     className={authSecondaryClass}
                   >
                     Resend code
@@ -307,10 +412,11 @@ const LoginPage: React.FC = () => {
                 onClick={() => {
                   setStep('email');
                   setAuthError(null);
+                  setPasswordFailed(false);
                 }}
                 className={authSecondaryClass}
               >
-                Use magic link instead
+                Use an emailed code instead
               </button>
               <Link to="/forgot-password" className={authSecondaryClass}>
                 Forgot your password?
