@@ -36,6 +36,9 @@ const CapitalMarketsEventsPage = lazy(() =>
 const CapitalMarketsPartnersPage = lazy(() =>
   importWithChunkReloadOnce(() => import('./pages/capital-markets/PartnersPage'))
 );
+const GettingStartedPage = lazy(() =>
+  importWithChunkReloadOnce(() => import('./pages/capital-markets/GettingStartedPage'))
+);
 const CapitalProfilePage = lazy(() =>
   importWithChunkReloadOnce(() => import('./pages/capital-markets/CapitalProfilePage'))
 );
@@ -176,6 +179,7 @@ function App() {
               <Route path="/deals/:id" element={<CapitalMarketsDealDetailPage />} />
               <Route path="/events" element={<CapitalMarketsEventsPage />} />
               <Route path="/partners" element={<CapitalMarketsPartnersPage />} />
+              <Route path="/getting-started" element={<GettingStartedPage />} />
               <Route path="/profile" element={<CapitalProfilePage />} />
               <Route path="/profile/:section" element={<CapitalProfilePage />} />
             </Route>

@@ -703,6 +703,7 @@ export type Database = {
           luma_event_id: string | null
           published_at: string | null
           recap_url: string | null
+          social_post_url: string | null
           registered_count: number
           slug: string
           sort_order: number
@@ -731,6 +732,7 @@ export type Database = {
           luma_event_id?: string | null
           published_at?: string | null
           recap_url?: string | null
+          social_post_url?: string | null
           registered_count?: number
           slug: string
           sort_order?: number
@@ -759,6 +761,7 @@ export type Database = {
           luma_event_id?: string | null
           published_at?: string | null
           recap_url?: string | null
+          social_post_url?: string | null
           registered_count?: number
           slug?: string
           sort_order?: number
@@ -1746,6 +1749,48 @@ export type Database = {
           sync_cursor?: string | null
           updated_at?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      member_feedback: {
+        Row: {
+          category: string | null
+          created_at: string
+          id: string
+          message: string
+          page: string | null
+          status: string
+          triage_notes: string | null
+          triaged_at: string | null
+          updated_at: string
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          message: string
+          page?: string | null
+          status?: string
+          triage_notes?: string | null
+          triaged_at?: string | null
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          message?: string
+          page?: string | null
+          status?: string
+          triage_notes?: string | null
+          triaged_at?: string | null
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }

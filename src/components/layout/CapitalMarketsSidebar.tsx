@@ -1,27 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import {
-  Building2,
-  Calendar,
-  LayoutDashboard,
-  Menu,
-  TrendingUp,
-  X,
-} from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPierPlus, membershipBadgeLabel } from '../../lib/membership';
 import { LAYOUT_SPRING, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import type { User as PierUser } from '../../types';
 import { AccountMenu } from './AccountMenu';
+import { NAV_ITEMS } from './navItems';
+import { OrientationWidget } from '../capital-markets/OrientationWidget';
 
-const navItems = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, pierPlusOnly: false },
-  { label: 'Deal Flow', path: '/deals', icon: TrendingUp, pierPlusOnly: false },
-  { label: 'Events', path: '/events', icon: Calendar, pierPlusOnly: false },
-  { label: 'Partners', path: '/partners', icon: Building2, pierPlusOnly: false },
-];
 
 function prefetchRoute(path: string) {
   switch (path) {
@@ -144,7 +133,7 @@ function SidebarContent({
   };
 
   return (
-    <div className="flex h-full flex-col border-r border-border bg-paper">
+    <div className="flex h-full w-full flex-col border-r border-border bg-paper">
       <div className="border-b border-border px-5 pb-5 pt-6">
         <BrandLockup onNavigate={onNavigate} />
       </div>
@@ -152,7 +141,7 @@ function SidebarContent({
       <nav className="flex-1 overflow-y-auto px-3 py-6" aria-label="Primary">
         <LayoutGroup id={hairlineId}>
           <ul className="space-y-0.5">
-            {navItems.map(({ label, path, icon: Icon, pierPlusOnly }) => {
+            {NAV_ITEMS.map(({ label, path, icon: Icon, pierPlusOnly }) => {
               const locked = pierPlusOnly && !pierPlus;
               return (
                 <li key={path}>
@@ -191,6 +180,10 @@ function SidebarContent({
           </ul>
         </LayoutGroup>
       </nav>
+
+      <div className="px-3 pb-3">
+        <OrientationWidget onNavigate={onNavigate} />
+      </div>
 
       <div className="border-t border-border px-3 py-4">
         <AccountMenu

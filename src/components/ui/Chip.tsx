@@ -8,6 +8,8 @@ type ChipProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children: ReactNode;
   /** Shared layout id for the traveling underline within a group. */
   underlineLayoutId?: string;
+  /** Optional item count shown as a pill after the label. */
+  count?: number;
 };
 
 export function Chip({
@@ -16,13 +18,28 @@ export function Chip({
   children,
   type = 'button',
   underlineLayoutId = 'pier-chip-underline',
+  count,
+  disabled,
   ...props
 }: ChipProps) {
   const reduce = useReducedMotion();
 
   return (
-    <button type={type} className={cn('chip', active && 'chip-active', className)} {...props}>
+    <button
+      type={type}
+      disabled={disabled}
+      className={cn('chip', count !== undefined && 'inline-flex items-center gap-1.5', active && 'chip-active', className)}
+      {...props}
+    >
       {children}
+      {count !== undefined ? (
+        <span
+          className={cn('chip-count', active && 'chip-count-active')}
+          aria-label={`${count} ${count === 1 ? 'item' : 'items'}`}
+        >
+          {count}
+        </span>
+      ) : null}
       {active ? (
         reduce ? (
           <span
