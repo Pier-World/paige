@@ -356,8 +356,9 @@ async function reclassifyStored(db: SupabaseClient, opts: RunOptions, stats: Run
     .in('accession', funds.map((f) => f.latest_accession).filter(Boolean));
   if (docErr) throw docErr;
   const parsedBy = new Map((docs ?? []).map((d) => [d.accession, d.parsed as FormDFiling | null]));
-  for (const fund of funds) {
-    if (opts.deadline && Date.now() > opts.deadline) return fund.id;
+  for (const [i, fund] of funds.entries()) {
+    // Out of time: resume after the last fund finished (at least one is always done, so paging moves on).
+    if (i > 0 && opts.deadline && Date.now() > opts.deadline) return funds[i - 1].id;
     const f = parsedBy.get(fund.latest_accession);
     if (!f) continue;
     const c = classify(f);

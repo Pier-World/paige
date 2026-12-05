@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     start: typeof body.start === 'string' ? body.start : undefined,
     end: typeof body.end === 'string' ? body.end : undefined,
     query: typeof body.query === 'string' ? body.query : undefined,
-    maxFilings: Math.min(Number(body.maxFilings) || ({ backfill: 400, enrich: 40, reclassify: 500 }[body.mode as string] ?? 150), 600),
+    maxFilings: Math.min(Number(body.maxFilings) || ({ backfill: 400, enrich: 40, reclassify: 200 }[body.mode as string] ?? 150), 600),
     skipNews: body.skipNews === true,
     skipAlerts: body.skipAlerts === true,
     // Edge functions are stopped at 150s wall clock; stop starting filings well before that so news,
