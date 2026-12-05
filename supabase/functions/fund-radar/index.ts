@@ -34,11 +34,12 @@ Deno.serve(async (req) => {
   }
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
   const opts: RunOptions = {
-    mode: body.mode === 'backfill' || body.mode === 'enrich' ? body.mode : 'hourly',
+    mode: ['backfill', 'enrich', 'reclassify'].includes(body.mode) ? body.mode : 'hourly',
+    after: typeof body.after === 'string' ? body.after : undefined,
     start: typeof body.start === 'string' ? body.start : undefined,
     end: typeof body.end === 'string' ? body.end : undefined,
     query: typeof body.query === 'string' ? body.query : undefined,
-    maxFilings: Math.min(Number(body.maxFilings) || (body.mode === 'backfill' ? 400 : body.mode === 'enrich' ? 40 : 150), 600),
+    maxFilings: Math.min(Number(body.maxFilings) || ({ backfill: 400, enrich: 40, reclassify: 500 }[body.mode as string] ?? 150), 600),
     skipNews: body.skipNews === true,
     skipAlerts: body.skipAlerts === true,
     // Edge functions are stopped at 150s wall clock; stop starting filings well before that so news,

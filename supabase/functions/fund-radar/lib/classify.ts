@@ -33,7 +33,7 @@ export type Classification = {
 /** Keyword rules, evaluated against the fund's name (and previous names). Order matters within a rule list. */
 const KEYWORDS = {
   realEstate:
-    /\b(real estate|realty|reits?|propert(y|ies)|apartments?|multi-?family|self[- ]storage|storage partners|housing|residential|industrial outdoor storage|(?<!data |energy |battery |cloud )storage|ios|hospitality|hotels?|rentals?|build[- ]to[- ]rent|btr|opportunity zone|qof|qozb?|dst|single[- ]family|manufactured homes?|mobile home|rv park|student housing|senior living|medical office|retail center|shopping center|land fund|farmland|timberland|industrial (value|logistics|outdoor|propert(y|ies)|real estate|income|partners)|logistics (real estate|propert(y|ies)|parks?|value)|net lease|triple[- ]net|cold storage|workforce housing)\b/i,
+    /\b(real estate|realty|reits?|(?<!intellectual )propert(y|ies)|apartments?|multi-?family|self[- ]storage|storage partners|housing|residential|industrial outdoor storage|(?<!data |energy |battery |cloud )storage|ios|hospitality|hotels?|rentals?|build[- ]to[- ]rent|btr|opportunity zone|qof|qozb?|dst|single[- ]family|manufactured homes?|mobile home|rv park|student housing|senior living|medical office|retail center|shopping center|land fund|farmland|timberland|industrial (value|logistics|outdoor|propert(y|ies)|real estate)|logistics (real estate|propert(y|ies)|parks?|value)|net lease|triple[- ]net|cold storage|workforce housing)\b/i,
   credit:
     /\b(credit|lending|lender|loans?|debt|direct lending|mezzanine|mezz|income|yield|private debt|specialty finance|asset[- ]based|abf|structured|clo|receivables|royalt(y|ies)|distressed|special situations|mortgage)\b/i,
   quant:
@@ -159,7 +159,7 @@ export const normalizeKey = (s: string) =>
     .trim();
 
 /** The GP or manager entity names real estate outright ("EQT Real Estate Industrial Value Management"). */
-const REAL_ESTATE_MANAGER = /\b(real estate|realty|reits?|propert(y|ies))\b/i;
+const REAL_ESTATE_MANAGER = /\b(real estate|realty|reits?)\b/i;
 
 function pickStrategy(f: FormDFiling, haystack: string): Strategy {
   const ft = (f.investmentFundType ?? '').toLowerCase();

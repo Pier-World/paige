@@ -200,5 +200,23 @@ Deno.test({
     const { data: juniper } = await db.from('fund_radar_funds').select('prior_fund_count, tags').eq('cik', flaky.cik).single();
     assertEquals(juniper!.prior_fund_count, 0);
     assert(juniper!.tags.includes('possible_first_fund'));
+
+    // Reclassify: stale labels are rebuilt from the stored filing, paging through every fund,
+    // and a settled history verdict (Old Oak has a prior fund) is kept.
+    await db.from('fund_radar_funds').update({ strategy: 'other', is_tracked: false, tags: ['possible_first_fund'] }).in('cik', [old.cik, flaky.cik]);
+    let after: string | undefined;
+    let pages = 0;
+    do {
+      const r = await run(db, fakeSec([]), { ...opts, mode: 'reclassify', maxFilings: 1, after }, {});
+      assertEquals(r.status, 'ok', JSON.stringify(r));
+      after = r.next ?? undefined;
+      pages++;
+    } while (after && pages < 20);
+    assert(pages >= 3, `paged ${pages} times`);
+    const { data: redone } = await db.from('fund_radar_funds').select('cik, strategy, is_tracked, tags').in('cik', [old.cik, flaky.cik]).order('cik');
+    assertEquals(redone!.map((f) => [f.strategy, f.is_tracked, f.tags.includes('possible_first_fund')]), [
+      ['venture', true, true],
+      ['private_equity', true, false],
+    ]);
   },
 });

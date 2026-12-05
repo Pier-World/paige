@@ -323,6 +323,8 @@ Deno.test('classify: industrial / logistics real estate and real-estate managers
   assertEquals(reason({ entityName: 'Exeter VII Parallel LP', investmentFundType: 'Private Equity Fund', relatedPersons: [reGp] }), 'Real estate vehicle');
   assertEquals(reason({ entityName: 'Acme Logistics Real Estate Fund II LP', investmentFundType: 'Other Investment Fund' }), 'Real estate vehicle');
   assertEquals(reason({ entityName: 'Acme Industrial Technology Ventures II', investmentFundType: 'Venture Capital Fund' }), null);
+  assertEquals(reason({ entityName: 'American Industrial Partners Capital Fund VIII, L.P.', investmentFundType: 'Private Equity Fund' }), null);
+  assertEquals(reason({ entityName: 'Acme Intellectual Property Fund II LP', investmentFundType: 'Other Investment Fund' }), null);
 });
 
 Deno.test('classify: first-fund tag needs a "Fund I", not just a recent incorporation', () => {

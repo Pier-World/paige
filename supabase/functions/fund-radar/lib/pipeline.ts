@@ -7,8 +7,13 @@ import { NEWS_SOURCES, parseGdelt, parseRss, matchFamily, type NewsItem } from '
 import { deliver, type AlertFund, type AlertNews } from './alerts.ts';
 
 export type RunOptions = {
-  /** hourly: new filings + news + alerts. backfill: a past date window, no alerts. enrich: fund-history checks only. */
-  mode: 'hourly' | 'backfill' | 'enrich';
+  /**
+   * hourly: new filings + news + alerts. backfill: a past date window, no alerts. enrich: fund-history checks only.
+   * reclassify: re-run the classification rules over stored filings (after a rules change), paging by fund id.
+   */
+  mode: 'hourly' | 'backfill' | 'enrich' | 'reclassify';
+  /** reclassify: continue after this fund id (the previous run's `next`). */
+  after?: string;
   start?: string;
   end?: string;
   query?: string;
@@ -337,6 +342,51 @@ async function enrichFundHistory(db: SupabaseClient, sec: SecClient, programs: P
   }
 }
 
+/** reclassify mode: apply the current rules to funds already stored, from their latest parsed filing. */
+async function reclassifyStored(db: SupabaseClient, opts: RunOptions, stats: RunStats): Promise<string | null> {
+  let q = db.from('fund_radar_funds').select('id, latest_accession, tags, prior_fund_count').order('id').limit(opts.maxFilings);
+  if (opts.after) q = q.gt('id', opts.after);
+  const { data: funds, error } = await q;
+  if (error) throw error;
+  if (!funds?.length) return null;
+  stats.filings_discovered = funds.length;
+  const { data: docs, error: docErr } = await db
+    .from('fund_radar_filings')
+    .select('accession, parsed')
+    .in('accession', funds.map((f) => f.latest_accession).filter(Boolean));
+  if (docErr) throw docErr;
+  const parsedBy = new Map((docs ?? []).map((d) => [d.accession, d.parsed as FormDFiling | null]));
+  for (const fund of funds) {
+    if (opts.deadline && Date.now() > opts.deadline) return fund.id;
+    const f = parsedBy.get(fund.latest_accession);
+    if (!f) continue;
+    const c = classify(f);
+    // Keep a settled history verdict; otherwise take the rules' hint.
+    const tags = c.tags.filter((t) => t !== 'possible_first_fund');
+    const first = fund.prior_fund_count === null ? c.tags.includes('possible_first_fund') : fund.prior_fund_count === 0;
+    if (first && c.isTracked) tags.push('possible_first_fund');
+    const { error: updErr } = await db
+      .from('fund_radar_funds')
+      .update({
+        strategy: c.strategy,
+        is_tracked: c.isTracked,
+        exclusion_reason: c.exclusionReason,
+        vehicle_role: c.vehicleRole,
+        family_name: c.familyName,
+        fund_number: c.fundNumber,
+        program_key: c.programKey,
+        manager_firm: c.managerFirm,
+        managers: c.managers,
+        priority: c.priority,
+        tags,
+      })
+      .eq('id', fund.id);
+    if (updErr) stats.errors.push(`reclassify ${fund.id}: ${updErr.message}`);
+    else stats.filings_parsed++;
+  }
+  return funds.length === opts.maxFilings ? funds[funds.length - 1].id : null;
+}
+
 /** enrich mode: run the history check over new raises that haven't had one yet (e.g. after a backfill). */
 async function enrichPending(db: SupabaseClient, sec: SecClient, opts: RunOptions, stats: RunStats) {
   const { data, error } = await db
@@ -542,8 +592,11 @@ export async function run(db: SupabaseClient, sec: SecClient, opts: RunOptions, 
 
   let status: 'ok' | 'partial' | 'error' = 'ok';
   let fatal: string | null = null;
+  let next: string | null = null;
   try {
-    if (opts.mode === 'enrich') {
+    if (opts.mode === 'reclassify') {
+      next = await reclassifyStored(db, opts, stats);
+    } else if (opts.mode === 'enrich') {
       await enrichPending(db, sec, opts, stats);
     } else {
       const hits = await discover(db, sec, opts);
@@ -573,6 +626,6 @@ export async function run(db: SupabaseClient, sec: SecClient, opts: RunOptions, 
       })
       .eq('id', runRow.id);
   }
-  return { status, error: fatal, ...stats };
+  return { status, error: fatal, ...stats, next };
 }
 
