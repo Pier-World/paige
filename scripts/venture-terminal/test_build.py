@@ -29,6 +29,13 @@ class Geography(unittest.TestCase):
         self.assertFalse(build.same_geography('Germany', 'United States'))
         self.assertTrue(build.same_geography('USA', 'United States'))
 
+    def test_display_country(self):
+        self.assertEqual(build.display_country('USA'), 'United States')
+        self.assertEqual(build.display_country('UK'), 'United Kingdom')
+        self.assertEqual(build.display_country('UNITED KINGDOM'), 'United Kingdom')
+        self.assertEqual(build.display_country('ONTARIO, CANADA'), 'Canada')
+        self.assertIsNone(build.display_country(None))
+
     def test_aliases_and_domiciles(self):
         self.assertTrue(build.same_geography('UK', 'UNITED KINGDOM'))
         self.assertTrue(build.same_geography('UK', 'CAYMAN ISLANDS'))

@@ -250,6 +250,18 @@ def country(c):
     return COUNTRY_ALIASES.get(c, c)
 
 
+def display_country(c):
+    """One spelling per country so filters work: "USA" and "US" become "United States", "UK" becomes "United Kingdom"."""
+    if not c:
+        return None
+    key = country(c)
+    if key in US_NAMES:
+        return 'United States'
+    if key in REGIONS:
+        return c.strip()
+    return ' '.join(w.capitalize() if w not in ('and', 'of', 'the') else w for w in key.split())
+
+
 def same_geography(a, b):
     """Unknown on either side is compatible; US never meets non-US; two named countries must agree, unless one is a fund domicile."""
     if not a or not b:
@@ -325,6 +337,8 @@ def main(hist_path, emm, shai, fm, es, out_dir):
                'latest_fund_filed_on']
     defaults = {'stages': [], 'sectors': [], 'partners': [], 'sources': [], 'sec_ciks': []}
     firm_rows = [{c: f.get(c, defaults.get(c)) for c in columns} for f in firms.values()]
+    for f in firm_rows:
+        f['hq_country'] = display_country(f['hq_country'])
     fund_cols = ['cik', 'firm_key', 'program_key', 'name', 'family_name', 'fund_number', 'manager_firm', 'managers', 'city',
                  'state_or_country', 'state_or_country_description', 'form_d_fund_type', 'offering_amount', 'offering_indefinite',
                  'amount_sold', 'total_investors', 'minimum_investment', 'date_of_first_sale', 'first_filed_on', 'latest_filed_on',
