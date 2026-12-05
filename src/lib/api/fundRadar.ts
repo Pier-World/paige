@@ -1,0 +1,300 @@
+// Data access for the internal Fund Radar page (admin-only tables written by the `fund-radar` edge function).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabase } from '../supabase';
+
+// The generated Database types predate these tables; query them through an untyped client.
+const db = supabase as unknown as SupabaseClient;
+
+export type FundStrategy =
+  | 'venture'
+  | 'private_equity'
+  | 'credit'
+  | 'hedge'
+  | 'quant'
+  | 'fund_of_funds'
+  | 'real_estate'
+  | 'other';
+
+export type ReviewStatus = 'new' | 'watching' | 'reached_out' | 'in_pipeline' | 'passed' | 'not_relevant';
+
+export const STRATEGY_LABELS: Record<FundStrategy, string> = {
+  venture: 'Venture',
+  private_equity: 'Private equity',
+  credit: 'Credit',
+  hedge: 'Hedge',
+  quant: 'Quant',
+  fund_of_funds: 'Fund of funds',
+  real_estate: 'Real estate',
+  other: 'Other',
+};
+
+export const REVIEW_LABELS: Record<ReviewStatus, string> = {
+  new: 'New',
+  watching: 'Watching',
+  reached_out: 'Reached out',
+  in_pipeline: 'In pipeline',
+  passed: 'Passed',
+  not_relevant: 'Not relevant',
+};
+
+export type FundProgram = {
+  program_key: string;
+  lead_fund_id: string;
+  lead_cik: string;
+  name: string;
+  family_name: string | null;
+  fund_number: number | null;
+  strategy: FundStrategy;
+  form_d_fund_type: string | null;
+  manager_firm: string | null;
+  managers: string[];
+  city: string | null;
+  state_or_country: string | null;
+  state_or_country_description: string | null;
+  minimum_investment: number | null;
+  date_of_first_sale: string | null;
+  review_status: ReviewStatus;
+  review_notes: string | null;
+  offering_amount: number | null;
+  offering_indefinite: boolean;
+  amount_sold: number | null;
+  total_investors: number | null;
+  first_filed_on: string | null;
+  latest_filed_on: string | null;
+  vehicle_count: number;
+  is_new_raise: boolean;
+  priority: number;
+  prior_fund_count: number | null;
+  first_seen_at: string;
+  vehicle_names: string[];
+  tags: string[];
+};
+
+export type RelatedPerson = {
+  name: string;
+  isEntity: boolean;
+  relationships: string[];
+  clarification: string | null;
+  city: string | null;
+  state: string | null;
+};
+
+export type FundVehicle = {
+  id: string;
+  cik: string;
+  name: string;
+  vehicle_role: string;
+  strategy: FundStrategy;
+  form_d_fund_type: string | null;
+  is_tracked: boolean;
+  exclusion_reason: string | null;
+  manager_firm: string | null;
+  related_persons: RelatedPerson[];
+  sales_recipients: { name: string; crd: string | null; broker: string | null; states: string[] }[];
+  street: string | null;
+  city: string | null;
+  state_or_country: string | null;
+  zip: string | null;
+  phone: string | null;
+  entity_type: string | null;
+  jurisdiction: string | null;
+  year_of_inc: string | null;
+  offering_amount: number | null;
+  offering_indefinite: boolean;
+  amount_sold: number | null;
+  amount_remaining: number | null;
+  minimum_investment: number | null;
+  total_investors: number | null;
+  aggregate_nav_range: string | null;
+  date_of_first_sale: string | null;
+  first_sale_yet_to_occur: boolean;
+  exemptions: string[];
+  tags: string[];
+  first_filed_on: string | null;
+  latest_filed_on: string | null;
+  review_status: ReviewStatus;
+  review_notes: string | null;
+  program_key: string;
+};
+
+export type FundFiling = {
+  accession: string;
+  fund_id: string | null;
+  form_type: string;
+  is_amendment: boolean;
+  filed_on: string;
+  offering_amount: number | null;
+  amount_sold: number | null;
+  total_investors: number | null;
+  document_url: string;
+  index_url: string;
+};
+
+export type FundNews = {
+  id: string;
+  url: string;
+  title: string;
+  source: string;
+  published_at: string | null;
+  amount_usd: number | null;
+  amount_text: string | null;
+  event_type: 'final_close' | 'first_close' | 'launch' | 'raise' | 'other';
+  fund_id: string | null;
+  created_at: string;
+};
+
+export type FundRadarRun = {
+  id: string;
+  trigger: string;
+  started_at: string;
+  finished_at: string | null;
+  status: 'running' | 'ok' | 'partial' | 'error';
+  filings_discovered: number;
+  filings_new: number;
+  tracked_new: number;
+  news_new: number;
+  alerts_sent: number;
+  backlog: number;
+  error: string | null;
+};
+
+export type ProgramFilters = {
+  search: string;
+  strategies: FundStrategy[];
+  sinceDays: number | null;
+  minSize: number | null;
+  location: string;
+  review: ReviewStatus | 'all' | 'open';
+  firstTimeOnly: boolean;
+  newRaisesOnly: boolean;
+  sort: 'newest' | 'largest' | 'priority';
+};
+
+export const PAGE_SIZE = 50;
+
+const daysAgoIso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+/** Escapes user input for PostgREST `ilike` / `or` filters. */
+const likeValue = (s: string) => s.replace(/[%_,()*\\]/g, ' ').trim();
+
+export async function listPrograms(filters: ProgramFilters, page: number) {
+  let q = db.from('fund_radar_programs').select('*', { count: 'exact' });
+
+  const terms = likeValue(filters.search.toLowerCase()).split(/\s+/).filter(Boolean);
+  for (const term of terms) q = q.ilike('search_text', `%${term}%`);
+  if (filters.strategies.length) q = q.in('strategy', filters.strategies);
+  if (filters.sinceDays) q = q.gte('latest_filed_on', daysAgoIso(filters.sinceDays));
+  if (filters.minSize) q = q.or(`offering_amount.gte.${filters.minSize},amount_sold.gte.${filters.minSize}`);
+  if (filters.location.trim()) {
+    const loc = likeValue(filters.location);
+    q = q.or(`city.ilike.%${loc}%,state_or_country.ilike.${loc},state_or_country_description.ilike.%${loc}%`);
+  }
+  if (filters.review === 'open') q = q.not('review_status', 'in', '(passed,not_relevant)');
+  else if (filters.review !== 'all') q = q.eq('review_status', filters.review);
+  if (filters.firstTimeOnly) q = q.contains('tags', ['possible_first_fund']);
+  if (filters.newRaisesOnly) q = q.eq('is_new_raise', true);
+
+  if (filters.sort === 'largest') q = q.order('offering_amount', { ascending: false, nullsFirst: false });
+  else if (filters.sort === 'priority') q = q.order('priority', { ascending: false });
+  q = q.order('first_filed_on', { ascending: false, nullsFirst: false }).order('program_key');
+
+  const { data, error, count } = await q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+  if (error) throw error;
+  return { rows: (data ?? []) as FundProgram[], count: count ?? 0 };
+}
+
+export async function getProgramDetail(programKey: string) {
+  const { data: vehicles, error } = await db
+    .from('fund_radar_funds')
+    .select('*')
+    .eq('program_key', programKey)
+    .order('vehicle_role')
+    .order('first_filed_on');
+  if (error) throw error;
+  const ids = (vehicles ?? []).map((v) => v.id);
+  const [filings, news] = await Promise.all([
+    db.from('fund_radar_filings').select('*').in('fund_id', ids).order('filed_on', { ascending: false }),
+    db.from('fund_radar_news').select('*').in('fund_id', ids).order('published_at', { ascending: false }),
+  ]);
+  if (filings.error) throw filings.error;
+  if (news.error) throw news.error;
+  return {
+    vehicles: (vehicles ?? []) as FundVehicle[],
+    filings: (filings.data ?? []) as FundFiling[],
+    news: (news.data ?? []) as FundNews[],
+  };
+}
+
+/** Review status lives on every vehicle of a program so the grouped view stays consistent. */
+export async function updateProgramReview(programKey: string, review_status: ReviewStatus, review_notes: string) {
+  const { error } = await db
+    .from('fund_radar_funds')
+    .update({ review_status, review_notes: review_notes.trim() || null })
+    .eq('program_key', programKey);
+  if (error) throw error;
+}
+
+export async function listNews(search: string, sinceDays: number | null, page: number) {
+  let q = db.from('fund_radar_news').select('*', { count: 'exact' });
+  const term = likeValue(search);
+  if (term) q = q.ilike('title', `%${term}%`);
+  if (sinceDays) q = q.gte('created_at', daysAgoIso(sinceDays));
+  const { data, error, count } = await q
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+  if (error) throw error;
+  return { rows: (data ?? []) as FundNews[], count: count ?? 0 };
+}
+
+export async function listExcluded(search: string, sinceDays: number | null, page: number) {
+  let q = db
+    .from('fund_radar_funds')
+    .select('id, cik, name, strategy, exclusion_reason, offering_amount, offering_indefinite, city, state_or_country, latest_filed_on, program_key', {
+      count: 'exact',
+    })
+    .eq('is_tracked', false);
+  const term = likeValue(search);
+  if (term) q = q.ilike('name', `%${term}%`);
+  if (sinceDays) q = q.gte('latest_filed_on', daysAgoIso(sinceDays));
+  const { data, error, count } = await q
+    .order('latest_filed_on', { ascending: false })
+    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+  if (error) throw error;
+  return { rows: (data ?? []) as (Pick<FundVehicle, 'id' | 'cik' | 'name' | 'strategy' | 'exclusion_reason' | 'offering_amount' | 'offering_indefinite' | 'city' | 'state_or_country' | 'latest_filed_on' | 'program_key'>)[], count: count ?? 0 };
+}
+
+export async function getRadarSummary() {
+  const week = daysAgoIso(7);
+  const month = daysAgoIso(30);
+  const [runs, newWeek, firstTime, newsWeek, raising] = await Promise.all([
+    db.from('fund_radar_runs').select('*').eq('trigger', 'hourly').order('started_at', { ascending: false }).limit(1),
+    db.from('fund_radar_programs').select('program_key', { count: 'exact', head: true }).eq('is_new_raise', true).gte('first_filed_on', week),
+    db
+      .from('fund_radar_programs')
+      .select('program_key', { count: 'exact', head: true })
+      .contains('tags', ['possible_first_fund'])
+      .gte('first_filed_on', month),
+    db.from('fund_radar_news').select('id', { count: 'exact', head: true }).gte('created_at', week),
+    db.from('fund_radar_programs').select('offering_amount').eq('is_new_raise', true).gte('first_filed_on', month).limit(5000),
+  ]);
+  const targetSum = (raising.data ?? []).reduce((s, r) => s + (Number(r.offering_amount) || 0), 0);
+  return {
+    lastRun: (runs.data?.[0] ?? null) as FundRadarRun | null,
+    newThisWeek: newWeek.count ?? 0,
+    firstTimeThisMonth: firstTime.count ?? 0,
+    newsThisWeek: newsWeek.count ?? 0,
+    targetThisMonth: targetSum,
+  };
+}
+
+export function formatFundSize(n: number | null | undefined): string {
+  const v = Number(n);
+  if (!n || !Number.isFinite(v) || v <= 0) return '—';
+  if (v >= 1e9) return `$${(v / 1e9).toFixed(v >= 1e10 ? 0 : 1).replace(/\.0$/, '')}B`;
+  if (v >= 1e6) return `$${(v / 1e6).toFixed(v >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M`;
+  if (v >= 1e3) return `$${Math.round(v / 1e3)}K`;
+  return `$${Math.round(v)}`;
+}
+
+export const secIssuerUrl = (cik: string) =>
+  `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=D&dateb=&owner=include&count=40`;

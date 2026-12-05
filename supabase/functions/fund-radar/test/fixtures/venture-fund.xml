@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<edgarSubmission>
+  <schemaVersion>X0708</schemaVersion>
+  <submissionType>D</submissionType>
+  <testOrLive>LIVE</testOrLive>
+  <primaryIssuer>
+    <cik>0002109004</cik>
+    <entityName>NORTHWIND VENTURES FUND III, L.P.</entityName>
+    <issuerAddress>
+      <street1>100 MAIN STREET</street1>
+      <street2>SUITE 400</street2>
+      <city>SAN FRANCISCO</city>
+      <stateOrCountry>CA</stateOrCountry>
+      <stateOrCountryDescription>CALIFORNIA</stateOrCountryDescription>
+      <zipCode>94105</zipCode>
+    </issuerAddress>
+    <issuerPhoneNumber>415-555-0100</issuerPhoneNumber>
+    <jurisdictionOfInc>DELAWARE</jurisdictionOfInc>
+    <issuerPreviousNameList><value>None</value></issuerPreviousNameList>
+    <edgarPreviousNameList><value>None</value></edgarPreviousNameList>
+    <entityType>Limited Partnership</entityType>
+    <yearOfInc><withinFiveYears>true</withinFiveYears><value>2026</value></yearOfInc>
+  </primaryIssuer>
+  <relatedPersonsList>
+    <relatedPersonInfo>
+      <relatedPersonName><firstName>N/A</firstName><lastName>Northwind Ventures GP III, LLC</lastName></relatedPersonName>
+      <relatedPersonAddress><street1>100 Main Street</street1><city>San Francisco</city><stateOrCountry>CA</stateOrCountry><stateOrCountryDescription>CALIFORNIA</stateOrCountryDescription><zipCode>94105</zipCode></relatedPersonAddress>
+      <relatedPersonRelationshipList><relationship>Promoter</relationship></relatedPersonRelationshipList>
+      <relationshipClarification>General Partner of the Issuer</relationshipClarification>
+    </relatedPersonInfo>
+    <relatedPersonInfo>
+      <relatedPersonName><firstName>JANE</firstName><middleName>Q</middleName><lastName>DOE</lastName></relatedPersonName>
+      <relatedPersonAddress><street1>100 Main Street</street1><city>San Francisco</city><stateOrCountry>CA</stateOrCountry><stateOrCountryDescription>CALIFORNIA</stateOrCountryDescription><zipCode>94105</zipCode></relatedPersonAddress>
+      <relatedPersonRelationshipList><relationship>Executive Officer</relationship><relationship>Director</relationship></relatedPersonRelationshipList>
+      <relationshipClarification>Managing Member of the General Partner</relationshipClarification>
+    </relatedPersonInfo>
+    <relatedPersonInfo>
+      <relatedPersonName><firstName>John</firstName><lastName>Smith</lastName></relatedPersonName>
+      <relatedPersonAddress><street1>100 Main Street</street1><city>San Francisco</city><stateOrCountry>CA</stateOrCountry><stateOrCountryDescription>CALIFORNIA</stateOrCountryDescription><zipCode>94105</zipCode></relatedPersonAddress>
+      <relatedPersonRelationshipList><relationship>Executive Officer</relationship></relatedPersonRelationshipList>
+    </relatedPersonInfo>
+  </relatedPersonsList>
+  <offeringData>
+    <industryGroup>
+      <industryGroupType>Pooled Investment Fund</industryGroupType>
+      <investmentFundInfo>
+        <investmentFundType>Venture Capital Fund</investmentFundType>
+        <is40Act>false</is40Act>
+      </investmentFundInfo>
+    </industryGroup>
+    <issuerSize><aggregateNetAssetValueRange>Decline to Disclose</aggregateNetAssetValueRange></issuerSize>
+    <federalExemptionsExclusions><item>06b</item><item>3C</item><item>3C.1</item></federalExemptionsExclusions>
+    <typeOfFiling>
+      <newOrAmendment><isAmendment>false</isAmendment></newOrAmendment>
+      <dateOfFirstSale><value>2026-11-20</value></dateOfFirstSale>
+    </typeOfFiling>
+    <durationOfOffering><moreThanOneYear>true</moreThanOneYear></durationOfOffering>
+    <typesOfSecuritiesOffered><isPooledInvestmentFundType>true</isPooledInvestmentFundType></typesOfSecuritiesOffered>
+    <businessCombinationTransaction><isBusinessCombinationTransaction>false</isBusinessCombinationTransaction></businessCombinationTransaction>
+    <minimumInvestmentAccepted>250000</minimumInvestmentAccepted>
+    <salesCompensationList>
+      <recipient>
+        <recipientName>Acme Placement LLC</recipientName>
+        <recipientCRDNumber>123456</recipientCRDNumber>
+        <associatedBDName>None</associatedBDName>
+        <statesOfSolicitationList><state>CA</state><state>NY</state></statesOfSolicitationList>
+      </recipient>
+    </salesCompensationList>
+    <offeringSalesAmounts>
+      <totalOfferingAmount>150000000</totalOfferingAmount>
+      <totalAmountSold>42500000</totalAmountSold>
+      <totalRemaining>107500000</totalRemaining>
+    </offeringSalesAmounts>
+    <investors>
+      <hasNonAccreditedInvestors>false</hasNonAccreditedInvestors>
+      <totalNumberAlreadyInvested>37</totalNumberAlreadyInvested>
+    </investors>
+    <salesCommissionsFindersFees>
+      <salesCommissions><dollarAmount>0</dollarAmount></salesCommissions>
+      <findersFees><dollarAmount>0</dollarAmount></findersFees>
+    </salesCommissionsFindersFees>
+    <useOfProceeds><grossProceedsUsed><dollarAmount>0</dollarAmount></grossProceedsUsed></useOfProceeds>
+    <signatureBlock>
+      <authorizedRepresentative><isSignedByAuthorizedRepresentative>false</isSignedByAuthorizedRepresentative></authorizedRepresentative>
+      <signature>
+        <issuerName>Northwind Ventures Fund III, L.P.</issuerName>
+        <signatureName>/s/ Jane Q. Doe</signatureName>
+        <nameOfSigner>Jane Q. Doe</nameOfSigner>
+        <signatureTitle>Managing Member of the General Partner</signatureTitle>
+        <signatureDate>2026-12-03</signatureDate>
+      </signature>
+    </signatureBlock>
+  </offeringData>
+</edgarSubmission>
