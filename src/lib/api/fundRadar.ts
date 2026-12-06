@@ -1,7 +1,15 @@
 // Data access for the internal Fund Radar page (admin-only tables written by the `fund-radar` edge function).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
-import { PUBLISHED_KINDS, sortEvidence, type EvidenceKind, type VentureEvidence } from '../ventureTerminal';
+import {
+  ACTIVE_YEARS,
+  PUBLISHED_KINDS,
+  sortEvidence,
+  type ActiveFirmInput,
+  type EvidenceKind,
+  type VentureEvidence,
+  type VentureFirmTiming,
+} from '../ventureTerminal';
 
 // The generated Database types predate these tables; query them through an untyped client.
 const db = supabase as unknown as SupabaseClient;
@@ -374,7 +382,7 @@ export type VentureFirm = {
   first_fund_filed_on: string | null;
   latest_fund_filed_on: string | null;
   review_notes: string | null;
-};
+} & VentureFirmTiming;
 
 export type VentureFirmFilters = {
   search: string;
@@ -383,42 +391,14 @@ export type VentureFirmFilters = {
   /** published: news, a press release or a public post; any: also a LinkedIn or X page. */
   proof: 'published' | 'any' | null;
   geography: 'us' | 'international' | null;
-  sort: 'recent' | 'funds' | 'name';
+  sort: 'recent' | 'next' | 'funds' | 'name';
+  /** Only managers whose latest raise is within ACTIVE_YEARS or that a curated list marks active. */
+  activeOnly: boolean;
 };
 
 // ---------------------------------------------------------------------------- Proof (news, press, posts)
 
 const EVIDENCE_COLUMNS = 'firm_key,fund_cik,kind,url,title,publisher,published_on,event,amount_usd,found_via';
-const IN_CHUNK = 150;
-
-async function inChunks<T>(values: string[], fetchChunk: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
-  const chunks: string[][] = [];
-  for (let i = 0; i < values.length; i += IN_CHUNK) chunks.push(values.slice(i, i + IN_CHUNK));
-  return (await Promise.all(chunks.map(fetchChunk))).flat();
-}
-
-/** Manager behind each fund (by CIK), for funds the Venture Terminal shows from Fund Radar. */
-export async function getFirmKeysForFunds(ciks: string[]): Promise<Map<string, string>> {
-  const rows = await inChunks([...new Set(ciks)], async (chunk) => {
-    const { data, error } = await db.from('venture_funds').select('cik,firm_key').in('cik', chunk);
-    if (error) throw error;
-    return (data ?? []) as { cik: string; firm_key: string }[];
-  });
-  return new Map(rows.map((r) => [r.cik, r.firm_key]));
-}
-
-/** Proof for a set of managers, grouped by manager. */
-export async function getEvidenceForFirms(firmKeys: string[]): Promise<Map<string, VentureEvidence[]>> {
-  const rows = await inChunks([...new Set(firmKeys)], async (chunk) => {
-    const { data, error } = await db.from('venture_evidence').select(EVIDENCE_COLUMNS).in('firm_key', chunk).limit(5000);
-    if (error) throw error;
-    return (data ?? []) as VentureEvidence[];
-  });
-  const byFirm = new Map<string, VentureEvidence[]>();
-  for (const r of rows) byFirm.set(r.firm_key, [...(byFirm.get(r.firm_key) ?? []), r]);
-  return byFirm;
-}
-
 /** Links a person can open to look for more proof by hand; nothing is fetched from these sites. */
 export function proofSearchLinks(query: string) {
   const q = encodeURIComponent(query);
@@ -441,13 +421,45 @@ export async function listVentureFirms(filters: VentureFirmFilters, page: number
   if (filters.proof === 'published') q = q.in('matched.kind', PUBLISHED_KINDS);
   if (filters.geography === 'us') q = q.eq('hq_country', 'United States');
   else if (filters.geography === 'international') q = q.not('hq_country', 'is', null).neq('hq_country', 'United States');
+  if (filters.activeOnly) {
+    const since = new Date();
+    since.setUTCFullYear(since.getUTCFullYear() - ACTIVE_YEARS);
+    q = q.or(`last_raise_on.gte.${since.toISOString().slice(0, 10)},listed_active.is.true`);
+  }
   if (filters.sort === 'funds') q = q.order('fund_count', { ascending: false, nullsFirst: false });
+  else if (filters.sort === 'next') q = q.gte('next_raise_to', new Date().toISOString().slice(0, 10)).order('next_raise_from', { ascending: true });
   else if (filters.sort === 'name') q = q.order('name');
-  else q = q.order('latest_fund_filed_on', { ascending: false, nullsFirst: false }).order('latest_fund_vintage', { ascending: false, nullsFirst: false });
+  else q = q.order('last_raise_on', { ascending: false, nullsFirst: false });
   q = q.order('firm_key');
   const { data, error, count } = await q.range(page * FIRM_PAGE_SIZE, page * FIRM_PAGE_SIZE + FIRM_PAGE_SIZE - 1);
   if (error) throw error;
   return { rows: (data ?? []) as unknown as VentureFirmWithProof[], count: count ?? 0 };
+}
+
+const ACTIVE_FIRM_COLUMNS =
+  'firm_key,name,website,hq_city,hq_state,hq_country,sectors,stages,sources,fund_count,latest_fund_name,latest_fund_size_usd,' +
+  'latest_fund_vintage,latest_fund_cik,latest_fund_number,latest_fund_amount_sold_usd,latest_fund_investors,latest_fund_open_ended,' +
+  'latest_fund_last_filing_on,last_raise_on,raise_dates,typical_gap_months,next_raise_from,next_raise_to,next_raise_basis,listed_active,' +
+  'proof:venture_evidence(kind,published_on)';
+
+export type ActiveFirmRow = ActiveFirmInput & { proof: Pick<VentureEvidence, 'kind' | 'published_on'>[] };
+
+/** Every active venture manager: latest raise within ACTIVE_YEARS, or marked active by a curated list. */
+export async function listActiveVentureFirms(now = new Date()): Promise<ActiveFirmRow[]> {
+  const since = new Date(now);
+  since.setUTCFullYear(since.getUTCFullYear() - ACTIVE_YEARS);
+  const rows: ActiveFirmRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('venture_firms')
+      .select(ACTIVE_FIRM_COLUMNS)
+      .or(`last_raise_on.gte.${since.toISOString().slice(0, 10)},listed_active.is.true`)
+      .order('firm_key')
+      .range(from, from + 999);
+    if (error) throw error;
+    rows.push(...((data ?? []) as unknown as ActiveFirmRow[]));
+    if (!data || data.length < 1000) return rows;
+  }
 }
 
 export type VentureFirmSourceRow = {
@@ -475,7 +487,8 @@ export type VentureFundRow = {
 };
 
 export async function getVentureFirmDetail(firmKey: string) {
-  const [sources, funds, evidence] = await Promise.all([
+  const [firm, sources, funds, evidence] = await Promise.all([
+    db.from('venture_firms').select('*').eq('firm_key', firmKey).maybeSingle(),
     db.from('venture_firm_sources').select('source,source_key,name,source_url,match_method,fetched_at').eq('firm_key', firmKey).order('source'),
     db
       .from('venture_funds')
@@ -488,7 +501,9 @@ export async function getVentureFirmDetail(firmKey: string) {
   if (sources.error) throw sources.error;
   if (funds.error) throw funds.error;
   if (evidence.error) throw evidence.error;
+  if (firm.error) throw firm.error;
   return {
+    firm: firm.data as VentureFirm | null,
     sources: (sources.data ?? []) as VentureFirmSourceRow[],
     funds: (funds.data ?? []) as VentureFundRow[],
     evidence: sortEvidence((evidence.data ?? []) as VentureEvidence[]),

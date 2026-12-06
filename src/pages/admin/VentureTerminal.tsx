@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, SlidersHorizontal, Search, X } from 'lucide-react';
 import './VentureTerminal.css';
 import VentureManagers from './VentureManagers';
-import { formatFundSize, listVenturePrograms, type VentureProgramRow } from '../../lib/api/fundRadar';
-import { ProofList, ProofMark, useFundProof, useNarrow, type FundProof } from './VentureProof';
+import { formatFundSize, listActiveVentureFirms, type ActiveFirmRow } from '../../lib/api/fundRadar';
+import { FirmDrawer } from './VentureManagers';
+import { ProofMark, useNarrow } from './VentureProof';
 import { useAdminGate } from '../../lib/useAdminGate';
 import {
   EMPTY_FILTERS,
@@ -20,38 +21,60 @@ import {
   sortNewest,
   summarize,
   summarizeProof,
+  firmToProgram,
+  periodCounts,
+  raiseStatus,
+  RAISE_STATUS_LABELS,
+  ACTIVE_YEARS,
+  fmtMonth,
+  timingTag,
   titleCase,
   toVentureFund,
-  weeklyCounts,
   type Focus,
   type Region,
   type SizeBand,
   type VentureFilters,
   type VentureFund as VentureFundOf,
+  type VentureProgramInput,
+  type RaiseStatus,
   type Vintage,
 } from '../../lib/ventureTerminal';
 
 type Tab = 'map' | 'directory' | 'pulse' | 'managers';
-type VentureFund = VentureFundOf<VentureProgramRow>;
+type VentureFund = VentureFundOf<ActiveFirmRow & VentureProgramInput>;
 
 const CARDS_PER_CELL = 3;
 const DIRECTORY_STEP = 120;
 const WINDOWS: { label: string; value: number | null }[] = [
-  { label: '30D', value: 30 },
-  { label: '90D', value: 90 },
-  { label: 'All', value: null },
+  { label: '1Y', value: 365 },
+  { label: '2Y', value: 730 },
+  { label: 'All active', value: null },
 ];
+const TIMING_FILTERS: RaiseStatus[] = ['raising', 'window', 'soon', 'past', 'later'];
 
 const VINTAGE_LABEL = Object.fromEntries(VINTAGES.map((v) => [v.key, v.label])) as Record<Vintage, string>;
-const REGION_LABEL = Object.fromEntries(REGIONS.map((r) => [r.key, r.label])) as Record<Region, string>;
 const BAND_LABEL = Object.fromEntries(SIZE_BANDS.map((b) => [b.key, b.label])) as Record<SizeBand, string>;
 
 const fmtDate = (iso: string | null) =>
   iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
-const fmtDateLong = (iso: string | null) =>
-  iso
-    ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : '—';
+const sizeText = (f: VentureFund) => (f.target ? formatFundSize(f.target) : f.offering_indefinite ? 'Open' : '—');
+
+/** Managers whose next-raise window opens in each of the coming quarters (debut share = still on Fund I). */
+function nextRaiseQuarters(funds: VentureFund[], quarters = 12, now = new Date()) {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), Math.floor(now.getUTCMonth() / 3) * 3, 1));
+  const keys = Array.from({ length: quarters }, (_, i) => new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i * 3, 1)).toISOString().slice(0, 10));
+  const counts = new Map(keys.map((k) => [k, { total: 0, debuts: 0 }]));
+  for (const f of funds) {
+    if (!f.next_raise_from || raiseStatus(f, now) === 'raising') continue;
+    const d = new Date(`${f.next_raise_from}T00:00:00Z`);
+    const k = new Date(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1)).toISOString().slice(0, 10);
+    const c = counts.get(k < keys[0] ? keys[0] : k);
+    if (!c) continue;
+    c.total += 1;
+    if (f.debut) c.debuts += 1;
+  }
+  return keys.map((k) => ({ week: k, ...counts.get(k)! }));
+}
 
 /** Fund names carry legal suffixes the map has no room for. */
 const shortName = (name: string) =>
@@ -81,12 +104,12 @@ export default function VentureTerminal() {
   const [directoryLimit, setDirectoryLimit] = useState(DIRECTORY_STEP);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const narrow = useNarrow();
-  const proof = useFundProof(useMemo(() => (all ? all.map((f) => f.lead_cik) : null), [all]));
+  const [timing, setTiming] = useState<RaiseStatus | null>(null);
 
   useEffect(() => {
     if (!authorized) return;
-    listVenturePrograms()
-      .then((rows) => setAll(rows.map(toVentureFund)))
+    listActiveVentureFirms()
+      .then((rows) => setAll(rows.map((r) => toVentureFund(firmToProgram(r)))))
       .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load venture funds.'));
   }, [authorized]);
 
@@ -96,8 +119,12 @@ export default function VentureTerminal() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const visible = useMemo(() => (all ? applyFilters(all, filters) : []), [all, filters]);
+  const visible = useMemo(
+    () => (all ? applyFilters(all, filters).filter((f) => !timing || raiseStatus(f) === timing) : []),
+    [all, filters, timing],
+  );
   const stats = useMemo(() => summarize(visible), [visible]);
+  const cycle = useMemo(() => countBy(visible, (f) => raiseStatus(f)), [visible]);
   const matrix = useMemo(() => buildMatrix(visible), [visible]);
   const directory = useMemo(() => sortNewest(visible), [visible]);
 
@@ -110,9 +137,9 @@ export default function VentureTerminal() {
     setDirectoryLimit(DIRECTORY_STEP);
     setTab('directory');
   };
-  const scoped = filters.vintages.length > 0 || filters.regions.length > 0 || filters.sizeBands.length > 0 || filters.focus !== null;
-  const activeFilters =
-    filters.vintages.length + filters.regions.length + filters.sizeBands.length + (filters.focus ? 1 : 0) + (filters.newRaisesOnly ? 0 : 1);
+  const scoped =
+    filters.vintages.length > 0 || filters.regions.length > 0 || filters.sizeBands.length > 0 || filters.focus !== null || timing !== null;
+  const activeFilters = filters.vintages.length + filters.regions.length + filters.sizeBands.length + (filters.focus ? 1 : 0) + (timing ? 1 : 0);
   const onManagers = tab === 'managers';
 
   if (!authorized) {
@@ -150,29 +177,34 @@ export default function VentureTerminal() {
         <section className={`grid gap-8 pt-8 md:gap-10 md:pt-12 ${onManagers ? 'pb-6' : 'pb-8 md:pb-10'} lg:grid-cols-[1.05fr_1fr] lg:items-end`}>
           <div className="vt-reveal" style={{ '--i': 0 } as CSSProperties}>
             <h1 className="vt-display text-[56px] uppercase sm:text-[72px] md:text-[104px]">
-              {onManagers ? 'Every' : 'Funds in'}
+              {onManagers ? 'Every' : 'Active'}
               <br />
               <span className="vt-serif normal-case text-[var(--vt-ember)]" style={{ fontSize: '0.96em', letterSpacing: '-0.02em' }}>
-                {onManagers ? 'manager' : 'formation'}
+                {onManagers ? 'manager' : 'venture'}
               </span>
             </h1>
             <p className="mt-5 max-w-[520px] text-[15px] leading-relaxed text-[var(--vt-ink-2)] md:mt-6">
               {onManagers
                 ? 'Every venture manager we know of, from our fund tracking and outside VC lists, with the news, press and posts that show they are real.'
-                : 'Every venture fund our radar has picked up, mapped by vintage and region, with the news and posts that back each one. Deal-by-deal SPVs, feeder wrappers and non-venture funds stay out of this view.'}
+                : `Every venture manager, emerging or established, that raised in the last ${ACTIVE_YEARS} years or that a curated list marks active, shown by its latest fund. With when it last raised, when it is likely to raise next, and the news and posts that back it.`}
             </p>
           </div>
           {!onManagers && (
             <dl className="grid grid-cols-3 gap-x-5 gap-y-6 md:gap-x-8 md:gap-y-8">
-              <Stat i={1} label="Venture funds" value={stats.funds.toLocaleString()} loading={!all} />
-              <Stat i={2} label="Managers raising" value={stats.managers.toLocaleString()} loading={!all} />
-              <Stat i={3} label="Target capital" {...money(stats.targetCapital)} loading={!all} />
+              <Stat i={1} label="Active managers" value={stats.funds.toLocaleString()} loading={!all} />
+              <Stat i={2} label="Raising now" value={(cycle.get('raising') ?? 0).toLocaleString()} loading={!all} />
+              <Stat
+                i={3}
+                label="Next raise within a year"
+                value={((cycle.get('window') ?? 0) + (cycle.get('soon') ?? 0)).toLocaleString()}
+                loading={!all}
+              />
               <Stat i={4} label="Debut funds" value={stats.debuts.toLocaleString()} accent loading={!all} />
-              <Stat i={5} label="Raised so far" {...money(stats.sold)} loading={!all} />
+              <Stat i={5} label="Latest funds, total" {...money(stats.targetCapital)} loading={!all} />
               <Stat
                 i={6}
-                label="With public proof"
-                value={proof ? visible.filter((f) => summarizeProof(proof.get(f.lead_cik)?.evidence ?? []).published > 0).length.toLocaleString() : '—'}
+                label="With news or posts"
+                value={visible.filter((f) => proofOf(f).published > 0).length.toLocaleString()}
                 loading={!all}
               />
             </dl>
@@ -189,7 +221,7 @@ export default function VentureTerminal() {
             ))}
           </div>
           <div className={`hidden items-center gap-2 pb-3 md:flex ${onManagers ? 'md:invisible' : ''}`}>
-            <span className="vt-label mr-1">First seen</span>
+            <span className="vt-label mr-1">Last raise</span>
             {WINDOWS.map((w) => (
               <button key={w.label} className="vt-chip" aria-pressed={filters.sinceDays === w.value} onClick={() => set('sinceDays', w.value)}>
                 {w.label}
@@ -219,7 +251,7 @@ export default function VentureTerminal() {
           </button>
           <div className={`vt-filter-set w-full grid-cols-2 gap-2 md:contents ${filtersOpen ? 'grid' : 'hidden'}`}>
           <div className="col-span-2 flex items-center gap-2 md:hidden">
-            <span className="vt-label mr-1">First seen</span>
+            <span className="vt-label mr-1">Last raise</span>
             {WINDOWS.map((w) => (
               <button key={w.label} className="vt-chip" aria-pressed={filters.sinceDays === w.value} onClick={() => set('sinceDays', w.value)}>
                 {w.label}
@@ -279,15 +311,29 @@ export default function VentureTerminal() {
               </option>
             ))}
           </select>
-          <button className="vt-chip col-span-2 justify-self-start" aria-pressed={!filters.newRaisesOnly} onClick={() => set('newRaisesOnly', !filters.newRaisesOnly)}>
-            Include updated raises
-          </button>
+          <select
+            className="vt-select"
+            aria-label="Raise timing"
+            value={timing ?? ''}
+            onChange={(e) => {
+              setTiming((e.target.value || null) as RaiseStatus | null);
+              setDirectoryLimit(DIRECTORY_STEP);
+            }}
+          >
+            <option value="">Any raise timing</option>
+            {TIMING_FILTERS.map((t) => (
+              <option key={t} value={t}>
+                {RAISE_STATUS_LABELS[t]}
+              </option>
+            ))}
+          </select>
           </div>
           {(scoped || filters.search) && (
             <button
               className="vt-label inline-flex items-center gap-1 hover:text-[var(--vt-ink)]"
               onClick={() => {
-                setFilters((f) => ({ ...EMPTY_FILTERS, sinceDays: f.sinceDays, newRaisesOnly: f.newRaisesOnly }));
+                setFilters((f) => ({ ...EMPTY_FILTERS, sinceDays: f.sinceDays }));
+                setTiming(null);
                 setDirectoryLimit(DIRECTORY_STEP);
               }}
             >
@@ -308,18 +354,17 @@ export default function VentureTerminal() {
         </div>
 
         {error && <p className="py-10 text-[14px] text-[var(--vt-ember)]">{error}</p>}
-        {!all && !error && tab !== 'managers' && <p className="vt-label py-16">Loading the venture universe</p>}
+        {!all && !error && tab !== 'managers' && <p className="vt-label py-16">Loading every active manager</p>}
 
         {all && tab === 'map' &&
           (narrow ? (
-            <MapStack matrix={matrix} proof={proof} onOpen={setSelected} onCell={openCell} total={visible.length} />
+            <MapStack matrix={matrix} onOpen={setSelected} onCell={openCell} total={visible.length} />
           ) : (
-            <MapView matrix={matrix} proof={proof} onOpen={setSelected} onCell={openCell} total={visible.length} />
+            <MapView matrix={matrix} onOpen={setSelected} onCell={openCell} total={visible.length} />
           ))}
         {all && tab === 'directory' && (
           <DirectoryView
             rows={directory}
-            proof={proof}
             narrow={narrow}
             limit={directoryLimit}
             onMore={() => setDirectoryLimit((n) => n + DIRECTORY_STEP)}
@@ -330,7 +375,7 @@ export default function VentureTerminal() {
         {tab === 'managers' && <VentureManagers />}
       </div>
 
-      {selected && <FundDrawer fund={selected} proof={proof?.get(selected.lead_cik) ?? null} onClose={() => setSelected(null)} />}
+      {selected && <FirmDrawer firm={{ firm_key: selected.firm_key, name: selected.family_name ?? selected.name }} onClose={() => setSelected(null)} />}
     </div>
   );
 }
@@ -354,19 +399,16 @@ function Stat({ i, label, value, unit, accent, loading }: { i: number; label: st
 
 /* ------------------------------------------------------------------ Map */
 
-type ProofIndex = Map<string, FundProof> | null;
-
 type MapProps = {
   matrix: Map<string, VentureFund[]>;
-  proof: ProofIndex;
   total: number;
   onOpen: (f: VentureFund) => void;
   onCell: (v: Vintage, r: Region) => void;
 };
 
-const proofOf = (proof: ProofIndex, f: VentureFund) => (proof ? summarizeProof(proof.get(f.lead_cik)?.evidence ?? []) : null);
+const proofOf = (f: Pick<ActiveFirmRow, 'proof'>) => summarizeProof(f.proof ?? []);
 
-function MapView({ matrix, proof, total, onOpen, onCell }: MapProps) {
+function MapView({ matrix, total, onOpen, onCell }: MapProps) {
   const colTotals = REGIONS.map((r) => VINTAGES.reduce((n, v) => n + (matrix.get(cellKey(v.key, r.key))?.length ?? 0), 0));
   const regions = REGIONS.filter((_, idx) => colTotals[idx] > 0);
   if (!total) return <Empty />;
@@ -403,7 +445,7 @@ function MapView({ matrix, proof, total, onOpen, onCell }: MapProps) {
                     style={{ '--i': rowIdx * 2 + colIdx } as CSSProperties}
                   >
                     {list.slice(0, CARDS_PER_CELL).map((f) => (
-                      <FundCard key={f.program_key} fund={f} proof={proofOf(proof, f)} onOpen={onOpen} />
+                      <FundCard key={f.program_key} fund={f} proof={proofOf(f)} onOpen={onOpen} />
                     ))}
                     {more > 0 && (
                       <button className="vt-label mt-0.5 self-start px-1 py-1 hover:text-[var(--vt-ink)]" onClick={() => onCell(v.key, r.key)}>
@@ -425,7 +467,7 @@ function MapView({ matrix, proof, total, onOpen, onCell }: MapProps) {
 const Row = ({ children }: { children: ReactNode }) => <div style={{ display: 'contents' }}>{children}</div>;
 
 /** The map on a phone: pick a region, then read down the vintages. A grid of seven columns does not fit. */
-function MapStack({ matrix, proof, total, onOpen, onCell }: MapProps) {
+function MapStack({ matrix, total, onOpen, onCell }: MapProps) {
   const counts = REGIONS.map((r) => ({ ...r, n: VINTAGES.reduce((n, v) => n + (matrix.get(cellKey(v.key, r.key))?.length ?? 0), 0) })).filter(
     (r) => r.n > 0,
   );
@@ -456,7 +498,7 @@ function MapStack({ matrix, proof, total, onOpen, onCell }: MapProps) {
             </header>
             <div className="grid gap-2">
               {list.slice(0, CARDS_PER_CELL).map((f) => (
-                <FundCard key={f.program_key} fund={f} proof={proofOf(proof, f)} onOpen={onOpen} />
+                <FundCard key={f.program_key} fund={f} proof={proofOf(f)} onOpen={onOpen} />
               ))}
             </div>
             {more > 0 && (
@@ -479,15 +521,15 @@ function FundCard({ fund, proof, onOpen }: { fund: VentureFund; proof: ReturnTyp
         <span className="vt-dot mt-1.5 shrink-0" data-kind={fund.debut ? 'debut' : 'repeat'} />
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className="vt-num text-[20px] leading-none">{fund.target ? formatFundSize(fund.target) : 'Open'}</span>
+        <span className="vt-num text-[20px] leading-none">{sizeText(fund)}</span>
         <span className="truncate text-[11.5px] text-[var(--vt-mute)]">{fund.city ? titleCase(fund.city) : '—'}</span>
       </div>
-      {(fund.focus || (proof && proof.published > 0)) && (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          {fund.focus ? <span className="vt-pill">{FOCUS_LABELS[fund.focus]}</span> : <span />}
-          {proof && proof.published > 0 && <ProofMark summary={proof} compact />}
-        </div>
-      )}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <span className="vt-timing" data-status={raiseStatus(fund)}>
+          {timingTag(fund) ?? (fund.focus ? FOCUS_LABELS[fund.focus] : '')}
+        </span>
+        {proof.published > 0 && <ProofMark summary={proof} compact />}
+      </div>
     </button>
   );
 }
@@ -496,14 +538,12 @@ function FundCard({ fund, proof, onOpen }: { fund: VentureFund; proof: ReturnTyp
 
 function DirectoryView({
   rows,
-  proof,
   narrow,
   limit,
   onMore,
   onOpen,
 }: {
   rows: VentureFund[];
-  proof: ProofIndex;
   narrow: boolean;
   limit: number;
   onMore: () => void;
@@ -524,14 +564,19 @@ function DirectoryView({
                       <span className="truncate text-[15px] font-medium">{shortName(f.name)}</span>
                     </div>
                     <div className="mt-0.5 truncate pl-[15px] text-[12px] text-[var(--vt-mute)]">
-                      {[VINTAGE_LABEL[f.vintage], place(f), fmtDate(f.first_filed_on)].join(' · ')}
+                      {[titleCase(f.family_name ?? ''), place(f)].filter(Boolean).join(' · ')}
                     </div>
                   </div>
-                  <span className="vt-num shrink-0 text-[22px] leading-none">{f.target ? formatFundSize(f.target) : 'Open'}</span>
+                  <span className="vt-num shrink-0 text-[22px] leading-none">{sizeText(f)}</span>
                 </div>
-                <div className="mt-2 flex items-center gap-2 pl-[15px]">
-                  {f.focus && <span className="vt-pill">{FOCUS_LABELS[f.focus]}</span>}
-                  <ProofMark summary={proofOf(proof, f)} />
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[15px]">
+                  <span className="text-[12px] text-[var(--vt-ink-2)]">Last raised {fmtMonth(f.last_raise_on)}</span>
+                  {timingTag(f) && (
+                    <span className="vt-timing" data-status={raiseStatus(f)}>
+                      {timingTag(f)}
+                    </span>
+                  )}
+                  <ProofMark summary={proofOf(f)} />
                 </div>
               </button>
             </li>
@@ -542,7 +587,7 @@ function DirectoryView({
         <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr className="border-b border-[var(--vt-line-2)]">
-              {['Fund', 'Vintage', 'Target', 'Raised', 'Investors', 'Location', 'Focus', 'First seen', 'Proof'].map((h) => (
+              {['Latest fund', 'Vintage', 'Size', 'Raised', 'Location', 'Last raise', 'Next raise', 'Proof'].map((h) => (
                 <th key={h} className="vt-label whitespace-nowrap py-3 pr-4 font-normal">
                   {h}
                 </th>
@@ -564,7 +609,7 @@ function DirectoryView({
                     </div>
                   </td>
                   <td className="py-3 pr-4 text-[13px] text-[var(--vt-ink-2)]">{VINTAGE_LABEL[f.vintage]}</td>
-                  <td className="vt-num py-3 pr-4 text-[20px]">{f.target ? formatFundSize(f.target) : <span className="text-[var(--vt-mute)]">Open</span>}</td>
+                  <td className="vt-num py-3 pr-4 text-[20px]">{sizeText(f)}</td>
                   <td className="py-3 pr-4">
                     <div className="vt-num text-[17px] text-[var(--vt-ink-2)]">{f.amount_sold ? formatFundSize(f.amount_sold) : '—'}</div>
                     {pct != null && (
@@ -573,12 +618,19 @@ function DirectoryView({
                       </div>
                     )}
                   </td>
-                  <td className="py-3 pr-4 text-[13px] text-[var(--vt-ink-2)]">{f.total_investors ?? '—'}</td>
                   <td className="py-3 pr-4 text-[13px] text-[var(--vt-ink-2)]">{place(f)}</td>
-                  <td className="py-3 pr-4">{f.focus ? <span className="vt-pill">{FOCUS_LABELS[f.focus]}</span> : <span className="text-[var(--vt-mute)]">—</span>}</td>
-                  <td className="py-3 pr-4 font-[var(--vt-mono)] text-[12px] text-[var(--vt-ink-2)]">{fmtDate(f.first_filed_on)}</td>
+                  <td className="whitespace-nowrap py-3 pr-4 font-[var(--vt-mono)] text-[12px] text-[var(--vt-ink-2)]">{fmtMonth(f.last_raise_on)}</td>
+                  <td className="whitespace-nowrap py-3 pr-4">
+                    {timingTag(f) ? (
+                      <span className="vt-timing" data-status={raiseStatus(f)}>
+                        {timingTag(f)}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--vt-mute)]">—</span>
+                    )}
+                  </td>
                   <td className="py-3">
-                    {ProofMark({ summary: proofOf(proof, f) }) ?? <span className="text-[var(--vt-mute)]">—</span>}
+                    {ProofMark({ summary: proofOf(f) }) ?? <span className="text-[var(--vt-mute)]">—</span>}
                   </td>
                 </tr>
               );
@@ -604,7 +656,9 @@ function DirectoryView({
 /* ------------------------------------------------------------------ Pulse */
 
 function PulseView({ funds }: { funds: VentureFund[] }) {
-  const weeks = useMemo(() => weeklyCounts(funds), [funds]);
+  const months = useMemo(() => periodCounts(funds, 'month'), [funds]);
+  const byStatus = useMemo(() => countBy(funds, (f) => raiseStatus(f)), [funds]);
+  const upcoming = useMemo(() => nextRaiseQuarters(funds), [funds]);
   const byRegion = useMemo(() => countBy(funds, (f) => f.region), [funds]);
   const byBand = useMemo(() => countBy(funds, (f) => f.sizeBand), [funds]);
   const byFocus = useMemo(() => countBy(funds, (f) => f.focus), [funds]);
@@ -615,19 +669,36 @@ function PulseView({ funds }: { funds: VentureFund[] }) {
   return (
     <div className="grid gap-x-12 gap-y-14 py-6 lg:grid-cols-2">
       <section className="lg:col-span-2">
-        <ChartHead title="New venture funds per week" note="By the week we first saw each fund. The ember share is debut funds." />
-        <WeeklyBars weeks={weeks} />
+        <ChartHead
+          title="When they last raised"
+          note="Each active manager by the month its latest fund opened. The ember share is debut funds."
+        />
+        <WeeklyBars weeks={months} unit="month" />
+      </section>
+      <section className="lg:col-span-2">
+        <ChartHead
+          title="Who raises next"
+          note="Managers whose estimated next-raise window opens in each quarter. Estimates come from each manager's own gaps between funds, weighted toward the typical gap for its next fund; about half of past raises landed inside the window."
+        />
+        <WeeklyBars weeks={upcoming} unit="quarter" />
+      </section>
+      <section>
+        <ChartHead title="Where they are in the cycle" note="Raising now means the latest fund opened in the last 12 months." />
+        <HBars
+          rows={(['raising', 'window', 'soon', 'later', 'past', 'unknown'] as RaiseStatus[]).map((k) => ({ label: RAISE_STATUS_LABELS[k], value: byStatus.get(k) ?? 0 }))}
+          total={funds.length}
+        />
       </section>
       <section>
         <ChartHead title="Where they are" note="Where the manager is based." />
         <HBars rows={REGIONS.map((r) => ({ label: r.label, value: byRegion.get(r.key) ?? 0 }))} total={funds.length} />
       </section>
       <section>
-        <ChartHead title="Which fund" note="Fund I includes unnumbered funds from managers with no earlier fund on record." />
+        <ChartHead title="Which fund" note="Latest fund's number. Fund I includes unnumbered funds from managers with no earlier fund on record." />
         <HBars rows={VINTAGES.map((v) => ({ label: v.label, value: byVintage.get(v.key) ?? 0 }))} total={funds.length} />
       </section>
       <section>
-        <ChartHead title="How big" note="Target size the manager set. Open-ended raises have no stated target." />
+        <ChartHead title="How big" note="Latest fund's target size. Open-ended raises and funds with no public size are counted apart." />
         <HBars rows={SIZE_BANDS.map((b) => ({ label: BAND_LABEL[b.key], value: byBand.get(b.key) ?? 0 }))} total={funds.length} />
       </section>
       <section>
@@ -653,7 +724,10 @@ function ChartHead({ title, note }: { title: string; note: string }) {
   );
 }
 
-function WeeklyBars({ weeks }: { weeks: { week: string; total: number; debuts: number }[] }) {
+const PERIOD_LABEL = { week: 'Week of', month: '', quarter: 'Quarter from' } as const;
+
+function WeeklyBars({ weeks, unit = 'week' }: { weeks: { week: string; total: number; debuts: number }[]; unit?: keyof typeof PERIOD_LABEL }) {
+  const label = (iso: string) => (unit === 'month' ? fmtMonth(iso) : `${PERIOD_LABEL[unit]} ${unit === 'week' ? fmtDate(iso) : fmtMonth(iso)}`);
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...weeks.map((w) => w.total));
   const height = 200;
@@ -668,14 +742,19 @@ function WeeklyBars({ weeks }: { weeks: { week: string; total: number; debuts: n
               key={w.week}
               className="relative flex h-full flex-1 cursor-default flex-col justify-end"
               onMouseEnter={() => setHover(idx)}
-              aria-label={`Week of ${fmtDateLong(w.week)}: ${w.total} funds, ${w.debuts} debut`}
+              aria-label={`${label(w.week)}: ${w.total} managers, ${w.debuts} debut`}
             >
               {hover === idx && (
                 <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap border border-[var(--vt-line-2)] bg-[var(--vt-bg-raise)] px-2.5 py-1.5 text-[12px]">
-                  <div className="vt-label">Week of {fmtDate(w.week)}</div>
+                  <div className="vt-label">{label(w.week)}</div>
                   <div className="mt-0.5">
-                    <span className="vt-num text-[18px]">{w.total}</span> funds ·{' '}
-                    <span className="text-[var(--vt-ember)]">{w.debuts} debut</span>
+                    <span className="vt-num text-[18px]">{w.total}</span> managers
+                    {w.debuts > 0 && (
+                      <>
+                        {' · '}
+                        <span className="text-[var(--vt-ember)]">{w.debuts} debut</span>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -691,8 +770,8 @@ function WeeklyBars({ weeks }: { weeks: { week: string; total: number; debuts: n
         })}
       </div>
       <div className="mt-2 flex justify-between border-t border-[var(--vt-line-2)] pt-2">
-        <span className="vt-label">{weeks[0] ? fmtDateLong(weeks[0].week) : ''}</span>
-        <span className="vt-label">{weeks.at(-1) ? fmtDateLong(weeks.at(-1)!.week) : ''}</span>
+        <span className="vt-label">{weeks[0] ? label(weeks[0].week) : ''}</span>
+        <span className="vt-label">{weeks.at(-1) ? label(weeks.at(-1)!.week) : ''}</span>
       </div>
     </div>
   );
@@ -718,86 +797,6 @@ function HBars({ rows, total }: { rows: { label: string; value: number }[]; tota
         </li>
       ))}
     </ul>
-  );
-}
-
-/* ------------------------------------------------------------------ Drawer */
-
-function FundDrawer({ fund, proof, onClose }: { fund: VentureFund; proof: FundProof | null; onClose: () => void }) {
-  const facts: [string, ReactNode][] = [
-    ['Vintage', VINTAGE_LABEL[fund.vintage]],
-    ['Target', fund.target ? formatFundSize(fund.target) : 'Open-ended'],
-    ['Raised so far', formatFundSize(fund.amount_sold)],
-    ['Investors', fund.total_investors ?? '—'],
-    ['Minimum check', formatFundSize(fund.minimum_investment)],
-    ['Size band', BAND_LABEL[fund.sizeBand]],
-    ['Region', REGION_LABEL[fund.region]],
-    ['Location', place(fund)],
-    ['First seen', fmtDateLong(fund.first_filed_on)],
-    ['Last update', fmtDateLong(fund.latest_filed_on)],
-    ['Earlier funds found', fund.prior_fund_count ?? 'Not checked yet'],
-    ['Stated focus', fund.focus ? FOCUS_LABELS[fund.focus] : 'Not in the name'],
-  ];
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={fund.name}>
-      <button className="absolute inset-0 bg-black/55" aria-label="Close" onClick={onClose} />
-      <aside className="vt-drawer vt-scroll relative h-full w-full max-w-[520px] overflow-y-auto border-l border-[var(--vt-line-2)] bg-[var(--vt-bg-raise)] px-5 pb-10 sm:px-8">
-        <div className="vt-drawer-head flex items-center justify-between gap-4">
-          <span className="vt-label inline-flex items-center gap-2">
-            <span className="vt-dot" data-kind={fund.debut ? 'debut' : 'repeat'} />
-            {fund.debut ? 'Debut fund' : 'Repeat manager'}
-          </span>
-          <button onClick={onClose} className="vt-close" aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
-        <h2 className="vt-display mt-3 text-[36px] uppercase leading-[0.92] sm:text-[44px]">{shortName(fund.name)}</h2>
-        {fund.manager_firm && <p className="vt-serif mt-3 text-[20px] text-[var(--vt-ink-2)] sm:text-[22px]">{titleCase(fund.manager_firm)}</p>}
-
-        <ProofList evidence={proof ? proof.evidence : null} fundCik={fund.lead_cik} searchFor={titleCase(fund.family_name || fund.name)} />
-
-        <dl className="mt-9 grid grid-cols-2 gap-x-6 gap-y-5">
-          {facts.map(([k, v]) => (
-            <div key={k} className="border-t border-[var(--vt-line)] pt-2">
-              <dt className="vt-label">{k}</dt>
-              <dd className="mt-1 text-[15px]">{v}</dd>
-            </div>
-          ))}
-        </dl>
-
-        {fund.managers?.length > 0 && (
-          <section className="mt-8">
-            <h3 className="vt-label">People</h3>
-            <ul className="mt-2 space-y-1 text-[14px] text-[var(--vt-ink-2)]">
-              {fund.managers.map((m) => (
-                <li key={m}>{titleCase(m)}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {(fund.vehicle_names?.length ?? 0) > 1 && (
-          <section className="mt-8">
-            <h3 className="vt-label">Vehicles in this raise ({fund.vehicle_names!.length})</h3>
-            <ul className="mt-2 space-y-1 text-[13px] text-[var(--vt-ink-2)]">
-              {fund.vehicle_names!.map((v) => (
-                <li key={v}>{titleCase(v)}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Link to="/admin/fund-radar" className="vt-chip inline-flex items-center gap-1">
-            Review in Fund Radar <ArrowUpRight size={12} />
-          </Link>
-        </div>
-        <p className="mt-8 text-[12px] leading-relaxed text-[var(--vt-mute)]">
-          Size and investor counts are what the manager reported when the raise opened. Manager-verified details (thesis,
-          check size, team) will appear here once a manager confirms them on a call or in the State of the Markets survey.
-        </p>
-      </aside>
-    </div>
   );
 }
 

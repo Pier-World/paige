@@ -33,3 +33,17 @@ that never file Form D.
    funds and firms the build no longer produces.
 
 Tests: `python3 -m unittest test_build.py test_evidence.py`.
+
+## Raise timing (timing.py)
+
+`build.py` calls `timing.model()` for every manager. A raise is the start of a
+main fund (earliest of first sale and first filing); raises under 180 days
+apart are one raise. The expected gap to the next raise blends the manager's
+own median gap with the typical gap for that fund transition (I→II, II→III,
+III→IV, IV+), weighted by how many gaps the manager has. The window around it
+comes from backtest error quartiles by history depth (about −40% to +35%), so
+about half of past raises landed inside it. A curated list's newer vintage is
+used as the last raise when it is newer than anything tracked
+(`next_raise_basis` = list_reported / list_only). A manager counts as active
+when its last raise is within 4 years, or a curated list marks it active
+(`listed_active`). Columns are in migration 20261206000100.

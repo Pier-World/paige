@@ -54,5 +54,29 @@ class Merge(unittest.TestCase):
         self.assertEqual(firm['hq_city'], 'San Francisco')
 
 
+class LatestFundTest(unittest.TestCase):
+    def fund(self, cik, start, name, amount=None):
+        return {'cik': cik, 'name': name, 'first_filed_on': start, 'date_of_first_sale': None, 'vehicle_role': 'main',
+                'program_key': cik, 'offering_amount': amount, 'offering_indefinite': False, 'fund_number': None,
+                'amount_sold': None, 'total_investors': None, 'latest_filed_on': start}
+
+    def test_tracked_fund_replaces_an_older_list_fund(self):
+        firm = {'latest_fund_name': 'Acme II', 'latest_fund_size_usd': 50e6, 'latest_fund_vintage': 2022}
+        funds = [self.fund('1', '2022-03-01', 'Acme II, L.P.'), self.fund('2', '2026-02-01', 'Acme III, L.P.', 90e6)]
+        prediction = {'raise_dates': ['2022-03-01', '2026-02-01'], 'typical_gap_months': 30, 'next_raise_from': '2027-01-01',
+                      'next_raise_to': '2029-01-01', 'next_raise_basis': 'own_history'}
+        build.apply_timing(firm, prediction, funds)
+        self.assertEqual((firm['latest_fund_name'], firm['latest_fund_size_usd'], firm['latest_fund_cik']), ('Acme III, L.P.', 90e6, '2'))
+        self.assertEqual(firm['last_raise_on'], '2026-02-01')
+
+    def test_newer_list_fund_is_kept(self):
+        firm = {'latest_fund_name': 'Acme IV', 'latest_fund_size_usd': 120e6, 'latest_fund_vintage': 2025}
+        prediction = {'raise_dates': ['2021-03-01', '2025-07-01'], 'typical_gap_months': 30, 'next_raise_from': '2027-01-01',
+                      'next_raise_to': '2029-01-01', 'next_raise_basis': 'list_reported'}
+        build.apply_timing(firm, prediction, [self.fund('1', '2021-03-01', 'Acme III, L.P.')])
+        self.assertEqual(firm['latest_fund_name'], 'Acme IV')
+        self.assertIsNone(firm['latest_fund_cik'])
+
+
 if __name__ == '__main__':
     unittest.main()

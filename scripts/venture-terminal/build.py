@@ -18,7 +18,10 @@ import csv
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
+
+import timing
 
 LEGAL = r'\b(l\.?\s?p\.?|llc|l\.?l\.?c\.?|ltd|limited|inc|incorporated|corp|corporation|co|company|plc|gmbh|sarl|s\.?a\.?r\.?l\.?|scsp|sca|bv|ag|pte|pty|the|and|&)\b'
 ROLE = (r'\b(gp|general partners?|management|manager|managers|managing member|mgmt|advisors?|advisers?|associates|holdings?|group|'
@@ -183,6 +186,7 @@ def emm_records(path):
                 'lead_follow': none_if_blank(f.get('lead_follow')),
                 'solo_gp': {'True': True, 'False': False}.get(str(f.get('solo_gp'))),
                 'partners': split_list(f.get('partners')), 'about': none_if_blank(f.get('about')),
+                'listed_active': str(f.get('status') or '').strip().lower() == 'active',
             },
         }
 
@@ -309,6 +313,36 @@ def combine_history(hist, radar):
     return list(by_cik.values())
 
 
+TIMING_EMPTY = {'raise_dates': [], 'last_raise_on': None, 'typical_gap_months': None, 'next_raise_from': None,
+                'next_raise_to': None, 'next_raise_basis': None}
+LATEST_TRACKED = ('latest_fund_cik', 'latest_fund_number', 'latest_fund_amount_sold_usd', 'latest_fund_investors',
+                  'latest_fund_open_ended', 'latest_fund_last_filing_on')
+
+
+def apply_timing(firm, prediction, funds):
+    """Raise timing, and the latest fund taken from whichever source saw the newest raise.
+
+    Curated lists win most fields (see SOURCE_RANK), but the latest fund must be the newest one: a list can
+    describe a 2022 fund while filings already show the 2026 one."""
+    firm.update(prediction or TIMING_EMPTY)
+    firm['last_raise_on'] = firm['raise_dates'][-1] if firm['raise_dates'] else None
+    firm.update({k: None for k in LATEST_TRACKED})
+    latest = timing.latest_fund(funds)
+    if not latest or (prediction and prediction['next_raise_basis'] in ('list_reported', 'list_only')):
+        return
+    firm.update({
+        'latest_fund_name': title(latest['name']),
+        'latest_fund_size_usd': None if latest.get('offering_indefinite') else latest.get('offering_amount'),
+        'latest_fund_vintage': int(timing.fund_start(latest)[:4]),
+        'latest_fund_cik': latest['cik'],
+        'latest_fund_number': latest.get('fund_number'),
+        'latest_fund_amount_sold_usd': latest.get('amount_sold'),
+        'latest_fund_investors': int(latest['total_investors']) if latest.get('total_investors') is not None else None,
+        'latest_fund_open_ended': bool(latest.get('offering_indefinite')),
+        'latest_fund_last_filing_on': latest.get('latest_filed_on'),
+    })
+
+
 def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -327,6 +361,8 @@ def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
                 how, key = None, None  # same name, different country: a different firm
             if not key:
                 key = firm_key(rec['name'])
+                if key in firms and not same_geography(rec['fields'].get('hq_country'), firms[key].get('hq_country')):
+                    key = f"{key} {country(rec['fields'].get('hq_country'))}"  # same short name, another country's firm
                 how = 'merged' if key in firms else 'new'
                 firms.setdefault(key, {'firm_key': key, 'name': rec['name'].strip(), 'sources': [], 'sec_ciks': [], '_rank': {}})
             firm = firms[key]
@@ -342,11 +378,22 @@ def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
     columns = ['firm_key', 'name', 'website', 'linkedin_url', 'hq_city', 'hq_state', 'hq_country', 'founded_year', 'aum_usd',
                'latest_fund_name', 'latest_fund_size_usd', 'latest_fund_vintage', 'fund_count', 'stages', 'sectors', 'check_min_usd',
                'check_max_usd', 'lead_follow', 'solo_gp', 'partners', 'about', 'sources', 'sec_ciks', 'first_fund_filed_on',
-               'latest_fund_filed_on']
-    defaults = {'stages': [], 'sectors': [], 'partners': [], 'sources': [], 'sec_ciks': []}
+               'latest_fund_filed_on', 'listed_active']
+    defaults = {'stages': [], 'sectors': [], 'partners': [], 'sources': [], 'sec_ciks': [], 'listed_active': False}
     firm_rows = [{c: f.get(c, defaults.get(c)) for c in columns} for f in firms.values()]
     for f in firm_rows:
         f['hq_country'] = display_country(f['hq_country'])
+    # Raise timing: from tracked funds where we have them, else the year a list gives for the latest fund.
+    funds_by_firm = collections.defaultdict(list)
+    for r in funds:
+        funds_by_firm[r['firm_key']].append(r)
+    # A list gives a year (vintage) for the latest fund; mid-year is the least-wrong single date for it.
+    reported = {k: date(int(f['latest_fund_vintage']), 7, 1) for k, f in firms.items()
+                if f.get('latest_fund_vintage') and f['_rank'].get('latest_fund_vintage') != SOURCE_RANK['sec_form_d']}
+    predictions, fit = timing.model(funds_by_firm, reported)
+    for f in firm_rows:
+        apply_timing(f, predictions.get(f['firm_key']), funds_by_firm.get(f['firm_key'], []))
+
     fund_cols = ['cik', 'firm_key', 'program_key', 'name', 'family_name', 'fund_number', 'manager_firm', 'managers', 'city',
                  'state_or_country', 'state_or_country_description', 'form_d_fund_type', 'offering_amount', 'offering_indefinite',
                  'amount_sold', 'total_investors', 'minimum_investment', 'date_of_first_sale', 'first_filed_on', 'latest_filed_on',
@@ -371,6 +418,7 @@ def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
         'firms_only_outside_sec': sum(1 for f in firm_rows if 'sec_form_d' not in f['sources']),
         'sec_funds': len(fund_rows),
         'coverage': {k: dict(v) for k, v in coverage.items()},
+        'raise_timing': {'managers_with_estimate': sum(1 for f in firm_rows if f['next_raise_from']), **fit},
     }
     json.dump(summary, open(out / 'coverage.json', 'w'), indent=1)
     print(json.dumps(summary, indent=1))

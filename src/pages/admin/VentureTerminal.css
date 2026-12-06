@@ -376,3 +376,79 @@
 .vt-tabbar .vt-tab[aria-selected='true']::after {
   bottom: 0;
 }
+
+/* Raise timing: where a manager is in its fundraising cycle */
+.vt-timing {
+  font-family: var(--vt-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--vt-mute);
+}
+.vt-timing[data-status='raising'] {
+  color: var(--vt-ink);
+}
+.vt-timing[data-status='window'],
+.vt-timing[data-status='soon'] {
+  color: var(--vt-gold);
+}
+.vt {
+  --vt-gold: #d9c27a;
+}
+.vt-cycle {
+  position: relative;
+  height: 44px;
+  margin: 1.25rem 0 28px;
+  border-bottom: 1px solid var(--vt-line-2);
+}
+.vt-cycle-window {
+  position: absolute;
+  bottom: 0;
+  height: 18px;
+  background: repeating-linear-gradient(135deg, rgba(217, 194, 122, 0.35) 0 2px, transparent 2px 6px);
+  border: 1px solid rgba(217, 194, 122, 0.55);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+}
+.vt-cycle-raise {
+  position: absolute;
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  border-radius: 999px;
+  background: var(--vt-ink);
+  box-shadow: 0 0 0 2px var(--vt-bg-raise);
+}
+.vt-cycle-now {
+  position: absolute;
+  bottom: 0;
+  top: 4px;
+  width: 1px;
+  background: var(--vt-ember);
+}
+.vt-cycle-now::after {
+  content: 'Today';
+  position: absolute;
+  top: -4px;
+  left: 4px;
+  font-family: var(--vt-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vt-ember);
+}
+.vt-cycle-ends {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--vt-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vt-mute);
+}

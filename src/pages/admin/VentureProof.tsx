@@ -1,45 +1,18 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { formatFundSize, getEvidenceForFirms, getFirmKeysForFunds, proofSearchLinks } from '../../lib/api/fundRadar';
+import { formatFundSize, proofSearchLinks } from '../../lib/api/fundRadar';
 import {
   EVIDENCE_EVENT_LABELS,
   EVIDENCE_LABELS,
   PUBLISHED_KINDS,
-  sortEvidence,
+  RAISE_BASIS_LABELS,
+  RAISE_STATUS_LABELS,
+  raiseStatus,
   summarizeProof,
   type ProofSummary,
   type VentureEvidence,
+  type VentureFirmTiming,
 } from '../../lib/ventureTerminal';
-
-export type FundProof = { firmKey: string | null; evidence: VentureEvidence[] };
-
-/** Proof for every fund on screen, keyed by the fund's CIK. Loads once per set of funds. */
-export function useFundProof(ciks: string[] | null): Map<string, FundProof> | null {
-  const [proof, setProof] = useState<Map<string, FundProof> | null>(null);
-  const key = ciks ? ciks.join(',') : null;
-  useEffect(() => {
-    if (!ciks) return;
-    let cancelled = false;
-    (async () => {
-      const firmByCik = await getFirmKeysForFunds(ciks);
-      const byFirm = await getEvidenceForFirms([...firmByCik.values()]);
-      if (cancelled) return;
-      setProof(
-        new Map(
-          ciks.map((cik) => {
-            const firmKey = firmByCik.get(cik) ?? null;
-            return [cik, { firmKey, evidence: sortEvidence(firmKey ? byFirm.get(firmKey) ?? [] : []) }];
-          }),
-        ),
-      );
-    })().catch(() => !cancelled && setProof(new Map()));
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the joined key stands in for the array
-  }, [key]);
-  return proof;
-}
 
 const fmtDay = (iso: string | null) =>
   iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
@@ -140,4 +113,65 @@ export function useNarrow(maxWidth = 767) {
     return () => mq.removeEventListener('change', onChange);
   }, [query]);
   return narrow;
+}
+
+/* ------------------------------------------------------------------ Raise timing */
+
+const fmtDayLong = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+/** Last raise, the raise history as a strip, and the estimated next window with how it was estimated. */
+export function RaiseTiming({ firm }: { firm: VentureFirmTiming }) {
+  const status = raiseStatus(firm);
+  const dates = firm.raise_dates ?? [];
+  const first = dates[0] ? Date.parse(dates[0]) : null;
+  const end = firm.next_raise_to ? Date.parse(firm.next_raise_to) : dates.length ? Date.parse(dates[dates.length - 1]) : null;
+  const span = first != null && end != null && end > first ? end - first : null;
+  const at = (iso: string) => (span ? ((Date.parse(iso) - first!) / span) * 100 : 0);
+  return (
+    <section className="mt-9">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="vt-label">Raise timing</h3>
+        <span className="vt-timing" data-status={status}>
+          {RAISE_STATUS_LABELS[status]}
+        </span>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4">
+        <div className="border-t border-[var(--vt-line)] pt-2">
+          <dt className="vt-label">Last raise</dt>
+          <dd className="mt-1 text-[15px]">{firm.last_raise_on ? fmtDayLong(firm.last_raise_on) : 'Unknown'}</dd>
+        </div>
+        <div className="border-t border-[var(--vt-line)] pt-2">
+          <dt className="vt-label">Expected next raise</dt>
+          <dd className="mt-1 text-[15px]">
+            {firm.next_raise_from && firm.next_raise_to ? `${fmtDayLong(firm.next_raise_from)} to ${fmtDayLong(firm.next_raise_to)}` : 'No estimate'}
+          </dd>
+        </div>
+        <div className="border-t border-[var(--vt-line)] pt-2">
+          <dt className="vt-label">Raises on record</dt>
+          <dd className="mt-1 text-[15px]">{dates.length || '—'}</dd>
+        </div>
+        <div className="border-t border-[var(--vt-line)] pt-2">
+          <dt className="vt-label">Expected gap</dt>
+          <dd className="mt-1 text-[15px]">{firm.typical_gap_months ? `${Math.round(Number(firm.typical_gap_months))} months` : '—'}</dd>
+        </div>
+      </dl>
+      {span != null && (
+        <div className="vt-cycle mt-5" role="img" aria-label={`Raises: ${dates.join(', ')}; next window ${firm.next_raise_from} to ${firm.next_raise_to}`}>
+          {firm.next_raise_from && firm.next_raise_to && (
+            <span className="vt-cycle-window" style={{ left: `${at(firm.next_raise_from)}%`, width: `${at(firm.next_raise_to) - at(firm.next_raise_from)}%` }} />
+          )}
+          {dates.map((d) => (
+            <span key={d} className="vt-cycle-raise" style={{ left: `${at(d)}%` }} title={fmtDayLong(d)} />
+          ))}
+          <span className="vt-cycle-now" style={{ left: `${Math.min(100, Math.max(0, at(new Date().toISOString())))}%` }} title="Today" />
+          <div className="vt-cycle-ends">
+            <span>{fmtDayLong(dates[0])}</span>
+            <span>{firm.next_raise_to ? fmtDayLong(firm.next_raise_to) : ''}</span>
+          </div>
+        </div>
+      )}
+      {firm.next_raise_basis && <p className="mt-3 text-[12px] leading-relaxed text-[var(--vt-mute)]">{RAISE_BASIS_LABELS[firm.next_raise_basis]}. About half of past raises landed inside a window like this one.</p>}
+    </section>
+  );
 }

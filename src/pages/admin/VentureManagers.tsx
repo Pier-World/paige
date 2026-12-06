@@ -13,12 +13,13 @@ import {
   type VentureFirmWithProof,
 } from '../../lib/api/fundRadar';
 import { summarizeProof, titleCase } from '../../lib/ventureTerminal';
-import { ProofList, ProofMark, useNarrow } from './VentureProof';
+import { ProofList, ProofMark, RaiseTiming, useNarrow } from './VentureProof';
+import { fmtMonth, raiseStatus, timingTag } from '../../lib/ventureTerminal';
 
 type Counts = Awaited<ReturnType<typeof getVentureUniverseCounts>>;
 type Detail = Awaited<ReturnType<typeof getVentureFirmDetail>>;
 
-const DEFAULT_FILTERS: VentureFirmFilters = { search: '', source: null, proof: null, geography: null, sort: 'recent' };
+const DEFAULT_FILTERS: VentureFirmFilters = { search: '', source: null, proof: null, geography: null, sort: 'recent', activeOnly: false };
 const PROOF_FILTERS: { value: VentureFirmFilters['proof']; label: string }[] = [
   { value: null, label: 'Everyone' },
   { value: 'published', label: 'News or posts' },
@@ -29,7 +30,6 @@ const fmtDate = (iso: string | null) =>
   iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—';
 const firmPlace = (f: Pick<VentureFirm, 'hq_city' | 'hq_state' | 'hq_country'>) =>
   [f.hq_city ? titleCase(f.hq_city) : null, f.hq_country === 'United States' ? f.hq_state : f.hq_country].filter(Boolean).join(', ') || '—';
-const latestYear = (f: VentureFirm) => f.latest_fund_filed_on?.slice(0, 4) ?? (f.latest_fund_vintage ? String(f.latest_fund_vintage) : null);
 
 function useDebounced<T>(value: T, ms = 300) {
   const [v, setV] = useState(value);
@@ -94,6 +94,14 @@ export default function VentureManagers() {
             </button>
           ))}
         </ChipGroup>
+        <ChipGroup label="Status">
+          <button className="vt-chip" aria-pressed={!filters.activeOnly} onClick={() => set('activeOnly', false)}>
+            Everyone
+          </button>
+          <button className="vt-chip" aria-pressed={filters.activeOnly} onClick={() => set('activeOnly', true)}>
+            Active only
+          </button>
+        </ChipGroup>
         <ChipGroup label="Listed on">
           {OUTSIDE_LISTS.map((s) => (
             <button key={s} className="vt-chip" aria-pressed={filters.source === s} onClick={() => set('source', filters.source === s ? null : s)}>
@@ -121,7 +129,8 @@ export default function VentureManagers() {
           <option value="international">Outside the US</option>
         </select>
         <select className="vt-select flex-1 md:flex-none" aria-label="Sort" value={filters.sort} onChange={(e) => set('sort', e.target.value as VentureFirmFilters['sort'])}>
-          <option value="recent">Newest fund first</option>
+          <option value="recent">Latest raise first</option>
+          <option value="next">Next raise soonest</option>
           <option value="funds">Most funds first</option>
           <option value="name">A to Z</option>
         </select>
@@ -139,17 +148,17 @@ export default function VentureManagers() {
                   <div className="min-w-0">
                     <div className="truncate text-[15px] font-medium">{titleCase(f.name)}</div>
                     <div className="mt-0.5 truncate text-[12px] text-[var(--vt-mute)]">
-                      {[firmPlace(f), f.fund_count ? `${f.fund_count} ${f.fund_count === 1 ? 'fund' : 'funds'}` : null, latestYear(f)].filter(Boolean).join(' · ')}
+                      {[firmPlace(f), f.fund_count ? `${f.fund_count} ${f.fund_count === 1 ? 'fund' : 'funds'}` : null, f.last_raise_on ? `last raised ${fmtMonth(f.last_raise_on)}` : null].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                   <span className="vt-num shrink-0 text-[22px] leading-none">{formatFundSize(f.latest_fund_size_usd)}</span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {f.sectors.slice(0, 2).map((s) => (
-                    <span key={s} className="vt-pill">
-                      {s}
+                  {timingTag(f) && (
+                    <span className="vt-timing" data-status={raiseStatus(f)}>
+                      {timingTag(f)}
                     </span>
-                  ))}
+                  )}
                   <ProofMark summary={summarizeProof(f.proof ?? [])} />
                 </div>
               </button>
@@ -161,7 +170,7 @@ export default function VentureManagers() {
           <table className="w-full min-w-[980px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--vt-line-2)]">
-                {['Manager', 'Location', 'Funds', 'Latest fund', 'Size', 'Last seen', 'Focus', 'Proof'].map((h) => (
+                {['Manager', 'Location', 'Funds', 'Latest fund', 'Size', 'Last raise', 'Next raise', 'Proof'].map((h) => (
                   <th key={h} className="vt-label whitespace-nowrap py-3 pr-4 font-normal">
                     {h}
                   </th>
@@ -179,16 +188,15 @@ export default function VentureManagers() {
                   <td className="vt-num py-3 pr-4 text-[20px]">{f.fund_count ?? '—'}</td>
                   <td className="max-w-[260px] truncate py-3 pr-4 text-[13px] text-[var(--vt-ink-2)]">{f.latest_fund_name ? titleCase(f.latest_fund_name) : '—'}</td>
                   <td className="vt-num py-3 pr-4 text-[18px]">{formatFundSize(f.latest_fund_size_usd)}</td>
-                  <td className="py-3 pr-4 text-[12px] text-[var(--vt-ink-2)]">{latestYear(f) ?? '—'}</td>
-                  <td className="py-3 pr-4">
-                    <div className="flex max-w-[220px] flex-wrap gap-1">
-                      {f.sectors.slice(0, 2).map((s) => (
-                        <span key={s} className="vt-pill">
-                          {s}
-                        </span>
-                      ))}
-                      {!f.sectors.length && <span className="text-[var(--vt-mute)]">—</span>}
-                    </div>
+                  <td className="whitespace-nowrap py-3 pr-4 font-[var(--vt-mono)] text-[12px] text-[var(--vt-ink-2)]">{fmtMonth(f.last_raise_on)}</td>
+                  <td className="whitespace-nowrap py-3 pr-4">
+                    {timingTag(f) ? (
+                      <span className="vt-timing" data-status={raiseStatus(f)}>
+                        {timingTag(f)}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--vt-mute)]">—</span>
+                    )}
                   </td>
                   <td className="py-3 pr-4">
                     {ProofMark({ summary: summarizeProof(f.proof ?? []) }) ?? <span className="text-[var(--vt-mute)]">—</span>}
@@ -235,11 +243,14 @@ function Big({ i, label, value, accent }: { i: number; label: string; value: num
   );
 }
 
-function FirmDrawer({ firm, onClose }: { firm: VentureFirm; onClose: () => void }) {
+type DrawerFirm = Pick<VentureFirm, 'firm_key' | 'name'> & Partial<VentureFirm>;
+
+export function FirmDrawer({ firm: summary, onClose }: { firm: DrawerFirm; onClose: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   useEffect(() => {
-    getVentureFirmDetail(firm.firm_key).then(setDetail).catch(() => setDetail({ sources: [], funds: [], evidence: [] }));
-  }, [firm.firm_key]);
+    getVentureFirmDetail(summary.firm_key).then(setDetail).catch(() => setDetail({ firm: null, sources: [], funds: [], evidence: [] }));
+  }, [summary.firm_key]);
+  const firm = { stages: [], sectors: [], partners: [], raise_dates: [], ...summary, ...(detail?.firm ?? {}) } as VentureFirm;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -251,7 +262,8 @@ function FirmDrawer({ firm, onClose }: { firm: VentureFirm; onClose: () => void 
     ['Founded', firm.founded_year ?? '—'],
     ['AUM', formatFundSize(firm.aum_usd)],
     ['Latest fund', firm.latest_fund_name ? titleCase(firm.latest_fund_name) : '—'],
-    ['Latest size', formatFundSize(firm.latest_fund_size_usd)],
+    ['Latest size', firm.latest_fund_size_usd ? formatFundSize(firm.latest_fund_size_usd) : firm.latest_fund_open_ended ? 'Open-ended' : '—'],
+    ['Raised so far', firm.latest_fund_amount_sold_usd ? formatFundSize(firm.latest_fund_amount_sold_usd) : '—'],
     ['Funds tracked', firm.fund_count ?? 'None yet'],
     ['Stages', firm.stages.join(', ') || '—'],
     ['Check size', firm.check_min_usd || firm.check_max_usd ? `${formatFundSize(firm.check_min_usd)} to ${formatFundSize(firm.check_max_usd)}` : '—'],
@@ -279,6 +291,8 @@ function FirmDrawer({ firm, onClose }: { firm: VentureFirm; onClose: () => void 
             </a>
           )}
         </div>
+
+        <RaiseTiming firm={firm} />
 
         <ProofList evidence={detail ? detail.evidence : null} searchFor={titleCase(firm.name)} />
 

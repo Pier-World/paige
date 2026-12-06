@@ -43,7 +43,7 @@ export function isVentureManagerFund(p: Pick<VentureProgramInput, 'strategy' | '
 export type Vintage = 'fund_1' | 'fund_2' | 'fund_3' | 'fund_4_plus' | 'unnumbered';
 
 export const VINTAGES: { key: Vintage; label: string; hint: string }[] = [
-  { key: 'fund_1', label: 'Fund I', hint: 'Numbered Fund I, or unnumbered with no earlier fund found on EDGAR' },
+  { key: 'fund_1', label: 'Fund I', hint: 'Numbered Fund I, or unnumbered with no earlier fund on record' },
   { key: 'fund_2', label: 'Fund II', hint: 'Second numbered fund' },
   { key: 'fund_3', label: 'Fund III', hint: 'Third numbered fund' },
   { key: 'fund_4_plus', label: 'Fund IV+', hint: 'Fourth fund or later' },
@@ -333,34 +333,42 @@ export function summarize(funds: VentureFund[], now = Date.now()): VentureStats 
   };
 }
 
-/** Counts of first filings per ISO week (Monday start), oldest first, with empty weeks kept. */
-export function weeklyCounts(funds: VentureFund[]): { week: string; total: number; debuts: number }[] {
-  const weekStart = (iso: string) => {
-    const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    return d.toISOString().slice(0, 10);
-  };
+export type Period = 'week' | 'month';
+
+const periodStart = (iso: string, unit: Period) => {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (unit === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  else d.setUTCDate(1);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Raises started per week (Monday start) or calendar month, oldest first, with empty periods kept. */
+export function periodCounts(funds: VentureFund[], unit: Period = 'week'): { week: string; total: number; debuts: number }[] {
   const counts = new Map<string, { total: number; debuts: number }>();
   for (const f of funds) {
     if (!f.first_filed_on) continue;
-    const w = weekStart(f.first_filed_on);
+    const w = periodStart(f.first_filed_on, unit);
     const c = counts.get(w) ?? { total: 0, debuts: 0 };
     c.total += 1;
     if (f.debut) c.debuts += 1;
     counts.set(w, c);
   }
-  const weeks = [...counts.keys()].sort();
-  if (!weeks.length) return [];
+  const periods = [...counts.keys()].sort();
+  if (!periods.length) return [];
   const out: { week: string; total: number; debuts: number }[] = [];
-  const cursor = new Date(`${weeks[0]}T00:00:00Z`);
-  const last = weeks[weeks.length - 1];
+  const cursor = new Date(`${periods[0]}T00:00:00Z`);
+  const last = periods[periods.length - 1];
   while (cursor.toISOString().slice(0, 10) <= last) {
     const w = cursor.toISOString().slice(0, 10);
     out.push({ week: w, ...(counts.get(w) ?? { total: 0, debuts: 0 }) });
-    cursor.setUTCDate(cursor.getUTCDate() + 7);
+    if (unit === 'week') cursor.setUTCDate(cursor.getUTCDate() + 7);
+    else cursor.setUTCMonth(cursor.getUTCMonth() + 1);
   }
   return out;
 }
+
+/** Kept for callers that think in weeks. */
+export const weeklyCounts = (funds: VentureFund[]) => periodCounts(funds, 'week');
 
 export function countBy<F extends VentureFund, K extends string>(funds: F[], key: (f: F) => K | null): Map<K, number> {
   const m = new Map<K, number>();
@@ -420,4 +428,129 @@ export function summarizeProof(rows: Pick<VentureEvidence, 'kind' | 'published_o
 export function sortEvidence<T extends Pick<VentureEvidence, 'kind' | 'published_on'>>(rows: T[]): T[] {
   const rank = (r: T) => (PUBLISHED_KINDS.includes(r.kind) ? 0 : 1);
   return [...rows].sort((a, b) => rank(a) - rank(b) || (b.published_on ?? '').localeCompare(a.published_on ?? ''));
+}
+
+/* ------------------------------------------------------------------ Active managers and raise timing */
+
+/** A manager is active when its latest raise is this recent, or a curated list marks it active. */
+export const ACTIVE_YEARS = 4;
+/** A fund typically takes about a year from first close to final close: a raise this recent is still open. */
+export const RAISING_MONTHS = 12;
+
+export type VentureFirmTiming = {
+  last_raise_on: string | null;
+  raise_dates: string[];
+  typical_gap_months: number | null;
+  next_raise_from: string | null;
+  next_raise_to: string | null;
+  next_raise_basis: 'own_history' | 'typical_next_fund' | 'list_reported' | 'list_only' | null;
+  latest_fund_cik: string | null;
+  latest_fund_number: number | null;
+  latest_fund_amount_sold_usd: number | null;
+  latest_fund_investors: number | null;
+  latest_fund_open_ended: boolean | null;
+  latest_fund_last_filing_on: string | null;
+  listed_active: boolean;
+};
+
+export type ActiveFirmInput = VentureFirmTiming & {
+  firm_key: string;
+  name: string;
+  website: string | null;
+  hq_city: string | null;
+  hq_state: string | null;
+  hq_country: string | null;
+  sectors: string[];
+  stages: string[];
+  sources: string[];
+  fund_count: number | null;
+  latest_fund_name: string | null;
+  latest_fund_size_usd: number | null;
+  latest_fund_vintage: number | null;
+};
+
+const FROM_TRACKED_HISTORY = new Set(['own_history', 'typical_next_fund']);
+
+/**
+ * One manager as a map entry: its latest fund, placed by its headquarters.
+ * Debut only when tracked history (since 2008) shows a single raise and no higher fund number; a manager
+ * known only from a list has unknown history, so it is unnumbered rather than a debut.
+ */
+export function firmToProgram<T extends ActiveFirmInput>(f: T): T & VentureProgramInput {
+  const us = f.hq_country === 'United States';
+  const tracked = f.next_raise_basis != null && FROM_TRACKED_HISTORY.has(f.next_raise_basis);
+  const raises = f.raise_dates?.length ?? 0;
+  return {
+    ...f,
+    program_key: f.firm_key,
+    name: f.latest_fund_name || f.name,
+    family_name: f.name,
+    fund_number: f.latest_fund_number,
+    strategy: 'venture',
+    manager_firm: f.name,
+    city: f.hq_city,
+    state_or_country: us ? f.hq_state : f.hq_country,
+    state_or_country_description: f.hq_country,
+    offering_amount: f.latest_fund_size_usd,
+    offering_indefinite: f.latest_fund_size_usd == null && !!f.latest_fund_open_ended,
+    amount_sold: f.latest_fund_amount_sold_usd,
+    first_filed_on: f.last_raise_on,
+    is_new_raise: true,
+    prior_fund_count: tracked ? Math.max(raises - 1, 0) : null,
+    vehicle_names: null,
+    tags: tracked && raises === 1 ? ['possible_first_fund'] : [],
+  };
+}
+
+export type RaiseStatus = 'raising' | 'window' | 'soon' | 'past' | 'later' | 'unknown';
+
+export const RAISE_STATUS_LABELS: Record<RaiseStatus, string> = {
+  raising: 'Raising now',
+  window: 'Next raise window open',
+  soon: 'Next raise within a year',
+  past: 'Past its usual window',
+  later: 'Next raise later',
+  unknown: 'No raise date',
+};
+
+const monthsBetween = (a: Date, b: Date) => (b.getTime() - a.getTime()) / (30.44 * 86_400_000);
+
+/** Where a manager is in its fundraising cycle today, from its last raise and the estimated next window. */
+export function raiseStatus(f: Pick<VentureFirmTiming, 'last_raise_on' | 'next_raise_from' | 'next_raise_to'>, now = new Date()): RaiseStatus {
+  if (!f.last_raise_on) return 'unknown';
+  if (monthsBetween(new Date(`${f.last_raise_on}T00:00:00Z`), now) <= RAISING_MONTHS) return 'raising';
+  if (!f.next_raise_from || !f.next_raise_to) return 'unknown';
+  const from = new Date(`${f.next_raise_from}T00:00:00Z`);
+  const to = new Date(`${f.next_raise_to}T00:00:00Z`);
+  if (now >= from && now <= to) return 'window';
+  if (now > to) return 'past';
+  return monthsBetween(now, from) <= 12 ? 'soon' : 'later';
+}
+
+export const RAISE_BASIS_LABELS: Record<NonNullable<VentureFirmTiming['next_raise_basis']>, string> = {
+  own_history: 'From its own gaps between funds, weighted toward the typical gap',
+  typical_next_fund: "Typical gap before a manager's next fund; one tracked raise so far",
+  list_reported: 'Latest fund year from a list; gap from its own history',
+  list_only: 'Latest fund year from a list; typical gap before the next fund',
+};
+
+export const fmtMonth = (iso: string | null) =>
+  iso ? new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '—';
+
+/** "2027" or "2027–28": the years the estimated next-raise window spans. */
+export function nextWindow(f: Pick<VentureFirmTiming, 'next_raise_from' | 'next_raise_to'>): string | null {
+  if (!f.next_raise_from || !f.next_raise_to) return null;
+  const a = f.next_raise_from.slice(0, 4);
+  const b = f.next_raise_to.slice(0, 4);
+  return a === b ? a : `${a}–${b.slice(2)}`;
+}
+
+/** Short timing tag for cards and rows. */
+export function timingTag(f: Pick<VentureFirmTiming, 'last_raise_on' | 'next_raise_from' | 'next_raise_to'>, now = new Date()): string | null {
+  const status = raiseStatus(f, now);
+  if (status === 'raising') return 'Raising now';
+  if (status === 'unknown') return null;
+  if (status === 'window') return 'Window open';
+  if (status === 'past') return 'Past window';
+  return `Next ${nextWindow(f)}`;
 }

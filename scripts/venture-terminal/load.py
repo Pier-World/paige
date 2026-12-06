@@ -71,6 +71,20 @@ def prune(base, key, table, column, keep, batch=200):
     print(f'{table}: removed {len(stale)} no longer in the build', flush=True)
 
 
+def prune_evidence(base, key, keep, page=1000, batch=200):
+    """Evidence is unique per (manager, link): drop pairs the build no longer produces, e.g. after a manager split."""
+    stale, offset = [], 0
+    while True:
+        rows = request(base, key, f'venture_evidence?select=id,firm_key,url&order=id', headers={'Range': f'{offset}-{offset + page - 1}'})
+        stale += [r['id'] for r in rows if (r['firm_key'], r['url']) not in keep]
+        if len(rows) < page:
+            break
+        offset += page
+    for i in range(0, len(stale), batch):
+        request(base, key, f"venture_evidence?id=in.({','.join(map(str, stale[i:i + batch]))})", method='DELETE')
+    print(f'venture_evidence: removed {len(stale)} no longer in the build', flush=True)
+
+
 def main(out_dir, only=None):
     base = (os.environ.get('SUPABASE_URL') or os.environ['VITE_SUPABASE_URL']).rstrip('/')
     key = os.environ['SUPABASE_SERVICE_ROLE_KEY']
@@ -92,6 +106,9 @@ def main(out_dir, only=None):
     firms = {r['firm_key'] for r in json.load(open(os.path.join(out_dir, 'firms.json')))}
     prune(base, key, 'venture_firm_sources', 'firm_key', firms)
     prune(base, key, 'venture_firms', 'firm_key', firms)
+    evidence_path = os.path.join(out_dir, 'evidence.json')
+    if os.path.exists(evidence_path):
+        prune_evidence(base, key, {(r['firm_key'], r['url']) for r in json.load(open(evidence_path))})
 
 
 if __name__ == '__main__':

@@ -10,6 +10,11 @@ import {
   isVentureManagerFund,
   regionOf,
   sizeBandOf,
+  firmToProgram,
+  periodCounts,
+  raiseStatus,
+  timingTag,
+  type ActiveFirmInput,
   sortEvidence,
   summarize,
   summarizeProof,
@@ -155,4 +160,62 @@ test('sortEvidence puts published items first, newest first, undated last', () =
     { kind: 'press_release', published_on: '2026-04-28', id: 'new' },
   ]);
   assert.deepEqual(sorted.map((r) => r.id), ['new', 'old', 'undated', 'page']);
+});
+
+const firm = (over: Partial<ActiveFirmInput> = {}): ActiveFirmInput => ({
+  firm_key: 'acme',
+  name: 'Acme Ventures',
+  website: null,
+  hq_city: 'Palo Alto',
+  hq_state: 'CA',
+  hq_country: 'United States',
+  sectors: [],
+  stages: [],
+  sources: ['sec_form_d'],
+  fund_count: 1,
+  latest_fund_name: 'Acme Ventures Fund I, L.P.',
+  latest_fund_size_usd: 50e6,
+  latest_fund_vintage: 2025,
+  latest_fund_cik: '1',
+  latest_fund_number: null,
+  latest_fund_amount_sold_usd: 10e6,
+  latest_fund_investors: 12,
+  latest_fund_open_ended: false,
+  latest_fund_last_filing_on: '2025-03-01',
+  last_raise_on: '2025-03-01',
+  raise_dates: ['2025-03-01'],
+  typical_gap_months: 30,
+  next_raise_from: '2026-08-01',
+  next_raise_to: '2028-09-01',
+  next_raise_basis: 'typical_next_fund',
+  listed_active: false,
+  ...over,
+});
+
+test('firmToProgram places a manager by its headquarters and marks a lone tracked raise as a possible debut', () => {
+  const f = toVentureFund(firmToProgram(firm()));
+  assert.equal(f.region, 'bay_area');
+  assert.equal(f.vintage, 'fund_1');
+  assert.equal(f.debut, true);
+  assert.equal(f.target, 50e6);
+  const listOnly = toVentureFund(firmToProgram(firm({ next_raise_basis: 'list_only', hq_state: null, hq_country: 'Germany' })));
+  assert.equal(listOnly.debut, false, 'history unknown, so not called a debut');
+  assert.equal(listOnly.region, 'international');
+});
+
+test('raiseStatus walks the fundraising cycle', () => {
+  const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  const f = firm();
+  assert.equal(raiseStatus(f, at('2025-12-01')), 'raising');
+  assert.equal(raiseStatus(f, at('2026-04-01')), 'soon');
+  assert.equal(raiseStatus(f, at('2027-01-01')), 'window');
+  assert.equal(raiseStatus(f, at('2029-01-01')), 'past');
+  assert.equal(raiseStatus({ ...f, next_raise_from: '2030-01-01', next_raise_to: '2031-01-01' }, at('2026-06-01')), 'later');
+  assert.equal(raiseStatus({ ...f, last_raise_on: null }, at('2026-06-01')), 'unknown');
+  assert.equal(timingTag({ ...f, next_raise_from: '2030-01-01', next_raise_to: '2031-06-01' }, at('2026-06-01')), 'Next 2030–31');
+});
+
+test('periodCounts by month keeps empty months', () => {
+  const funds = [firm({ last_raise_on: '2025-01-20' }), firm({ last_raise_on: '2025-03-02' })].map((f) => toVentureFund(firmToProgram(f)));
+  assert.deepEqual(periodCounts(funds, 'month').map((m) => [m.week, m.total]), [['2025-01-01', 1], ['2025-02-01', 0], ['2025-03-01', 1]]);
 });
