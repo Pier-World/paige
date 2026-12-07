@@ -53,8 +53,13 @@ test('dealflow submissions email sc@vesteracap.com with a body template', () => 
   assert.equal(SUBMIT_OPPORTUNITY_EMAIL, 'sc@vesteracap.com');
   assert.equal(url.protocol, 'mailto:');
   assert.equal(url.pathname, SUBMIT_OPPORTUNITY_EMAIL);
-  assert.equal(url.searchParams.get('subject'), 'Pier dealflow submission');
-  assert.match(url.searchParams.get('body') ?? '', /Type \(fund \/ co-invest/);
+  assert.equal(url.searchParams.get('subject'), 'Pier dealflow: [Opportunity name]');
+  const body = url.searchParams.get('body') ?? '';
+  assert.match(body, /^Hi Pier team,\n/);
+  assert.match(body, /Type \(fund \/ co-invest \/ secondary \/ SPV\):/);
+  assert.match(body, /Show my name to members if approved\? \(yes \/ no\):/);
+  assert.match(body, /My thesis in a line or two:/);
+  assert.match(body, /-{10} Original message \/ materials below -{10}/);
   assert.equal(href.includes(CONCIERGE_EMAIL), false);
   assert.equal(href.includes('bpucci@vesteracap.com'), false);
 });
