@@ -56,3 +56,10 @@ test('bannerMessages leads with the countdown when there is one', () => {
   assert.deepEqual(bannerMessages(base, now), ['25 days left', 'One', 'Two']);
   assert.deepEqual(bannerMessages({ ...base, endsAt: undefined }, now), ['One', 'Two']);
 });
+
+test('countdown drops by one at each midnight Pacific before the close', () => {
+  assert.equal(countdownPhrase(base, new Date('2026-12-08T07:59:00Z')), '25 days left');
+  assert.equal(countdownPhrase(base, new Date('2026-12-08T08:01:00Z')), '24 days left');
+  assert.equal(countdownPhrase(base, new Date('2026-12-30T17:00:00Z')), '2 days left');
+  assert.equal(countdownPhrase(base, new Date('2026-12-31T08:30:00Z')), 'Last day to respond');
+});

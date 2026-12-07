@@ -7,7 +7,7 @@ import { Suspense, type CSSProperties } from 'react';
 import { FeedbackLauncher } from '../capital-markets/FeedbackDialog';
 import { Toaster } from '../ui/Toaster';
 import { ACTIVE_SITE_BANNER, isBannerLive } from '../../lib/siteBanner';
-import { SITE_BANNER_HEIGHT, SiteBanner } from './SiteBanner';
+import { SITE_BANNER_HEIGHT, SiteBanner, useBannerClock } from './SiteBanner';
 
 function warmCapitalRoutes() {
   void import('../../pages/capital-markets/DashboardPage');
@@ -43,13 +43,14 @@ export function CapitalMarketsLayout() {
     }
   }, [location.pathname, location.state, suppressEnter]);
 
-  const banner = isBannerLive(ACTIVE_SITE_BANNER) ? ACTIVE_SITE_BANNER : null;
+  const now = useBannerClock(ACTIVE_SITE_BANNER);
+  const banner = isBannerLive(ACTIVE_SITE_BANNER, now) ? ACTIVE_SITE_BANNER : null;
   // Fixed elements (the mobile top bar) read this to sit below the banner.
   const bannerOffset = { '--site-banner-h': `${banner ? SITE_BANNER_HEIGHT : 0}px` } as CSSProperties;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background" style={bannerOffset}>
-      {banner ? <SiteBanner config={banner} /> : null}
+      {banner ? <SiteBanner config={banner} now={now} /> : null}
       <div className="flex min-h-0 flex-1">
         <CapitalMarketsSidebar />
         <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-14 lg:pt-0">
