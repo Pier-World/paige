@@ -210,12 +210,12 @@ export function CapitalMarketsSidebar() {
 
   return (
     <>
-      <aside className="hidden h-screen w-[252px] flex-shrink-0 lg:flex">
+      <aside className="hidden h-full w-[252px] flex-shrink-0 lg:flex">
         <SidebarContent hairlineId="pier-nav-desktop" />
       </aside>
 
       <div className="lg:hidden">
-        <div className="fixed left-0 right-0 top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-paper px-4">
+        <div className="fixed left-0 right-0 top-[var(--site-banner-h,0px)] z-30 flex h-14 items-center justify-between border-b border-border bg-paper px-4">
           <BrandLockup compact />
           <button
             type="button"
