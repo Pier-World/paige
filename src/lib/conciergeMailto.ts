@@ -37,15 +37,23 @@ export function opportunityInquiryMailto(opportunityTitle: string): string {
 export function submitOpportunityMailto(): string {
   return mailtoHref(
     SUBMIT_OPPORTUNITY_EMAIL,
-    'Pier dealflow submission',
+    'Pier dealflow: [Opportunity name]',
     [
-      'I would like to submit an opportunity to Pier dealflow.',
+      'Hi Pier team,',
+      '',
+      'Sharing the opportunity below for Pier dealflow review. Materials are in the thread or linked below.',
       '',
       'Type (fund / co-invest / secondary / SPV):',
-      'Name:',
-      'My relationship (investor / GP / vouching for):',
-      'Brief thesis:',
-      'Fees or carry (Pier+ only; leave blank if none):',
+      'My relationship (GP / existing investor / vouching for):',
+      'Show my name to members if approved? (yes / no):',
+      'Fees or carry (Pier+ only):',
+      '',
+      'My thesis in a line or two:',
+      '',
+      '',
+      '---------- Original message / materials below ----------',
+      '',
+      'Best,',
     ].join('\n')
   );
 }

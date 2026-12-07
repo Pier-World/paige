@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -32,6 +32,9 @@ const RULES = [
   },
 ] as const;
 
+/** Bump when the dealflow sharing terms change, so analytics records which version a member agreed to. */
+export const DEALFLOW_TERMS_VERSION = '2026-12-07';
+
 export function SubmitOpportunityDialog({
   open,
   onClose,
@@ -41,6 +44,8 @@ export function SubmitOpportunityDialog({
 }) {
   const { user } = useAuth();
   const titleId = useId();
+  const agreeId = useId();
+  const [agreed, setAgreed] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const reduce = useReducedMotion();
@@ -48,6 +53,7 @@ export function SubmitOpportunityDialog({
 
   useEffect(() => {
     if (!open) return;
+    setAgreed(false);
     panelRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -136,15 +142,42 @@ export function SubmitOpportunityDialog({
                 ))}
               </ol>
 
-              <div className="mt-6 flex flex-wrap gap-3 border-t border-border/60 pt-5">
+              <label
+                htmlFor={agreeId}
+                className="mt-6 flex cursor-pointer items-start gap-3 rounded-pier-md bg-paper px-4 py-3"
+              >
+                <input
+                  id={agreeId}
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(event) => setAgreed(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
+                />
+                <span className="text-[13px] leading-relaxed text-ink">
+                  I&rsquo;m permitted to share this opportunity, it meets Pier&rsquo;s dealflow rules
+                  above, and I understand Pier members are bound by NDA.
+                </span>
+              </label>
+
+              <div className="mt-5 flex flex-wrap gap-3 border-t border-border/60 pt-5">
                 <a
-                  href={submitOpportunityMailto()}
-                  onClick={() => {
-                    captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitComposed);
+                  href={agreed ? submitOpportunityMailto() : undefined}
+                  aria-disabled={!agreed}
+                  onClick={(event) => {
+                    if (!agreed) {
+                      event.preventDefault();
+                      return;
+                    }
+                    captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitComposed, {
+                      terms_accepted: true,
+                      terms_version: DEALFLOW_TERMS_VERSION,
+                    });
                     markOpportunityShared(user?.id);
                     onClose();
                   }}
-                  className="inline-flex h-11 items-center justify-center rounded-pier-md border border-ink bg-ink px-5 text-[14px] text-parchment transition-colors hover:bg-ink/90"
+                  className={`inline-flex h-11 items-center justify-center rounded-pier-md border border-ink bg-ink px-5 text-[14px] text-parchment transition-colors ${
+                    agreed ? 'hover:bg-ink/90' : 'cursor-not-allowed opacity-40'
+                  }`}
                 >
                   Compose submission
                 </a>
