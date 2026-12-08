@@ -1,0 +1,233 @@
+<!--
+  Pier Letter signup — "Index" design. Paste this whole file into a Webflow Embed element
+  (replacing the beehiiv embed). It posts to the Supabase edge function `newsletter-subscribe`,
+  which creates the beehiiv subscription and writes the optional profile as custom fields.
+  Uses the fonts the Webflow site already loads (Satoshi + the hero display serif).
+-->
+<section class="pl" id="pier-letter" aria-labelledby="pl-title"
+  data-endpoint="https://oifchjaqembbkdyfjctp.supabase.co/functions/v1/newsletter-subscribe">
+  <style>
+    .pl{--ink:#0F0F10;--line:#E6E6E6;--mute:#6F6F6F;--soft:#F4F4F5;--ok:#15803D;--err:#B42318;
+      --serif:"Bethany Elingston Bf 64722 E 23853 B 3","Bethany Elingston",Georgia,serif;
+      --sans:Satoshi,"Satoshi Variable",system-ui,-apple-system,sans-serif;
+      font-family:var(--sans);color:var(--ink);border:1px solid var(--line);border-radius:16px;background:#fff;
+      display:grid;grid-template-columns:1fr 1fr;overflow:hidden;max-width:1360px;margin:0 auto;text-align:left;
+      -webkit-font-smoothing:antialiased}
+    .pl *,.pl *:before,.pl *:after{box-sizing:border-box}
+    .pl,.pl p,.pl div,.pl form,.pl label{text-align:left}
+    .pl label{font-weight:400;margin:0}
+    .pl p{display:block}
+    .pl-l{padding:64px 64px 56px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:56px}
+    .pl-tag{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+    .pl-tag i{width:7px;height:7px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.12)}
+    .pl h2{font-family:var(--serif);font-weight:400;font-size:clamp(44px,4.6vw,66px);line-height:.96;letter-spacing:-.015em;margin:22px 0 0;color:var(--ink)}
+    .pl-lede{margin:20px 0 0;font-size:17px;line-height:1.55;color:#3a3a3a;max-width:34ch}
+    .pl-stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+    .pl-stats div{padding-top:22px}.pl-stats div+div{padding-left:28px;border-left:1px solid var(--line)}
+    .pl-stats b{display:block;font-family:var(--serif);font-weight:400;font-size:48px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+    .pl-stats span{display:block;margin-top:8px;font-size:13px;color:var(--mute)}
+    .pl-r{padding:64px;display:flex;flex-direction:column;justify-content:center;min-height:100%}
+    .pl-step[hidden]{display:none!important}
+    .pl label.pl-cap,.pl .pl-cap{display:block;font-size:13px;color:var(--mute);margin:0 0 10px}
+    .pl-email{display:flex;align-items:center;gap:12px;border-bottom:1.5px solid var(--ink);padding-bottom:12px}
+    .pl-email input{flex:1;min-width:0;border:0;outline:0;font:400 26px var(--sans);color:var(--ink);background:transparent;padding:0}
+    .pl-email input::placeholder{color:#B5B5B5}
+    .pl-go{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .15s ease,opacity .15s}
+    .pl-go:hover{transform:translateX(2px)}.pl-go:disabled{opacity:.5;cursor:default;transform:none}
+    .pl-go svg{width:20px;height:20px}
+    .pl-fine{margin:16px 0 0;font-size:13px;color:var(--mute)}
+    .pl-err{margin:12px 0 0;font-size:13.5px;color:var(--err);min-height:1em}
+    .pl .pl-ok{display:flex;justify-content:flex-start;gap:10px;align-items:center;font-size:14px;color:var(--ok);margin:0 0 26px}
+    .pl-ok i{flex:none;width:20px;height:20px;border-radius:50%;background:#16A34A;color:#fff;display:grid;place-items:center;font-size:11px;font-style:normal}
+    .pl-q{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1.05;margin:0}
+    .pl-sub{font-size:14.5px;color:var(--mute);margin:8px 0 22px}
+    .pl fieldset{border:0;margin:0 0 12px;padding:0;min-width:0}
+    .pl legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    .pl-opt{position:relative;display:block;margin:0;cursor:pointer}
+    .pl-opt input{position:absolute;opacity:0;pointer-events:none}
+    .pl-opt input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+    .pl-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+    .pl-chips .pl-opt span{display:inline-block;font-size:14px;padding:9px 14px;border-radius:999px;background:var(--soft);color:#3a3a3a;transition:background .15s,color .15s}
+    .pl-chips .pl-opt:hover span{background:#E9E9EB}
+    .pl-chips .pl-opt input:checked+span{background:var(--ink);color:#fff}
+    .pl-g2{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px;margin-top:14px}
+    .pl-wide{grid-column:1/-1}
+    .pl-u{display:block;border-bottom:1px solid var(--line);padding:8px 0 10px;margin:0}
+    .pl-u:focus-within{border-color:var(--ink)}
+    .pl-u small{display:block;font-size:12px;color:var(--mute)}
+    .pl-u input{display:block;width:100%;border:0;outline:0;background:transparent;font:400 16px var(--sans);color:var(--ink);padding:4px 0 0}
+    .pl-u input::placeholder{color:#B5B5B5}
+    .pl-act{display:flex;justify-content:space-between;align-items:center;margin-top:28px}
+    .pl-btn{background:var(--ink);color:#fff;border:0;border-radius:999px;padding:14px 26px;font:500 15px var(--sans);cursor:pointer}
+    .pl-btn:disabled{opacity:.5;cursor:default}
+    .pl-skip{background:none;border:0;padding:0;font:400 14px var(--sans);color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+    .pl-done .pl-q{margin-top:4px}
+    .pl-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+    .pl-step{animation:plIn .35s ease both}
+    @keyframes plIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion:reduce){.pl-step{animation:none}}
+    @media (max-width:860px){
+      .pl{grid-template-columns:1fr;border-radius:14px}
+      .pl-l{padding:36px 24px 28px;border-right:0;border-bottom:1px solid var(--line);gap:36px}
+      .pl-r{padding:32px 24px 36px}
+      .pl-email input{font-size:20px}.pl-go{width:46px;height:46px}
+      .pl-stats b{font-size:38px}.pl-stats div+div{padding-left:20px}.pl-stats span{font-size:12px}.pl-g2{grid-template-columns:1fr}.pl-chips .pl-opt span{font-size:13.5px;padding:8px 12px}
+    }
+  </style>
+
+  <div class="pl-l">
+    <div>
+      <span class="pl-tag"><i aria-hidden="true"></i>The Pier Letter · monthly</span>
+      <h2 id="pl-title">The private markets letter for people who allocate.</h2>
+      <p class="pl-lede">New funds coming to market, where LP appetite is moving, and the rooms worth being in. One email a month.</p>
+    </div>
+    <div class="pl-stats">
+      <div><b>$1.4T</b><span>AUM across the community</span></div>
+      <div><b>15</b><span>chapters globally</span></div>
+    </div>
+  </div>
+
+  <div class="pl-r" aria-live="polite">
+    <!-- Step 1: email -->
+    <form class="pl-step" data-step="email" novalidate>
+      <label class="pl-cap" for="pl-email">Work email</label>
+      <div class="pl-email">
+        <input id="pl-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@firm.com" required>
+        <button class="pl-go" type="submit" aria-label="Subscribe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="pl-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="pl-fine">Free. Unsubscribe anytime. We never share your details.</p>
+      <p class="pl-err" role="alert"></p>
+    </form>
+
+    <!-- Step 2: optional profile -->
+    <form class="pl-step" data-step="profile" hidden novalidate>
+      <p class="pl-ok"><i aria-hidden="true">&#10003;</i><span>Subscribed. <span data-next></span></span></p>
+      <p class="pl-q">What best describes you?</p>
+      <p class="pl-sub">Optional. It shapes what we send you and which rooms we invite you to.</p>
+      <fieldset>
+        <legend>What best describes you</legend>
+        <div class="pl-chips">
+          <label class="pl-opt"><input type="radio" name="identity" value="family_office"><span>Family Office</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="fund_of_funds"><span>Fund of Funds</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="endowment"><span>Endowment</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="vc_firm"><span>VC Firm</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="private_equity"><span>Private Equity (non-VC)</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="hedge_fund"><span>Hedge Fund</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="sponsor"><span>Sponsor</span></label>
+        </div>
+      </fieldset>
+      <div class="pl-g2">
+        <label class="pl-u"><small>Full name</small><input name="full_name" autocomplete="name" maxlength="120"></label>
+        <label class="pl-u"><small>Title / role</small><input name="title" autocomplete="organization-title" maxlength="120"></label>
+        <label class="pl-u"><small>Firm</small><input name="firm" autocomplete="organization" maxlength="160"></label>
+        <label class="pl-u"><small>City</small><input name="city" autocomplete="address-level2" maxlength="80"></label>
+        <label class="pl-u pl-wide"><small>LinkedIn (optional)</small><input name="linkedin" inputmode="url" placeholder="linkedin.com/in/" maxlength="200"></label>
+      </div>
+      <div class="pl-act">
+        <button class="pl-skip" type="button" data-skip>Skip</button>
+        <button class="pl-btn" type="submit">Save preferences</button>
+      </div>
+      <p class="pl-err" role="alert"></p>
+    </form>
+
+    <!-- Done -->
+    <div class="pl-step pl-done" data-step="done" hidden tabindex="-1">
+      <p class="pl-ok"><i aria-hidden="true">&#10003;</i><span>You're all set.</span></p>
+      <p class="pl-q">See you in your inbox.</p>
+      <p class="pl-sub" data-next-done></p>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    var root = document.getElementById('pier-letter');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = '1';
+    var endpoint = root.getAttribute('data-endpoint');
+    var steps = {
+      email: root.querySelector('[data-step="email"]'),
+      profile: root.querySelector('[data-step="profile"]'),
+      done: root.querySelector('[data-step="done"]')
+    };
+    var token = null;
+
+    function track(name, props) {
+      try { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); } catch (e) {}
+      try { if (window.gtag) window.gtag('event', name, props || {}); } catch (e) {}
+    }
+
+    // The community letter goes out on the first Tuesday of each month.
+    function nextLetterDate(now) {
+      function firstTuesday(y, m) { var d = new Date(y, m, 1); d.setDate(1 + ((2 - d.getDay() + 7) % 7)); return d; }
+      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var d = firstTuesday(now.getFullYear(), now.getMonth());
+      if (d <= today) d = firstTuesday(now.getFullYear(), now.getMonth() + 1);
+      return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    }
+    var nextText = 'The next letter lands ' + nextLetterDate(new Date()) + '.';
+    root.querySelector('[data-next]').textContent = nextText;
+    root.querySelector('[data-next-done]').textContent = nextText;
+
+    function show(name) {
+      Object.keys(steps).forEach(function (k) { steps[k].hidden = k !== name; });
+      var focusTarget = name === 'profile' ? steps.profile.querySelector('input[name="identity"]') : steps[name];
+      if (focusTarget && focusTarget.focus) focusTarget.focus({ preventScroll: true });
+    }
+
+    function attribution() {
+      var out = {}, q = new URLSearchParams(window.location.search);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].forEach(function (k) { if (q.get(k)) out[k] = q.get(k); });
+      if (document.referrer && document.referrer.indexOf(window.location.host) === -1) out.referring_site = document.referrer;
+      out.page = window.location.href.split('#')[0];
+      return out;
+    }
+
+    function post(body) {
+      return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); });
+    }
+
+    function busy(form, on) {
+      form.querySelectorAll('button').forEach(function (b) { b.disabled = on; });
+      form.setAttribute('aria-busy', on ? 'true' : 'false');
+    }
+
+    steps.email.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = steps.email, err = form.querySelector('.pl-err'), input = form.elements.email;
+      var email = (input.value || '').trim();
+      err.textContent = '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Please enter a valid email address.'; input.focus(); return; }
+      busy(form, true);
+      var body = Object.assign({ step: 'email', email: email, website: form.elements.website.value }, attribution());
+      post(body).then(function (r) {
+        busy(form, false);
+        if (!r.ok) { err.textContent = r.data && r.data.error === 'invalid_email' ? 'Please enter a valid email address.' : 'Something went wrong. Please try again.'; track('newsletter_signup_failed', { step: 'email' }); return; }
+        token = r.data.token || null;
+        track('newsletter_subscribed', { location: 'homepage' });
+        show(token ? 'profile' : 'done');
+      }).catch(function () { busy(form, false); err.textContent = 'Something went wrong. Please try again.'; });
+    });
+
+    steps.profile.querySelector('[data-skip]').addEventListener('click', function () { track('newsletter_profile_skipped'); show('done'); });
+
+    steps.profile.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = steps.profile, err = form.querySelector('.pl-err'), f = form.elements;
+      function val(name) { var el = f[name]; if (!el) return ''; if (el.length !== undefined && !el.tagName) { for (var i = 0; i < el.length; i++) if (el[i].checked) return el[i].value; return ''; } return (el.value || '').trim(); }
+      var body = { step: 'profile', token: token, identity: val('identity'), full_name: val('full_name'), title: val('title'), firm: val('firm'), city: val('city'), linkedin: val('linkedin') };
+      err.textContent = '';
+      busy(form, true);
+      post(body).then(function (r) {
+        busy(form, false);
+        if (!r.ok) { err.textContent = 'We couldn’t save that. You’re still subscribed.'; track('newsletter_signup_failed', { step: 'profile' }); return; }
+        track('newsletter_profile_saved', { identity: body.identity || null });
+        show('done');
+      }).catch(function () { busy(form, false); err.textContent = 'We couldn’t save that. You’re still subscribed.'; });
+    });
+  })();
+  </script>
+</section>
