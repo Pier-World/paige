@@ -91,11 +91,21 @@ export default {
       },
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',
+        'radar-rise': 'radarRise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'drawer-in': 'drawerIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
       keyframes: {
         fadeIn: {
           '0%': { opacity: 0 },
           '100%': { opacity: 1 },
+        },
+        radarRise: {
+          '0%': { opacity: 0, transform: 'translateY(6px)' },
+          '100%': { opacity: 1, transform: 'translateY(0)' },
+        },
+        drawerIn: {
+          '0%': { opacity: 0, transform: 'translateX(24px)' },
+          '100%': { opacity: 1, transform: 'translateX(0)' },
         },
       },
     },
