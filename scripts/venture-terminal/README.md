@@ -32,7 +32,16 @@ that never file Form D.
    `venture_firm_sources`, `venture_funds` and `venture_evidence` over the REST API (service role), then deletes
    funds and firms the build no longer produces.
 
-Tests: `python3 -m unittest test_build.py test_evidence.py`.
+Tests: `python3 -m unittest test_build.py test_evidence.py test_timing.py test_families.py`.
+
+## One manager, several names (families.py)
+
+Large managers file each program under its own name and GP entity, so the name key alone splits them
+("Sequoia Capital China Growth", "Kleiner Perkins Select"). `build.py` joins keys that are one manager: a base
+name plus two shared people (or the same city when one side names only GP entities), or the same people under a
+shared name word in the same state. A join is refused when the same numbered program starts years apart on the
+two sides. The build writes `firm_aliases.json` (old key -> firm key; `evidence.py` uses it for web finds) and
+`firm_joins.json` (every join and the rule that made it) for review.
 
 ## Raise timing (timing.py)
 

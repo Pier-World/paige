@@ -107,9 +107,11 @@ def from_radar_news(firm_by_cik):
                       found_via='fund_radar_news', fund_cik=cik)
 
 
-def from_web_finds(path, firm_by_cik, firms):
+def from_web_finds(path, firm_by_cik, firms, aliases=None):
+    aliases = aliases or {}
     for f in json.load(open(path)):
         key = f.get('firm_key') or firm_by_cik.get(f.get('cik'))
+        key = aliases.get(key, key)  # a key since joined into its firm
         if key not in firms:
             print(f'  skipped, no manager for {f.get("cik") or f.get("firm_key")}: {f["url"]}', file=sys.stderr)
             continue
@@ -122,8 +124,10 @@ def main(out_dir, *web_finds):
     firms = {f['firm_key'] for f in json.load(open(out / 'firms.json'))}
     firm_by_cik = {f['cik']: f['firm_key'] for f in json.load(open(out / 'funds.json'))}
     rows = [*from_sources(json.load(open(out / 'sources.json'))), *from_radar_news(firm_by_cik)]
+    alias_file = out / 'firm_aliases.json'
+    aliases = json.load(open(alias_file)) if alias_file.exists() else {}
     for path in web_finds:
-        rows += from_web_finds(path, firm_by_cik, firms)
+        rows += from_web_finds(path, firm_by_cik, firms, aliases)
     # One row per manager and link; a richer row (title, date, fund) wins over a bare one.
     best = {}
     for r in rows:

@@ -21,6 +21,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import families
 import timing
 
 LEGAL = r'\b(l\.?\s?p\.?|llc|l\.?l\.?c\.?|ltd|limited|inc|incorporated|corp|corporation|co|company|plc|gmbh|sarl|s\.?a\.?r\.?l\.?|scsp|sca|bv|ag|pte|pty|the|and|&)\b'
@@ -57,10 +58,33 @@ def loose_key(s):
     return squash(re.sub(GENERIC, ' ', strict_key(s)))
 
 
+def brand_key(s):
+    """The name without legal, numbering and GP-entity words, keeping words like 'Founders' and 'Fund'."""
+    s = clean(s)
+    for pattern in (LEGAL, families.ADMIN, ROMAN, r'\b\d+\b', r'\b[a-z]\b'):
+        s = re.sub(pattern, ' ', s)
+    return squash(s)
+
+
+def brand_words(name):
+    """Distinctive words of a name, for telling whether two names share one."""
+    return set(squash(re.sub(GENERIC, ' ', brand_key(name))).split())
+
+
 def firm_key(name):
     """The merge key: the name without generic words, unless that leaves too little to be distinctive."""
     lk = loose_key(name)
-    return lk if len(lk.replace(' ', '')) >= 3 else (strict_key(name) or clean(name).strip())
+    return lk if len(lk.replace(' ', '')) >= 3 else (strict_key(name) or brand_key(name) or clean(name).strip())
+
+
+def display_brand(name):
+    """'The Founders Fund IV Management, LLC' -> 'Founders Fund': the name as written, minus legal and GP words."""
+    words = [w for w in re.split(r'\s+', re.sub(r'\(.*?\)|,|\.(?=\s|$)|-(?=[A-Za-z0-9]{1,2}\b)', ' ', name or '')) if w]
+    # A leading number is the brand ('500 Startups', '8090 Industries'); later numbers are fund numbers or years.
+    # Abbreviations other than legal forms stay ('U.S.'), so they are not mistaken for a gap between words.
+    abbreviation = lambda w: re.fullmatch(r'([A-Za-z]\.)+[A-Za-z]?', w) and not re.fullmatch(LEGAL, clean(w).strip())
+    keep = [w for i, w in enumerate(words) if brand_key(w) or (i == 0 and w.isdigit()) or abbreviation(w)]
+    return title(' '.join(keep)) if keep else None
 
 
 def domain_stem(url):
@@ -75,6 +99,35 @@ def title(s):
         return s
     t = re.sub(r"\b([a-z])([a-z']*)", lambda m: m.group(1).upper() + m.group(2), s.lower())
     return re.sub(r'\b(Lp|Llc|Gp|Ltd|Vc|Ai|Us|Ii|Iii|Iv|Vi|Vii|Viii|Ix)\b', lambda m: m.group(0).upper(), t)
+
+
+def joined_name(rs):
+    """A name for a firm joined from several names: the words its fund and GP names share ('Sequoia Capital' from
+    'Sequoia Capital China Growth' and 'Sequoia Capital U.S. Venture'), carried on through the generic words that at
+    least a quarter of those names continue with ('Red Swan' + 'Ventures'). None when there are no names."""
+    brands = collections.Counter(b for r in rs for n in (r.get('family_name') or r['name'], r.get('manager_firm'))
+                                 for b in [display_brand(n)] if b)
+    if not brands:
+        return None
+    top = brands.most_common(1)[0][0]
+    shared = families.common_name(list(brands.elements()), firm_key(top) or top.lower())
+    if not shared:
+        return top
+    n = len(shared.split())
+    following = [b.split()[:n] for b in brands.elements()]
+    tails = collections.Counter()
+    for b in brands.elements():
+        words = b.split()
+        if [w.lower() for w in words[:n]] != [w.lower() for w in shared.split()]:
+            continue
+        tail = []
+        for w in words[n:]:
+            if not re.fullmatch(GENERIC, w.lower()):
+                break
+            tail.append(w)
+            tails[' '.join(tail)] += 1
+    enough = [t for t, c in tails.items() if c * 4 >= len(following)]
+    return f"{shared} {max(enough, key=lambda t: (len(t.split()), tails[t]))}" if enough else shared
 
 
 def num(v):
@@ -109,14 +162,23 @@ def sec_firms(hist):
     for r in funds:
         r['firm_key'] = firm_key(r.get('manager_firm') or r.get('family_name') or r['name'])
         by_key[r['firm_key']].append(r)
+    # One manager filing under several names (programs, GP entities) becomes one firm.
+    family_of, joins = families.families(by_key, brand_words)
+    joined = collections.defaultdict(list)
+    joined_keys = collections.Counter(family_of.values())
+    for key, rs in by_key.items():
+        for r in rs:
+            r['firm_key'] = family_of[key]
+        joined[family_of[key]].extend(rs)
+    by_key = joined
     firms = {}
     for key, rs in by_key.items():
         rs.sort(key=lambda r: r.get('latest_filed_on') or '')
         latest = rs[-1]
-        families = collections.Counter(r.get('family_name') or r['name'] for r in rs)
+        family_names = collections.Counter(r.get('family_name') or r['name'] for r in rs)
         firms[key] = {
             'firm_key': key,
-            'name': title(families.most_common(1)[0][0]),
+            'name': (joined_keys[key] > 1 and joined_name(rs)) or title(family_names.most_common(1)[0][0]),
             'hq_city': title(latest.get('city')),
             'hq_state': latest.get('state_or_country') if re.fullmatch(r'[A-Z]{2}', latest.get('state_or_country') or '') else None,
             'hq_country': 'United States' if re.fullmatch(r'[A-Z]{2}', latest.get('state_or_country') or '') and not re.search(r'\d', latest.get('state_or_country') or '') else latest.get('state_or_country_description'),
@@ -129,7 +191,7 @@ def sec_firms(hist):
             'first_fund_filed_on': min((r['first_filed_on'] for r in rs if r.get('first_filed_on')), default=None),
             'latest_fund_filed_on': max((r['latest_filed_on'] for r in rs if r.get('latest_filed_on')), default=None),
         }
-    return firms, funds
+    return firms, funds, {k: v for k, v in family_of.items() if k != v}, joins
 
 
 def match_index(funds):
@@ -347,7 +409,7 @@ def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     hist = combine_history(json.load(open(hist_path)), json.load(open(radar_path)) if radar_path else [])
-    firms, funds = sec_firms(hist)
+    firms, funds, aliases, joins = sec_firms(hist)
     for f in firms.values():
         f['_rank'] = {k: SOURCE_RANK['sec_form_d'] for k, v in f.items() if v not in (None, [])}
         f['_rank']['location'] = SOURCE_RANK['sec_form_d']
@@ -412,11 +474,15 @@ def main(hist_path, emm, shai, fm, es, out_dir, radar_path=None):
     sources = list({(r['source'], r['source_key']): r for r in sources}.values())
     json.dump(sources, open(out / 'sources.json', 'w'))
     json.dump(fund_rows, open(out / 'funds.json', 'w'))
+    # Old key -> joined key, so proof gathered under an old key (web finds) still lands on the firm.
+    json.dump(aliases, open(out / 'firm_aliases.json', 'w'), indent=0, sort_keys=True)
+    json.dump([{'rule': rule, 'a': a, 'b': b} for rule, a, b in joins], open(out / 'firm_joins.json', 'w'), indent=0)
     summary = {
         'firms': len(firm_rows),
         'firms_by_source_count': dict(collections.Counter(len(f['sources']) for f in firm_rows)),
         'firms_only_outside_sec': sum(1 for f in firm_rows if 'sec_form_d' not in f['sources']),
         'sec_funds': len(fund_rows),
+        'firm_keys_joined': len(aliases),
         'coverage': {k: dict(v) for k, v in coverage.items()},
         'raise_timing': {'managers_with_estimate': sum(1 for f in firm_rows if f['next_raise_from']), **fit},
     }
