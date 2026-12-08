@@ -1,15 +1,32 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AccreditationField } from '../../components/accreditation/AccreditationField';
 import { ProfileSettingsNav } from '../../components/capital-markets/ProfileSettingsNav';
 import { UpgradePrompt } from '../../components/capital-markets/UpgradePrompt';
 import { PageFrame } from '../../components/layout/PageFrame';
-import { Chip } from '../../components/ui/Chip';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../context/AuthContext';
 import { isPierPlus } from '../../lib/membership';
 import { resolveFullName } from '../../lib/memberName';
 import { ProfileInput } from '../../components/capital-markets/ProfileSectionCard';
+import {
+  BubbleMultiSelect,
+  ChapterPicker,
+  CurrencyInput,
+} from '../../components/capital-markets/ProfileFields';
+import { chapterFor } from '../../lib/chapters';
+import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import {
+  EVENT_INTERESTS,
+  INVESTOR_TYPES,
+  averageCheckDisplay,
+  averageCheckFromLegacy,
+  investorTypeLabel,
+  joinPreferenceList,
+  optionMatcher,
+  resolvePreferenceList,
+} from '../../lib/profilePreferences';
 import {
   canonicalProfileHref,
   profileSectionById,
@@ -61,76 +78,7 @@ function parsePrefs<T>(raw: unknown): T {
   return {} as T;
 }
 
-const PREFERRED_CITIES = ['New York', 'San Francisco', 'Miami', 'London', 'Hamptons'] as const;
-
-const EVENT_INTERESTS = ['Dinner', 'Summit', 'Roundtable', 'Experience', 'Webinar'] as const;
-
-function splitPreferenceList(value?: string) {
-  if (!value?.trim()) return [];
-  return value
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
-function matchesPreferenceOption(value: string, option: string) {
-  const normalized = value.trim().toLowerCase();
-  const target = option.toLowerCase();
-  return normalized === target || normalized === `${target}s` || normalized === `${target}es`;
-}
-
-function selectedPreferences(value: string | undefined, options: readonly string[]) {
-  const parts = splitPreferenceList(value);
-  const known = options.filter((option) => parts.some((part) => matchesPreferenceOption(part, option)));
-  const custom = parts.filter((part) => !options.some((option) => matchesPreferenceOption(part, option)));
-  return [...known, ...custom];
-}
-
-function PreferenceChips({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly string[];
-  value?: string;
-  onChange: (value: string) => void;
-}) {
-  const selected = selectedPreferences(value, options);
-
-  function toggle(option: string) {
-    const next = selected.includes(option)
-      ? selected.filter((item) => item !== option)
-      : [...selected, option];
-    onChange(next.join(', '));
-  }
-
-  return (
-    <div>
-      <p className="eyebrow mb-2">{label}</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
-        {options.map((option) => (
-          <Chip
-            key={option}
-            active={selected.includes(option)}
-            aria-pressed={selected.includes(option)}
-            onClick={() => toggle(option)}
-          >
-            {option}
-          </Chip>
-        ))}
-        {selected
-          .filter((item) => !options.includes(item))
-          .map((item) => (
-            <Chip key={item} active aria-pressed onClick={() => toggle(item)}>
-              {item}
-            </Chip>
-          ))}
-      </div>
-    </div>
-  );
-}
+const matchInterest = optionMatcher(EVENT_INTERESTS);
 
 function FormActions({
   saving,
@@ -160,14 +108,16 @@ function SelectField({
   value,
   onChange,
   children,
+  className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <label className="block">
+    <label className={className ? `block ${className}` : 'block'}>
       <span className="eyebrow mb-1 block">{label}</span>
       <select
         value={value}
@@ -196,6 +146,8 @@ export default function CapitalProfilePage() {
     null
   );
   const [saving, setSaving] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -208,7 +160,9 @@ export default function CapitalProfilePage() {
   const [bio, setBio] = useState('');
   const [thesis, setThesis] = useState('');
   const [aumDisplay, setAumDisplay] = useState('');
-  const [checkSizeDisplay, setCheckSizeDisplay] = useState('');
+  const [averageCheck, setAverageCheck] = useState<number | null>(null);
+  // Free text saved before check size was a number, kept until the member enters an amount.
+  const [legacyCheckDisplay, setLegacyCheckDisplay] = useState('');
   const [focusSectors, setFocusSectors] = useState('');
 
   const [eventPrefs, setEventPrefs] = useState<EventPrefs>({});
@@ -236,13 +190,19 @@ export default function CapitalProfilePage() {
       setBio(profile.bio);
       setThesis(profile.investmentThesis);
       setAumDisplay(profile.aumDisplay);
-      setCheckSizeDisplay(profile.checkSizeDisplay);
+      const legacyAverage = averageCheckFromLegacy({
+        min: profile.checkSizeMin,
+        max: profile.checkSizeMax,
+        display: profile.checkSizeDisplay,
+      });
+      setAverageCheck(legacyAverage);
+      setLegacyCheckDisplay(legacyAverage === null ? profile.checkSizeDisplay : '');
       setFocusSectors(profile.focusSectors.join(', '));
     } else if (user.preferences?.capital_role === 'gp' || user.preferences?.capital_role === 'lp') {
       setCapitalRole(user.preferences.capital_role);
     }
 
-    setInvestorType(user.preferences?.investor_type || '');
+    setInvestorType(investorTypeLabel(user.preferences?.investor_type));
     const storedEventPrefs = parsePrefs<EventPrefs>(user.preferences?.event_preferences);
     const storedConciergePrefs = parsePrefs<ConciergePrefs>(user.preferences?.concierge_preferences);
     setEventPrefs({
@@ -304,6 +264,17 @@ export default function CapitalProfilePage() {
     if (loading) return;
     hydrateFromUser(capitalProfile);
     setSaveMessage(null);
+
+    // Tabs keep the page mounted, so keep the reader where they are unless the
+    // new panel would open above the fold.
+    const panel = panelRef.current;
+    const main = panel?.closest('main');
+    if (panel && main) {
+      const offset = panel.getBoundingClientRect().top - main.getBoundingClientRect().top;
+      if (offset < 0) {
+        main.scrollBy({ top: offset - 24, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+    }
   }, [section]);
 
   useEffect(() => {
@@ -416,7 +387,13 @@ export default function CapitalProfilePage() {
         bio: bio.trim() || null,
         investmentThesis: thesis.trim() || null,
         aumDisplay: aumDisplay.trim() || null,
-        checkSizeDisplay: checkSizeDisplay.trim() || null,
+        // An average is stored as a one-point range (min = max) so existing
+        // range readers and the directory line both stay correct.
+        checkSizeDisplay:
+          averageCheck !== null ? averageCheckDisplay(averageCheck) : legacyCheckDisplay.trim() || null,
+        checkSizeMin: averageCheck ?? capitalProfile?.checkSizeMin ?? null,
+        checkSizeMax: averageCheck ?? capitalProfile?.checkSizeMax ?? null,
+        currencyCode: 'USD',
         focusSectors: focusSectors
           .split(',')
           .map((s) => s.trim())
@@ -498,10 +475,18 @@ export default function CapitalProfilePage() {
   return (
     <PageFrame>
       <div className="mb-8 lg:mb-10">
-        <h1 className="page-title">
-          {sectionMeta.title}
-        </h1>
-        <p className="mt-3 max-w-2xl text-[15px] text-slate">{sectionMeta.description}</p>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={section}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -2 }}
+            transition={{ duration: MOTION.state, ease: EASE_ENTER, exit: { duration: MOTION.overlayExit, ease: EASE_HOUSE } }}
+          >
+            <h1 className="page-title">{sectionMeta.title}</h1>
+            <p className="mt-3 max-w-2xl text-[15px] text-slate">{sectionMeta.description}</p>
+          </motion.div>
+        </AnimatePresence>
         <div className="gilt-rule mt-6 w-12" />
       </div>
 
@@ -509,11 +494,25 @@ export default function CapitalProfilePage() {
       {error ? <ErrorState message={error} /> : null}
 
       {!loading && !error && user ? (
-        <div className="grid items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-12">
+        <motion.div
+          className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-12"
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: MOTION.image, ease: EASE_ENTER }}
+        >
           <ProfileSettingsNav />
 
-          <div>
+          <div ref={panelRef} className="min-w-0 scroll-mt-6">
+            <AnimatePresence initial={false}>
             {saveMessage ? (
+              <motion.div
+                key="save-message"
+                initial={reduceMotion ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: MOTION.disclosure, ease: EASE_HOUSE }}
+                style={{ overflow: 'hidden' }}
+              >
               <div
                 className={
                   saveMessage.type === 'success'
@@ -523,7 +522,22 @@ export default function CapitalProfilePage() {
               >
                 {saveMessage.text}
               </div>
+              </motion.div>
             ) : null}
+            </AnimatePresence>
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={section}
+                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={{
+                  duration: MOTION.page + 0.06,
+                  ease: EASE_ENTER,
+                  exit: { duration: MOTION.overlayExit, ease: EASE_HOUSE },
+                }}
+              >
 
             {section === 'personal' ? (
               <div id="personal" className={formClass}>
@@ -548,7 +562,10 @@ export default function CapitalProfilePage() {
                     <option value="gp">General Partner (GP)</option>
                   </SelectField>
                   <ProfileInput label="Primary city" value={primaryCity} onChange={setPrimaryCity} />
-                  <AccreditationField className="sm:col-span-2" />
+                  <AccreditationField
+                    className="sm:col-span-2"
+                    footnote="Depending on the vehicle, we may ask for proof of funds during diligence."
+                  />
                 </div>
                 <FormActions
                   saving={saving}
@@ -595,18 +612,32 @@ export default function CapitalProfilePage() {
                       </>
                     ) : (
                       <>
-                        <ProfileInput
+                        <SelectField
                           label="Investor type"
                           value={investorType}
                           onChange={setInvestorType}
-                          placeholder="Family office, endowment, fund of funds..."
                           className="sm:col-span-2"
-                        />
-                        <ProfileInput
-                          label="Allocation / check size"
-                          value={checkSizeDisplay}
-                          onChange={setCheckSizeDisplay}
+                        >
+                          <option value="">Select</option>
+                          {INVESTOR_TYPES.map((option) => (
+                            <option key={option.value} value={option.label}>
+                              {option.label}
+                            </option>
+                          ))}
+                          {investorType && !INVESTOR_TYPES.some((option) => option.label === investorType) ? (
+                            <option value={investorType}>{investorType} (saved)</option>
+                          ) : null}
+                        </SelectField>
+                        <CurrencyInput
+                          label="Average check size"
                           className="sm:col-span-2"
+                          value={averageCheck}
+                          onChange={setAverageCheck}
+                          hint={
+                            legacyCheckDisplay
+                              ? `Previously saved as “${legacyCheckDisplay}”. Enter your typical check.`
+                              : 'Your typical commitment per fund or deal.'
+                          }
                         />
                         <ProfileInput
                           label="Investment interests"
@@ -643,20 +674,22 @@ export default function CapitalProfilePage() {
 
             {section === 'events' ? (
               <div className={formClass}>
-                <div className="grid gap-5">
-                  <PreferenceChips
+                <div className="grid gap-7">
+                  <ChapterPicker
                     label="Preferred cities"
-                    options={PREFERRED_CITIES}
-                    value={eventPrefs.preferred_cities}
-                    onChange={(value) => setEventPrefs((prefs) => ({ ...prefs, preferred_cities: value }))}
+                    value={resolvePreferenceList(eventPrefs.preferred_cities, chapterFor)}
+                    onChange={(cities) =>
+                      setEventPrefs((prefs) => ({ ...prefs, preferred_cities: joinPreferenceList(cities) }))
+                    }
                   />
-                  <PreferenceChips
+                  <BubbleMultiSelect
                     label="Event interests"
                     options={EVENT_INTERESTS}
-                    value={eventPrefs.interests || eventPrefs.formats}
-                    onChange={(value) =>
-                      setEventPrefs((prefs) => ({ ...prefs, interests: value, formats: value }))
-                    }
+                    value={resolvePreferenceList(eventPrefs.interests || eventPrefs.formats, matchInterest)}
+                    onChange={(interests) => {
+                      const value = joinPreferenceList(interests);
+                      setEventPrefs((prefs) => ({ ...prefs, interests: value, formats: value }));
+                    }}
                   />
                   <ProfileInput
                     label="Dietary / hospitality notes"
@@ -769,8 +802,10 @@ export default function CapitalProfilePage() {
                 />
               </div>
             ) : null}
+              </motion.div>
+            </AnimatePresence>
           </div>
-        </div>
+        </motion.div>
       ) : null}
     </PageFrame>
   );

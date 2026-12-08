@@ -180,8 +180,8 @@ function App() {
               <Route path="/events" element={<CapitalMarketsEventsPage />} />
               <Route path="/partners" element={<CapitalMarketsPartnersPage />} />
               <Route path="/getting-started" element={<GettingStartedPage />} />
-              <Route path="/profile" element={<CapitalProfilePage />} />
-              <Route path="/profile/:section" element={<CapitalProfilePage />} />
+              {/* One route for every profile tab, so switching tabs never remounts the page. */}
+              <Route path="/profile/:section?" element={<CapitalProfilePage />} />
             </Route>
             <Route path="/concierge" element={<Navigate to="/dashboard" replace />} />
             <Route path="/members" element={<Navigate to="/dashboard" replace />} />

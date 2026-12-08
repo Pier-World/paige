@@ -1,11 +1,13 @@
 import { useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { EASE_ENTER, isFinancialPath, MOTION } from '../../lib/motion';
+import { EASE_ENTER, isFinancialPath, MOTION, pageTransitionKey } from '../../lib/motion';
 
 /**
  * Enter-only main-column transition. Exit is intentionally omitted so navigation
  * is never delayed and rapid route changes prioritize the latest destination.
  * Same-route clicks and search-param-only changes do not remount (pathname key).
+ * Tabbed pages (/profile/*) share one key, so switching tabs keeps the page
+ * mounted and the page animates only its panel.
  */
 export function PageTransition({
   children,
@@ -27,7 +29,7 @@ export function PageTransition({
 
   return (
     <motion.div
-      key={pathname}
+      key={pageTransitionKey(pathname)}
       className="min-h-0 flex-1"
       initial={{ opacity: 0, y: rise }}
       animate={{ opacity: 1, y: 0 }}

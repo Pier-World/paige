@@ -40,3 +40,16 @@ export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/**
+ * Pages whose sub-paths are tabs of one page (/profile/personal, /profile/privacy).
+ * The shell keeps them mounted across tab changes and lets the page animate
+ * only the panel that changed.
+ */
+export const TABBED_PATHS = ['/profile'] as const;
+
+/** Key for the shell's enter transition: one key per page, not per tab. */
+export function pageTransitionKey(pathname: string): string {
+  const tabbed = TABBED_PATHS.find((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return tabbed ?? pathname;
+}

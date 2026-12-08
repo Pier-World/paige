@@ -151,7 +151,14 @@ function AccreditationDialog({
   );
 }
 
-export function AccreditationField({ className }: { className?: string }) {
+export function AccreditationField({
+  className,
+  footnote,
+}: {
+  className?: string;
+  /** Quiet italic note under the status, e.g. what diligence may ask for. */
+  footnote?: string;
+}) {
   const { user, updateProfile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -259,6 +266,10 @@ export function AccreditationField({ className }: { className?: string }) {
           </Button>
         </>
       )}
+
+      {footnote ? (
+        <p className="mt-3 max-w-xl text-[12.5px] italic leading-relaxed text-slate/90">{footnote}</p>
+      ) : null}
 
       <AccreditationDialog
         open={open}
