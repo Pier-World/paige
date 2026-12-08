@@ -40,20 +40,15 @@
     .pl-sub{font-size:14.5px;color:var(--mute);margin:8px 0 22px}
     .pl fieldset{border:0;margin:0 0 12px;padding:0;min-width:0}
     .pl legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-    .pl-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .pl-opt{position:relative;display:block;margin:0;cursor:pointer}
     .pl-opt input{position:absolute;opacity:0;pointer-events:none}
-    .pl-seg .pl-opt span{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:15px;transition:border-color .15s,box-shadow .15s}
-    .pl-seg .pl-opt:hover span{border-color:#BDBDBD}
-    .pl-seg .pl-opt input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-    .pl-seg .pl-opt input:checked+span:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink)}
     .pl-opt input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
-    .pl-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
-    .pl-chips .pl-opt span{display:inline-block;font-size:13.5px;padding:7px 12px;border-radius:999px;background:var(--soft);color:#3a3a3a;transition:background .15s,color .15s}
+    .pl-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+    .pl-chips .pl-opt span{display:inline-block;font-size:14px;padding:9px 14px;border-radius:999px;background:var(--soft);color:#3a3a3a;transition:background .15s,color .15s}
+    .pl-chips .pl-opt:hover span{background:#E9E9EB}
     .pl-chips .pl-opt input:checked+span{background:var(--ink);color:#fff}
-    .pl-lp{overflow:hidden;transition:max-height .25s ease,opacity .2s ease;max-height:120px;opacity:1}
-    .pl-lp[data-off]{max-height:0;opacity:0;margin:0}
     .pl-g2{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px;margin-top:14px}
+    .pl-wide{grid-column:1/-1}
     .pl-u{display:block;border-bottom:1px solid var(--line);padding:8px 0 10px;margin:0}
     .pl-u:focus-within{border-color:var(--ink)}
     .pl-u small{display:block;font-size:12px;color:var(--mute)}
@@ -67,13 +62,13 @@
     .pl-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
     .pl-step{animation:plIn .35s ease both}
     @keyframes plIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-    @media (prefers-reduced-motion:reduce){.pl-step{animation:none}.pl-lp{transition:none}}
+    @media (prefers-reduced-motion:reduce){.pl-step{animation:none}}
     @media (max-width:860px){
       .pl{grid-template-columns:1fr;border-radius:14px}
       .pl-l{padding:36px 24px 28px;border-right:0;border-bottom:1px solid var(--line);gap:36px}
       .pl-r{padding:32px 24px 36px}
       .pl-email input{font-size:20px}.pl-go{width:46px;height:46px}
-      .pl-stats b{font-size:38px}.pl-stats div+div{padding-left:20px}.pl-stats span{font-size:12px}.pl-g2{grid-template-columns:1fr}.pl-seg .pl-opt span{padding:12px 14px;font-size:14.5px}
+      .pl-stats b{font-size:38px}.pl-stats div+div{padding-left:20px}.pl-stats span{font-size:12px}.pl-g2{grid-template-columns:1fr}.pl-chips .pl-opt span{font-size:13.5px;padding:8px 12px}
     }
   </style>
 
@@ -107,32 +102,26 @@
     <!-- Step 2: optional profile -->
     <form class="pl-step" data-step="profile" hidden novalidate>
       <p class="pl-ok"><i aria-hidden="true">&#10003;</i><span>Subscribed. <span data-next></span></span></p>
-      <p class="pl-q">Where do you sit?</p>
+      <p class="pl-q">What best describes you?</p>
       <p class="pl-sub">Optional. It shapes what we send you and which rooms we invite you to.</p>
       <fieldset>
-        <legend>Your role in private markets</legend>
-        <div class="pl-seg">
-          <label class="pl-opt"><input type="radio" name="role" value="raising"><span>Raising a fund</span></label>
-          <label class="pl-opt"><input type="radio" name="role" value="allocating"><span>Allocating to funds</span></label>
-          <label class="pl-opt"><input type="radio" name="role" value="both"><span>Both</span></label>
-          <label class="pl-opt"><input type="radio" name="role" value="following"><span>Following the market</span></label>
-        </div>
-      </fieldset>
-      <fieldset class="pl-lp" data-off>
-        <legend>Type of allocator</legend>
+        <legend>What best describes you</legend>
         <div class="pl-chips">
-          <label class="pl-opt"><input type="radio" name="lp_type" value="family_office"><span>Family office</span></label>
-          <label class="pl-opt"><input type="radio" name="lp_type" value="fund_of_funds"><span>Fund of funds</span></label>
-          <label class="pl-opt"><input type="radio" name="lp_type" value="endowment_foundation"><span>Endowment / foundation</span></label>
-          <label class="pl-opt"><input type="radio" name="lp_type" value="ria_wealth"><span>RIA / wealth</span></label>
-          <label class="pl-opt"><input type="radio" name="lp_type" value="individual"><span>Individual</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="family_office"><span>Family Office</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="fund_of_funds"><span>Fund of Funds</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="endowment"><span>Endowment</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="vc_firm"><span>VC Firm</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="private_equity"><span>Private Equity (non-VC)</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="hedge_fund"><span>Hedge Fund</span></label>
+          <label class="pl-opt"><input type="radio" name="identity" value="sponsor"><span>Sponsor</span></label>
         </div>
       </fieldset>
       <div class="pl-g2">
         <label class="pl-u"><small>Full name</small><input name="full_name" autocomplete="name" maxlength="120"></label>
+        <label class="pl-u"><small>Title / role</small><input name="title" autocomplete="organization-title" maxlength="120"></label>
         <label class="pl-u"><small>Firm</small><input name="firm" autocomplete="organization" maxlength="160"></label>
         <label class="pl-u"><small>City</small><input name="city" autocomplete="address-level2" maxlength="80"></label>
-        <label class="pl-u"><small>LinkedIn (optional)</small><input name="linkedin" inputmode="url" placeholder="linkedin.com/in/" maxlength="200"></label>
+        <label class="pl-u pl-wide"><small>LinkedIn (optional)</small><input name="linkedin" inputmode="url" placeholder="linkedin.com/in/" maxlength="200"></label>
       </div>
       <div class="pl-act">
         <button class="pl-skip" type="button" data-skip>Skip</button>
@@ -181,7 +170,7 @@
 
     function show(name) {
       Object.keys(steps).forEach(function (k) { steps[k].hidden = k !== name; });
-      var focusTarget = name === 'profile' ? steps.profile.querySelector('input[name="role"]') : steps[name];
+      var focusTarget = name === 'profile' ? steps.profile.querySelector('input[name="identity"]') : steps[name];
       if (focusTarget && focusTarget.focus) focusTarget.focus({ preventScroll: true });
     }
 
@@ -220,27 +209,19 @@
       }).catch(function () { busy(form, false); err.textContent = 'Something went wrong. Please try again.'; });
     });
 
-    // LP type only applies to people who allocate.
-    steps.profile.addEventListener('change', function (e) {
-      if (e.target.name !== 'role') return;
-      var lp = steps.profile.querySelector('.pl-lp');
-      var isLp = e.target.value === 'allocating' || e.target.value === 'both';
-      if (isLp) lp.removeAttribute('data-off'); else { lp.setAttribute('data-off', ''); lp.querySelectorAll('input').forEach(function (i) { i.checked = false; }); }
-    });
-
     steps.profile.querySelector('[data-skip]').addEventListener('click', function () { track('newsletter_profile_skipped'); show('done'); });
 
     steps.profile.addEventListener('submit', function (e) {
       e.preventDefault();
       var form = steps.profile, err = form.querySelector('.pl-err'), f = form.elements;
       function val(name) { var el = f[name]; if (!el) return ''; if (el.length !== undefined && !el.tagName) { for (var i = 0; i < el.length; i++) if (el[i].checked) return el[i].value; return ''; } return (el.value || '').trim(); }
-      var body = { step: 'profile', token: token, role: val('role'), lp_type: val('lp_type'), full_name: val('full_name'), firm: val('firm'), city: val('city'), linkedin: val('linkedin') };
+      var body = { step: 'profile', token: token, identity: val('identity'), full_name: val('full_name'), title: val('title'), firm: val('firm'), city: val('city'), linkedin: val('linkedin') };
       err.textContent = '';
       busy(form, true);
       post(body).then(function (r) {
         busy(form, false);
         if (!r.ok) { err.textContent = 'We couldn’t save that. You’re still subscribed.'; track('newsletter_signup_failed', { step: 'profile' }); return; }
-        track('newsletter_profile_saved', { role: body.role || null, lp_type: body.lp_type || null });
+        track('newsletter_profile_saved', { identity: body.identity || null });
         show('done');
       }).catch(function () { busy(form, false); err.textContent = 'We couldn’t save that. You’re still subscribed.'; });
     });

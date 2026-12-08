@@ -37,29 +37,25 @@ test('normalizeLinkedIn accepts common forms and rejects other hosts', () => {
   assert.equal(normalizeLinkedIn(''), null);
 });
 
-test('parseProfile only keeps LP type for allocators and drops unknown options', () => {
-  const lp = parseProfile({ role: 'allocating', lp_type: 'family_office', full_name: ' Alex   Morgan ', firm: 'Harbor', city: 'New York' });
-  assert.equal(lp.role, 'allocating');
-  assert.equal(lp.lpType, 'family_office');
-  assert.equal(lp.fullName, 'Alex Morgan');
+test('parseProfile keeps known Identity options and drops unknown ones', () => {
+  const p = parseProfile({ identity: 'family_office', full_name: ' Alex   Morgan ', title: ' Partner ', firm: 'Harbor', city: 'New York' });
+  assert.equal(p.identity, 'family_office');
+  assert.equal(p.fullName, 'Alex Morgan');
+  assert.equal(p.title, 'Partner');
 
-  const gp = parseProfile({ role: 'raising', lp_type: 'family_office' });
-  assert.equal(gp.lpType, null);
-
-  const junk = parseProfile({ role: '__proto__', lp_type: 'toString' });
-  assert.equal(junk.role, null);
-  assert.equal(junk.lpType, null);
+  const junk = parseProfile({ identity: '__proto__', role: 'allocating' });
+  assert.equal(junk.identity, null);
   assert.equal(hasAnyProfileValue(junk), false);
 });
 
-test('buildCustomFields sends only filled fields with beehiiv display names', () => {
-  const fields = buildCustomFields(parseProfile({ role: 'both', lp_type: 'ria_wealth', full_name: 'Alex Morgan', city: 'NYC' }));
+test('buildCustomFields sends only filled fields with beehiiv display names and option labels', () => {
+  const fields = buildCustomFields(parseProfile({ identity: 'private_equity', full_name: 'Alex Morgan', title: 'Principal', city: 'NYC' }));
   assert.deepEqual(fields, [
     { name: 'First Name', value: 'Alex' },
     { name: 'Last Name', value: 'Morgan' },
+    { name: 'Title/Role', value: 'Principal' },
     { name: 'Location', value: 'NYC' },
-    { name: 'Pier Role', value: 'Both' },
-    { name: 'LP Type', value: 'RIA / wealth' },
+    { name: 'Identity', value: 'Private Equity (non-VC)' },
   ]);
   assert.deepEqual(buildCustomFields(parseProfile({})), []);
 });

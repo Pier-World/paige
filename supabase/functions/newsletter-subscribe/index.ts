@@ -1,7 +1,7 @@
 /// <reference types="https://esm.sh/@supabase/functions-js/src/edge-runtime.d.ts" />
 // Public newsletter signup for joinpier.com.
 //   POST {step:"email", email, utm_*, referring_site, page, website(honeypot)}  -> creates the beehiiv subscription, returns a step-2 token
-//   POST {step:"profile", token, role, lp_type, full_name, firm, city, linkedin}  -> writes beehiiv custom fields
+//   POST {step:"profile", token, identity, full_name, title, firm, city, linkedin}  -> writes beehiiv custom fields
 // Every signup is also kept in public.newsletter_signups (best effort) for the CRM.
 import { createClient } from 'npm:@supabase/supabase-js@2.39.7';
 import {
@@ -148,10 +148,10 @@ Deno.serve(async (req) => {
       await record({
         email: claims.email,
         beehiiv_subscription_id: claims.sub,
-        role: profile.role,
-        lp_type: profile.lpType,
+        identity: profile.identity,
         first_name: first,
         last_name: last,
+        title: profile.title,
         firm: profile.firm,
         city: profile.city,
         linkedin_url: profile.linkedin,

@@ -3,7 +3,7 @@
 Replaces the beehiiv iframe embed on the joinpier.com homepage with a two-step form in the site's own style.
 
 - **Step 1:** work email only. Creates the beehiiv subscription (welcome email on, UTM and referrer captured).
-- **Step 2 (optional):** role (raising / allocating / both / following), LP type for allocators, name, firm, city, LinkedIn. Written to beehiiv custom fields.
+- **Step 2 (optional):** Identity (the existing beehiiv list field), name, title/role, firm, city, LinkedIn. Written to existing beehiiv custom fields, so no new fields are needed.
 - Every signup is mirrored to `public.newsletter_signups` in Supabase for the CRM.
 
 Files:
@@ -17,10 +17,10 @@ Files:
 
 ## Go-live checklist
 
-1. In beehiiv, create two custom fields (text): **Pier Role** and **LP Type**. The function also writes the existing fields First Name, Last Name, Company, Location and LinkedIn.
+1. No new beehiiv fields needed: the function writes the existing First Name, Last Name, Title/Role, Company, Location, LinkedIn and Identity. If you add an option to Identity in beehiiv, add it to `IDENTITY_OPTIONS` in `lib.ts` and to the embed too.
 2. Run the migration SQL in Supabase.
 3. Set edge function secrets: `BEEHIIV_API_KEY`, `BEEHIIV_PUBLICATION_ID` (`pub_c961a1ef-…`), `NEWSLETTER_TOKEN_SECRET` (any long random string). Optional `NEWSLETTER_ALLOWED_ORIGINS` (default: joinpier.com, www.joinpier.com, *.webflow.io).
-4. Deploy: `supabase functions deploy newsletter-subscribe` (JWT verification is off for this function in `config.toml`).
+4. Deploy: `supabase functions deploy newsletter-subscribe --project-ref oifchjaqembbkdyfjctp` (JWT verification is off for this function in `config.toml`).
 5. In Webflow, replace the beehiiv embed with `newsletter-signup.html`, publish to the webflow.io staging domain, and test one real signup.
 6. Publish to joinpier.com.
 

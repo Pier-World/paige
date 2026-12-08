@@ -1,32 +1,30 @@
 // Pure helpers for the public newsletter signup on joinpier.com.
 // Kept free of Deno-only APIs so they run under `node --test` as well as the edge runtime.
 
-export const ROLE_OPTIONS = {
-  raising: 'Raising a fund',
-  allocating: 'Allocating to funds',
-  both: 'Both',
-  following: 'Following the market',
+/**
+ * Options of the existing beehiiv list field "Identity". Values must match beehiiv's option labels exactly;
+ * keys are what the form posts. To add an option, add it in beehiiv first, then here and in the embed.
+ */
+export const IDENTITY_OPTIONS = {
+  family_office: 'Family Office',
+  fund_of_funds: 'Fund of Funds',
+  endowment: 'Endowment',
+  private_equity: 'Private Equity (non-VC)',
+  vc_firm: 'VC Firm',
+  hedge_fund: 'Hedge Fund',
+  sponsor: 'Sponsor',
 } as const;
-export type RoleKey = keyof typeof ROLE_OPTIONS;
+export type IdentityKey = keyof typeof IDENTITY_OPTIONS;
 
-export const LP_TYPE_OPTIONS = {
-  family_office: 'Family office',
-  fund_of_funds: 'Fund of funds',
-  endowment_foundation: 'Endowment / foundation',
-  ria_wealth: 'RIA / wealth',
-  individual: 'Individual',
-} as const;
-export type LpTypeKey = keyof typeof LP_TYPE_OPTIONS;
-
-/** beehiiv custom field display names the function writes to. Fields must already exist in beehiiv. */
+/** beehiiv custom field display names the function writes to. All already exist in the Pier publication. */
 export const BEEHIIV_FIELDS = {
   firstName: 'First Name',
   lastName: 'Last Name',
+  title: 'Title/Role',
   firm: 'Company',
   city: 'Location',
   linkedin: 'LinkedIn',
-  role: 'Pier Role',
-  lpType: 'LP Type',
+  identity: 'Identity',
 } as const;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -79,22 +77,19 @@ function pick<T extends Record<string, string>>(options: T, raw: unknown): keyof
 }
 
 export interface ProfileInput {
-  role: RoleKey | null;
-  lpType: LpTypeKey | null;
+  identity: IdentityKey | null;
   fullName: string | null;
+  title: string | null;
   firm: string | null;
   city: string | null;
   linkedin: string | null;
 }
 
 export function parseProfile(body: Record<string, unknown>): ProfileInput {
-  const role = pick(ROLE_OPTIONS, body.role) as RoleKey | null;
-  // LP type only makes sense for people who allocate.
-  const lpType = role === 'allocating' || role === 'both' ? (pick(LP_TYPE_OPTIONS, body.lp_type) as LpTypeKey | null) : null;
   return {
-    role,
-    lpType,
+    identity: pick(IDENTITY_OPTIONS, body.identity) as IdentityKey | null,
     fullName: cleanText(body.full_name, 120),
+    title: cleanText(body.title, 120),
     firm: cleanText(body.firm, 160),
     city: cleanText(body.city, 80),
     linkedin: normalizeLinkedIn(body.linkedin),
@@ -102,7 +97,7 @@ export function parseProfile(body: Record<string, unknown>): ProfileInput {
 }
 
 export function hasAnyProfileValue(p: ProfileInput): boolean {
-  return Boolean(p.role || p.lpType || p.fullName || p.firm || p.city || p.linkedin);
+  return Boolean(p.identity || p.fullName || p.title || p.firm || p.city || p.linkedin);
 }
 
 export type CustomField = { name: string; value: string };
@@ -113,11 +108,11 @@ export function buildCustomFields(p: ProfileInput, fields = BEEHIIV_FIELDS): Cus
   const { first, last } = splitName(p.fullName);
   if (first) out.push({ name: fields.firstName, value: first });
   if (last) out.push({ name: fields.lastName, value: last });
+  if (p.title) out.push({ name: fields.title, value: p.title });
   if (p.firm) out.push({ name: fields.firm, value: p.firm });
   if (p.city) out.push({ name: fields.city, value: p.city });
   if (p.linkedin) out.push({ name: fields.linkedin, value: p.linkedin });
-  if (p.role) out.push({ name: fields.role, value: ROLE_OPTIONS[p.role] });
-  if (p.lpType) out.push({ name: fields.lpType, value: LP_TYPE_OPTIONS[p.lpType] });
+  if (p.identity) out.push({ name: fields.identity, value: IDENTITY_OPTIONS[p.identity] });
   return out;
 }
 

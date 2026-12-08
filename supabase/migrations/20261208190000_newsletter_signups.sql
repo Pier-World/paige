@@ -3,10 +3,10 @@
 create table if not exists public.newsletter_signups (
   email text primary key check (email = lower(email)),
   beehiiv_subscription_id text,
-  role text check (role in ('raising', 'allocating', 'both', 'following')),
-  lp_type text check (lp_type in ('family_office', 'fund_of_funds', 'endowment_foundation', 'ria_wealth', 'individual')),
+  identity text check (identity in ('family_office', 'fund_of_funds', 'endowment', 'private_equity', 'vc_firm', 'hedge_fund', 'sponsor')),
   first_name text,
   last_name text,
+  title text,
   firm text,
   city text,
   linkedin_url text,
