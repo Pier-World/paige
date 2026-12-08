@@ -27,7 +27,7 @@
     .pl-stats b{display:block;font-family:var(--serif);font-weight:400;font-size:48px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
     .pl-stats span{display:block;margin-top:8px;font-size:13px;color:var(--mute)}
     .pl-r{padding:64px;display:flex;flex-direction:column;justify-content:center;min-height:100%}
-    .pl-step[hidden]{display:none!important}
+    .pl [hidden]{display:none!important}
     .pl label.pl-cap,.pl .pl-cap{display:block;font-size:13px;color:var(--mute);margin:0 0 10px}
     .pl-email{display:flex;align-items:center;gap:12px;border-bottom:1.5px solid var(--ink);padding-bottom:12px}
     .pl-email input{flex:1;min-width:0;border:0;outline:0;font:400 26px var(--sans);color:var(--ink);background:transparent;padding:0}
@@ -104,7 +104,7 @@
 
     <!-- Step 2: optional profile -->
     <form class="pl-step" data-step="profile" hidden novalidate>
-      <p class="pl-ok"><i aria-hidden="true">&#10003;</i><span>Subscribed. <span data-next></span></span></p>
+      <p class="pl-ok"><i aria-hidden="true">&#10003;</i><span>Subscribed. <span data-welcome></span></span></p>
       <p class="pl-q">What best describes you?</p>
       <p class="pl-sub">Optional. It shapes what we send you and which rooms we invite you to.</p>
       <fieldset>
@@ -137,7 +137,7 @@
     <div class="pl-step pl-done" data-step="done" hidden tabindex="-1">
       <p class="pl-ok"><i aria-hidden="true">&#10003;</i><span>You're all set.</span></p>
       <p class="pl-q">See you in your inbox.</p>
-      <p class="pl-sub" data-next-done></p>
+      <p class="pl-sub" data-welcome-done hidden></p>
     </div>
   </div>
 
@@ -159,17 +159,20 @@
       try { if (window.gtag) window.gtag('event', name, props || {}); } catch (e) {}
     }
 
-    // The community letter goes out on the first Tuesday of each month.
-    function nextLetterDate(now) {
-      function firstTuesday(y, m) { var d = new Date(y, m, 1); d.setDate(1 + ((2 - d.getDay() + 7) % 7)); return d; }
-      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      var d = firstTuesday(now.getFullYear(), now.getMonth());
-      if (d <= today) d = firstTuesday(now.getFullYear(), now.getMonth() + 1);
-      return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    // Welcome line depends on the Identity picked: LPs are allocators, GPs are investors.
+    var LP_IDENTITIES = ['family_office', 'fund_of_funds', 'endowment'];
+    function welcomeText(identity) {
+      if (!identity) return '';
+      return 'Welcome to the next generation of ' + (LP_IDENTITIES.indexOf(identity) !== -1 ? 'allocators' : 'investors') + '.';
     }
-    var nextText = 'The next letter lands ' + nextLetterDate(new Date()) + '.';
-    root.querySelector('[data-next]').textContent = nextText;
-    root.querySelector('[data-next-done]').textContent = nextText;
+    function setWelcome(identity) {
+      var text = welcomeText(identity);
+      root.querySelector('[data-welcome]').textContent = text;
+      var done = root.querySelector('[data-welcome-done]');
+      done.textContent = text;
+      done.hidden = !text;
+    }
+    setWelcome('');
 
     function show(name) {
       Object.keys(steps).forEach(function (k) { steps[k].hidden = k !== name; });
@@ -211,6 +214,8 @@
         show(token ? 'profile' : 'done');
       }).catch(function () { busy(form, false); err.textContent = 'Something went wrong. Please try again.'; });
     });
+
+    steps.profile.addEventListener('change', function (e) { if (e.target.name === 'identity') setWelcome(e.target.value); });
 
     steps.profile.querySelector('[data-skip]').addEventListener('click', function () { track('newsletter_profile_skipped'); show('done'); });
 
