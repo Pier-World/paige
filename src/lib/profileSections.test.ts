@@ -38,3 +38,12 @@ test('unknown sections fall back to personal', () => {
   assert.equal(isProfileSection('member'), false);
   assert.equal(canonicalProfileHref('unknown', ''), '/profile/personal');
 });
+
+test('profile tabs share one page transition key so the page does not remount', async () => {
+  const { pageTransitionKey } = await import('./motion.ts');
+  assert.equal(pageTransitionKey('/profile/personal'), '/profile');
+  assert.equal(pageTransitionKey('/profile/privacy'), '/profile');
+  assert.equal(pageTransitionKey('/profile'), '/profile');
+  assert.equal(pageTransitionKey('/profiles'), '/profiles');
+  assert.equal(pageTransitionKey('/deals/abc'), '/deals/abc');
+});

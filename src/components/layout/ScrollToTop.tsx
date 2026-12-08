@@ -7,6 +7,7 @@ import {
   restoreMainScroll,
   saveMainScroll,
 } from '../../lib/routeMemory';
+import { pageTransitionKey } from '../../lib/motion';
 
 function scrollShellToTop() {
   const main = document.querySelector('main');
@@ -22,6 +23,7 @@ function scrollShellToTop() {
  * - Returning to that collection (back/forward or detail→index) → restore.
  * - Forward navigation to a new collection or unrelated page → reset.
  * - Hash targets keep their own scroll behavior.
+ * - Switching tabs within one page (/profile/*) leaves scroll to the page.
  */
 export const ScrollToTop: React.FC = () => {
   const { pathname, hash } = useLocation();
@@ -38,6 +40,7 @@ export const ScrollToTop: React.FC = () => {
     previousPath.current = to;
 
     if (hash) return;
+    if (from !== to && pageTransitionKey(from) === pageTransitionKey(to)) return;
 
     const fromRoot = collectionRoot(from);
     if (fromRoot && isCollectionIndex(from) && isDetailOf(to, fromRoot)) {
