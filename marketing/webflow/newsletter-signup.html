@@ -14,6 +14,9 @@
       display:grid;grid-template-columns:1fr 1fr;overflow:hidden;max-width:1360px;margin:0 auto;text-align:left;
       -webkit-font-smoothing:antialiased}
     .pl *,.pl *:before,.pl *:after{box-sizing:border-box}
+    .pl,.pl p,.pl div,.pl form,.pl label{text-align:left}
+    .pl label{font-weight:400;margin:0}
+    .pl p{display:block}
     .pl-l{padding:64px 64px 56px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:56px}
     .pl-tag{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
     .pl-tag i{width:7px;height:7px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.12)}
@@ -34,7 +37,7 @@
     .pl-go svg{width:20px;height:20px}
     .pl-fine{margin:16px 0 0;font-size:13px;color:var(--mute)}
     .pl-err{margin:12px 0 0;font-size:13.5px;color:var(--err);min-height:1em}
-    .pl-ok{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ok);margin:0 0 26px}
+    .pl .pl-ok{display:flex;justify-content:flex-start;gap:10px;align-items:center;font-size:14px;color:var(--ok);margin:0 0 26px}
     .pl-ok i{flex:none;width:20px;height:20px;border-radius:50%;background:#16A34A;color:#fff;display:grid;place-items:center;font-size:11px;font-style:normal}
     .pl-q{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1.05;margin:0}
     .pl-sub{font-size:14.5px;color:var(--mute);margin:8px 0 22px}
