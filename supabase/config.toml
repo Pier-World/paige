@@ -323,6 +323,10 @@ verify_jwt = false
 [functions.intercom-webhook]
 verify_jwt = false
 
+# Public newsletter signup form on joinpier.com (no Supabase session; origin allowlist + signed step-2 token)
+[functions.newsletter-subscribe]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327
