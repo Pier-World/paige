@@ -115,7 +115,7 @@ export function BubbleMultiSelect({
 
 /* ------------------------------------------------------------------ chapters */
 
-const REGION_ORDER: Chapter['region'][] = ['North America', 'Europe', 'Middle East'];
+const REGION_ORDER: Chapter['region'][] = ['North America', 'Europe', 'Asia'];
 
 /**
  * City chapters: featured chapters as quick picks, every chapter behind

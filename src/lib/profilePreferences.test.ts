@@ -24,16 +24,18 @@ test('there are 15 chapters with unique names, and featured ones are a subset', 
 });
 
 test('legacy city spellings resolve to chapters', () => {
-  assert.equal(chapterFor('NYC'), 'New York');
+  assert.equal(chapterFor('NYC'), 'New York City');
+  assert.equal(chapterFor('New York'), 'New York City');
   assert.equal(chapterFor(' sf '), 'San Francisco');
   assert.equal(chapterFor('Washington DC'), 'Washington, D.C.');
-  assert.equal(chapterFor('the hamptons'), 'Hamptons');
+  assert.equal(chapterFor('NJ'), 'New Jersey');
+  assert.equal(chapterFor('Korea'), 'South Korea');
   assert.equal(chapterFor('Lisbon'), null);
 });
 
 test('saved city lists keep custom cities and drop duplicates', () => {
   assert.deepEqual(resolvePreferenceList('NYC, Miami, New York, Lisbon', chapterFor), [
-    'New York',
+    'New York City',
     'Miami',
     'Lisbon',
   ]);
