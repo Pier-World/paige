@@ -11,6 +11,7 @@ import { CapitalMarketsLayout } from './components/layout/CapitalMarketsLayout';
 import { AuthLoading } from './pages/auth/AuthShell';
 import { importWithChunkReloadOnce } from './lib/chunkLoadRetry';
 import { postAuthPath } from './lib/capitalOnboarding';
+import { isAdmin } from './lib/adminTools';
 
 const WelcomePage = lazy(() => importWithChunkReloadOnce(() => import('./pages/WelcomePage')));
 
@@ -74,6 +75,26 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   // Skip onboarding redirect for admin routes so admins can reach /admin/members/new
   if (!isAdminRoute && (user.onboarding_completed === false || user.onboarding_completed === undefined)) {
     return <Navigate to="/onboarding" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+// Admin route - signed-in members whose members.role is 'admin'; everyone else goes to /dashboard.
+// The pages and Supabase RLS check the role again, so this is not the only gate.
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <AuthLoading />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!isAdmin(user)) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;
@@ -220,45 +241,45 @@ function App() {
             <Route path="/preferences/all" element={<Navigate to="/profile/personal" replace />} />
             <Route path="/conversation/:taskId?" element={<Navigate to="/dashboard" replace />} />
 
-            {/* Admin: manual member creation (protected; page enforces admin role) */}
+            {/* Admin tools: AdminRoute checks members.role; each page also checks it. List them in src/lib/adminTools.ts. */}
             <Route
               path="/admin/members/new"
               element={
-                <ProtectedRoute>
+                <AdminRoute>
                   <NewMember />
-                </ProtectedRoute>
+                </AdminRoute>
               }
             />
             <Route
               path="/admin/deals"
               element={
-                <ProtectedRoute>
+                <AdminRoute>
                   <CapitalDealsAdmin />
-                </ProtectedRoute>
+                </AdminRoute>
               }
             />
             <Route
               path="/admin/fund-radar"
               element={
-                <ProtectedRoute>
+                <AdminRoute>
                   <FundRadarAdmin />
-                </ProtectedRoute>
+                </AdminRoute>
               }
             />
             <Route
               path="/admin/applications"
               element={
-                <ProtectedRoute>
+                <AdminRoute>
                   <ApplicationsAdmin />
-                </ProtectedRoute>
+                </AdminRoute>
               }
             />
             <Route
               path="/admin/venture"
               element={
-                <ProtectedRoute>
+                <AdminRoute>
                   <VentureTerminal />
-                </ProtectedRoute>
+                </AdminRoute>
               }
             />
 
