@@ -8,6 +8,7 @@ import { LAYOUT_SPRING, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import type { User as PierUser } from '../../types';
 import { AccountMenu } from './AccountMenu';
+import { AdminToolsNav } from './AdminToolsNav';
 import { NAV_ITEMS } from './navItems';
 import { OrientationWidget } from '../capital-markets/OrientationWidget';
 
@@ -138,48 +139,53 @@ function SidebarContent({
         <BrandLockup onNavigate={onNavigate} />
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-6" aria-label="Primary">
-        <LayoutGroup id={hairlineId}>
-          <ul className="space-y-0.5">
-            {NAV_ITEMS.map(({ label, path, icon: Icon, pierPlusOnly }) => {
-              const locked = pierPlusOnly && !pierPlus;
-              return (
-                <li key={path}>
-                  <NavLink
-                    to={path}
-                    onClick={onNavigate}
-                    onMouseEnter={() => prefetchRoute(path)}
-                    onFocus={() => prefetchRoute(path)}
-                    className={({ isActive }) =>
-                      cn(
-                        'group relative flex h-10 items-center gap-3 rounded-pier px-3 text-[14px] transition-colors duration-150',
-                        isActive
-                          ? 'font-medium text-ink'
-                          : locked
-                            ? 'text-ink/45 hover:bg-porcelain/60 hover:text-ink'
-                            : 'text-ink/70 hover:bg-porcelain/60 hover:text-ink'
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <NavHairline active={isActive} layoutId={`${hairlineId}-mark`} />
-                        <Icon
-                          className={cn(
-                            'h-4 w-4 flex-shrink-0 stroke-[1.25]',
-                            isActive ? 'text-ink' : 'text-slate group-hover:text-ink'
-                          )}
-                        />
-                        <span className="flex-1 tracking-[-0.01em]">{label}</span>
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
-        </LayoutGroup>
-      </nav>
+      {/* One scroll area, so the admin block never squeezes the primary nav on short screens. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <nav className="px-3 py-6" aria-label="Primary">
+          <LayoutGroup id={hairlineId}>
+            <ul className="space-y-0.5">
+              {NAV_ITEMS.map(({ label, path, icon: Icon, pierPlusOnly }) => {
+                const locked = pierPlusOnly && !pierPlus;
+                return (
+                  <li key={path}>
+                    <NavLink
+                      to={path}
+                      onClick={onNavigate}
+                      onMouseEnter={() => prefetchRoute(path)}
+                      onFocus={() => prefetchRoute(path)}
+                      className={({ isActive }) =>
+                        cn(
+                          'group relative flex h-10 items-center gap-3 rounded-pier px-3 text-[14px] transition-colors duration-150',
+                          isActive
+                            ? 'font-medium text-ink'
+                            : locked
+                              ? 'text-ink/45 hover:bg-porcelain/60 hover:text-ink'
+                              : 'text-ink/70 hover:bg-porcelain/60 hover:text-ink'
+                        )
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <NavHairline active={isActive} layoutId={`${hairlineId}-mark`} />
+                          <Icon
+                            className={cn(
+                              'h-4 w-4 flex-shrink-0 stroke-[1.25]',
+                              isActive ? 'text-ink' : 'text-slate group-hover:text-ink'
+                            )}
+                          />
+                          <span className="flex-1 tracking-[-0.01em]">{label}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </LayoutGroup>
+  </nav>
+
+        <AdminToolsNav onNavigate={onNavigate} />
+      </div>
 
       <div className="px-3 pb-3">
         <OrientationWidget onNavigate={onNavigate} />
