@@ -1043,7 +1043,7 @@ export async function getCapitalPartners(): Promise<CapitalPartner[]> {
       .order('created_at', { ascending: false })
       .abortSignal(capitalAbortSignal());
 
-    if (error) throw new Error(`Unable to load partners: ${error.message}`);
+    if (error) throw new Error(`Unable to load member benefits: ${error.message}`);
 
     return (data ?? []).map(mapPerkPartner).sort(sortPartners);
   });

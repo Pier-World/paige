@@ -19,7 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, pierPlusOnly: false },
   { id: 'deals', label: 'Deal Flow', path: '/deals', icon: TrendingUp, pierPlusOnly: false },
   { id: 'events', label: 'Gatherings', path: '/events', icon: Calendar, pierPlusOnly: false },
-  { id: 'partners', label: 'Partners', path: '/partners', icon: Building2, pierPlusOnly: false },
+  { id: 'partners', label: 'Member Benefits', path: '/partners', icon: Building2, pierPlusOnly: false },
 ];
 
 export function navItem(id: NavSection): NavItem {

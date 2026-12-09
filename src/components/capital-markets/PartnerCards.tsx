@@ -179,7 +179,7 @@ export function FeaturedPartnerCard({ partner, onSelect }: PartnerSelectProps) {
       <PartnerCover src={partner.imageUrl} ratioClass="aspect-[3/2]" />
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="eyebrow">{meta || 'Partner'}</p>
+          <p className="eyebrow">{meta || 'Member benefit'}</p>
           {accessLabel ? <PierPlusMark /> : null}
         </div>
         <h2 className="font-display text-[22px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[24px]">
@@ -300,14 +300,14 @@ export function PartnerDetailModal({ partner, onClose }: PartnerDetailModalProps
             <div className="p-6 sm:p-8">
               <div className="mb-6">
                 <div className="flex items-center justify-between gap-4">
-                  <p className="eyebrow">{meta || 'Partner'}</p>
+                  <p className="eyebrow">{meta || 'Member benefit'}</p>
                   <div className="flex shrink-0 items-center gap-3">
                     {accessLabel ? <PierPlusMark /> : null}
                     <button
                       type="button"
                       onClick={onClose}
                       className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-slate hover:border-ink/30 hover:text-ink"
-                      aria-label="Close partner details"
+                      aria-label="Close benefit details"
                     >
                       <X className="h-4 w-4" />
                     </button>

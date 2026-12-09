@@ -2,7 +2,7 @@ import { PageFrame } from '../layout/PageFrame';
 import { UpgradePrompt } from './UpgradePrompt';
 
 const UPGRADE_DESCRIPTION =
-  'Names, terms, contacts, and documents stay with Pier+. Events and Partners remain available on Standard.';
+  'Names, terms, contacts, and documents stay with Pier+. Events and Member Benefits remain available on Standard.';
 
 export function AnonymizedDealPreview({
   variant,

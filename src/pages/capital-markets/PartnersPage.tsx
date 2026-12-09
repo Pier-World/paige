@@ -129,13 +129,13 @@ export default function PartnersPage() {
     <PageFrame>
       <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="page-title">Partner network.</h1>
+          <h1 className="page-title">Member benefits.</h1>
           <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
             Privileges and preferred access across the Pier network.
           </p>
         </div>
         <label className="relative block w-full shrink-0 sm:mt-2 sm:w-60">
-          <span className="sr-only">Search partners</span>
+          <span className="sr-only">Search member benefits</span>
           <Search
             aria-hidden
             className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate"
@@ -144,18 +144,18 @@ export default function PartnersPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search partners"
+            placeholder="Search benefits"
             className="h-9 w-full border-0 border-b border-border bg-transparent pl-6 pr-0 text-[13px] text-ink placeholder:text-slate focus:border-ink/50 focus:outline-none"
           />
         </label>
       </header>
 
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
-      <ContentReveal loading={loading} skeleton={<LoadingState label="Loading partners" variant="cards" />}>
+      <ContentReveal loading={loading} skeleton={<LoadingState label="Loading member benefits" variant="cards" />}>
         {!error ? (
           <>
             <ChipGroup
-              label="Partner categories"
+              label="Benefit categories"
               layoutGroupId="pier-chips-partners"
               className="no-scrollbar -mx-6 mb-8 flex flex-nowrap items-center gap-x-1 overflow-x-auto px-6 sm:-mx-10 sm:px-10 lg:mx-0 lg:px-0"
             >
@@ -179,7 +179,7 @@ export default function PartnersPage() {
 
             <section className="mb-12">
               {featured.length === 0 ? (
-                <EmptyState title="No featured partners match." description="Adjust filters or search." />
+                <EmptyState title="No featured benefits match." description="Adjust filters or search." />
               ) : (
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                   {featured.map((partner) => (
@@ -190,9 +190,9 @@ export default function PartnersPage() {
             </section>
 
             <section>
-              <p className="eyebrow mb-4">All partners</p>
+              <p className="eyebrow mb-4">All benefits</p>
               {regular.length === 0 ? (
-                <EmptyState title="No additional partners." description="Try a different filter or search term." />
+                <EmptyState title="No additional benefits." description="Try a different filter or search term." />
               ) : (
                 <div className="border-t border-border">
                   {regular.map((partner) => (
