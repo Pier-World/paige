@@ -162,7 +162,7 @@ export function BlurredUpgradeTeaser({ label }: { label: string }) {
     <UpgradePrompt
       variant="inline"
       title={label}
-      description="Names, terms, contacts, and documents stay with Pier+. Events and Partners remain available on Standard."
+      description="Names, terms, contacts, and documents stay with Pier+. Events and Member Benefits remain available on Standard."
     />
   );
 }

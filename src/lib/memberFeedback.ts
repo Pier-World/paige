@@ -15,7 +15,7 @@ export const FEEDBACK_CATEGORIES = [
   { id: 'deal_flow', label: 'Deal flow', hint: 'Deals, data rooms, sharing an opportunity' },
   { id: 'gatherings', label: 'Gatherings', hint: 'Dinners, summits, RSVPs' },
   { id: 'network', label: 'Members & intros', hint: 'Finding people, introductions' },
-  { id: 'partners', label: 'Partners', hint: 'Partner offers and perks' },
+  { id: 'partners', label: 'Member Benefits', hint: 'Member offers and perks' },
   { id: 'bug', label: 'Something broke', hint: 'An error, or something not working' },
   { id: 'idea', label: 'An idea', hint: 'Something you wish Pier did' },
 ] as const;

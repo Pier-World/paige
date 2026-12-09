@@ -50,7 +50,7 @@ const CapitalProfilePage = lazy(() =>
 /**
  * Retired full-page routes (components removed from repo; `<Navigate>` aliases remain below):
  * - `/calendar` → `/events`
- * - `/perks`, `/perks/:id` → `/partners`
+ * - `/perks`, `/perks/:id` → `/partners` (Member Benefits)
  * - `/travel`, `/concierge`, `/conversation` → `/dashboard`
  * - `/tasks`, `/home`, `/memberships`, `/experiences`, `/explore`, `/membership` → `/dashboard`
  * - `/admin` (no trailing path) → `/dashboard`
