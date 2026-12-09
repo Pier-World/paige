@@ -65,9 +65,18 @@ function roleLine(a: MembershipApplication): string {
   return parts.join(' + ') || '—';
 }
 
+function otherEmails(a: MembershipApplication): string[] {
+  const raw = a.answers?.other_emails;
+  return Array.isArray(raw) ? raw.filter((e): e is string => typeof e === 'string') : [];
+}
+
+function displayName(a: MembershipApplication): string {
+  return [a.first_name, a.last_name].filter(Boolean).join(' ').trim() || a.email;
+}
+
 function matches(a: MembershipApplication, q: string): boolean {
   if (!q) return true;
-  const hay = [a.first_name, a.last_name, a.email, a.firm, a.title, a.city, a.referrer_name, ...(a.tags ?? [])]
+  const hay = [a.first_name, a.last_name, a.email, ...otherEmails(a), a.firm, a.title, a.city, a.referrer_name, ...(a.tags ?? [])]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -153,8 +162,11 @@ export default function ApplicationsAdmin() {
   const shown = useMemo(
     () =>
       apps.filter((a) => {
-        if (view === 'open' && !OPEN_REVIEW_STATUSES.includes(a.status)) return false;
-        if (view !== 'open' && view !== 'all' && a.status !== view) return false;
+        // A search looks across every status, so nobody seems missing just because
+        // they sit in Invited, Declined or On hold while the Open view is selected.
+        const searching = search.trim() !== '';
+        if (!searching && view === 'open' && !OPEN_REVIEW_STATUSES.includes(a.status)) return false;
+        if (!searching && view !== 'open' && view !== 'all' && a.status !== view) return false;
         if (owner === 'mine' && a.owner_id !== me) return false;
         if (owner === 'none' && a.owner_id) return false;
         if (!['any', 'mine', 'none'].includes(owner) && a.owner_id !== owner) return false;
@@ -244,7 +256,7 @@ export default function ApplicationsAdmin() {
           <Search size={14} className="pointer-events-none absolute left-3 top-[31px] text-slate" aria-hidden />
           <input
             className={`${inputClass} pl-8`}
-            placeholder="Name, email, firm, city, referrer or tag"
+            placeholder="Searches every status: name, email, firm, city, tag"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -294,7 +306,7 @@ export default function ApplicationsAdmin() {
                 >
                   <td className="px-4 py-3">
                     <p className="font-medium text-ink">
-                      {a.first_name} {a.last_name}
+                      {displayName(a)}
                       {a.tags?.includes('existing_member') ? (
                         <span className="ml-2 rounded-full bg-gilt/15 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-ink">
                           Member
@@ -477,7 +489,7 @@ function ApplicationDrawer({
               </span>
             </p>
             <h2 className="font-display text-[34px] leading-none text-ink">
-              {app.first_name} {app.last_name}
+              {displayName(app)}
             </h2>
             <p className="mt-2 text-[13px] text-slate">{[app.title, app.firm, app.city].filter(Boolean).join(' · ')}</p>
             <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
