@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { teamFromMembers, type PlatformMember, type TeamMember } from '../activeMembers';
 
 // The generated Database types predate these tables; query them through an untyped client.
 const db = supabase as unknown as SupabaseClient;
@@ -86,10 +87,7 @@ export interface ApplicationEvent {
   detail: Record<string, unknown>;
 }
 
-export interface TeamMember {
-  id: string;
-  name: string;
-}
+export type { PlatformMember, TeamMember } from '../activeMembers';
 
 export async function listApplications(): Promise<MembershipApplication[]> {
   // 10 to 25 a week: the whole table fits comfortably in one request for years.
@@ -112,12 +110,24 @@ export async function listEvents(applicationId: string): Promise<ApplicationEven
   return (data ?? []) as ApplicationEvent[];
 }
 
+/**
+ * Everyone who can own an application: admins plus anyone with a @joinpier.com account
+ * (teammates who aren't admins still review). Test aliases like name+test@ are left out.
+ */
 export async function listTeam(): Promise<TeamMember[]> {
-  const { data, error } = await supabase.from('members').select('id, first_name, last_name').eq('role', 'admin');
+  const { data, error } = await supabase
+    .from('members')
+    .select('id, first_name, last_name, email')
+    .or('role.eq.admin,email.ilike.%@joinpier.com');
   if (error) throw new Error(error.message);
-  return (data ?? [])
-    .map((m) => ({ id: m.id as string, name: [m.first_name, m.last_name].filter(Boolean).join(' ') || 'Team member' }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return teamFromMembers(data ?? []);
+}
+
+/** Everyone with a pier.vip account, with activation and last activity. Admin-only RPC. */
+export async function listPlatformMembers(): Promise<PlatformMember[]> {
+  const { data, error } = await db.rpc('admin_list_platform_members');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as PlatformMember[];
 }
 
 /** Tracker fields only. A status change is a label: it sends nothing and creates no account. */
