@@ -3,6 +3,8 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
+import pier from './eslint/pier-design.js';
+import pierLegacyFiles from './eslint/pier-design-legacy.js';
 
 export default tseslint.config(
   {
@@ -41,5 +43,15 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
     },
-  }
+  },
+  {
+    files: ['src/**/*.tsx'],
+    plugins: { pier },
+    rules: { 'pier/class-strings': 'error' },
+  },
+  // Files that broke these rules before the check existed. They warn instead of fail;
+  // fix a file, then delete it from the list. New files never go on it.
+  ...(pierLegacyFiles.length > 0
+    ? [{ files: pierLegacyFiles, rules: { 'pier/class-strings': 'warn' } }]
+    : [])
 );
