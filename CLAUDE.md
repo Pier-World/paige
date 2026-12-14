@@ -15,8 +15,9 @@ React 18 + Vite 5 + Tailwind 3.4 + framer-motion 11, Supabase backend. Active wo
 ## UI rules (the why is in the design system and in the `emil` plugin skills)
 
 - Financial information stays still: deal rows, figures, term sheets, admin tables, long lists.
-  Every amount, count, percent and date column uses the `num` utility (tabular figures).
-- Motion: under 300ms, ease-out to enter (`EASE_OUT` / `--ease-out`), exits faster, never
+  Every amount, count, percent and date column uses `font-mono-data` (tabular figures), as
+  deal rows, deal detail and admin tables already do.
+- Motion: under 300ms, ease-out to enter and exit (`EASE_OUT` / `--ease-out`), exits faster, never
   ease-in, never from `scale(0)`. Name the transitioned properties; never `transition-all`.
 - Pressables use the `pressable` utility so taps feel answered (scale 0.98 on press).
 - Phones: inputs stay at 16px on touch (global rule in `index.css`), hover is gated by

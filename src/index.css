@@ -286,10 +286,14 @@
   h6 {
     font-weight: var(--font-weight-medium);
     letter-spacing: -0.02em;
+    /* Even line lengths, so a two-line heading never leaves one word stranded */
+    text-wrap: balance;
   }
 
   p {
     font-weight: var(--font-weight-normal);
+    /* Avoids single-word last lines in body copy; browsers without support ignore it */
+    text-wrap: pretty;
     line-height: 1.7;
   }
 
