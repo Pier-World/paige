@@ -207,7 +207,38 @@
     outline-offset: 2px;
   }
 
+  html {
+    /* Drop the browser's gray tap flash; pressables carry their own :active state */
+    -webkit-tap-highlight-color: transparent;
+    /* No font inflation when an iPhone rotates to landscape */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Taps fire immediately (no double-tap-zoom wait) on every control */
+  a,
+  button,
+  input,
+  label,
+  select,
+  textarea,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  /* iOS zooms into any field under 16px and never zooms back out. Fields use 13-14px
+     utility classes for desktop density, so this needs !important to win on touch devices. */
+  @media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
   body {
+    /* viewport-fit=cover lets the page reach under the notch in landscape; keep content clear of it */
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
     @apply bg-background text-foreground;
     position: relative;
     font-family: var(--font-body);

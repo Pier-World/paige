@@ -382,7 +382,7 @@ export function FeedbackLauncher() {
         aria-label="Share feedback"
         aria-haspopup="dialog"
         className={cn(
-          'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-border bg-card/90 text-slate shadow-raised backdrop-blur-md transition-colors duration-150 hover:border-ink/25 hover:text-ink',
+          'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 flex items-center gap-2 rounded-full border border-border bg-card/90 text-slate shadow-raised backdrop-blur-md transition-colors duration-150 hover:border-ink/25 hover:text-ink',
           'h-11 w-11 justify-center sm:bottom-6 sm:right-6 sm:h-9 sm:w-auto sm:px-3.5'
         )}
       >

@@ -26,10 +26,13 @@
     <link rel="manifest" href="/manifest.json" />
     
     <!-- Theme Color -->
-    <meta name="theme-color" content="#171816" />
+    <!-- Matches the mobile top bar (paper) so the browser chrome blends with the app -->
+    <meta name="theme-color" content="#EFEDE7" />
     <meta name="msapplication-TileColor" content="#171816" />
     
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover makes env(safe-area-inset-*) real (the toaster, feedback tray and onboarding bar
+         already pad with it); interactive-widget lets the keyboard resize the layout on Android -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Pier</title>
     <meta name="description" content="A private community of fund managers and allocators." />
     
