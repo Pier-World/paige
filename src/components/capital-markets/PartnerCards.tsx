@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ExternalLink, X } from 'lucide-react';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import type { CapitalPartner } from '../../lib/api/capitalMarkets';
-import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import { EASE_ENTER, EASE_OUT, MOTION } from '../../lib/motion';
 import { partnerAccessLabel } from '../../lib/partnerAccess';
 import { cn, formatPartnerLocation } from '../../lib/utils';
 import { partnerCategoryLabels } from '../../pages/capital-markets/mockData';
@@ -276,7 +276,7 @@ export function PartnerDetailModal({ partner, onClose }: PartnerDetailModalProps
           exit={{ opacity: 0 }}
           transition={{
             duration: reduce ? 0 : MOTION.overlay,
-            ease: EASE_HOUSE,
+            ease: EASE_OUT,
             exit: { duration: reduce ? 0 : MOTION.overlayExit },
           }}
         >
@@ -292,7 +292,7 @@ export function PartnerDetailModal({ partner, onClose }: PartnerDetailModalProps
             transition={{
               duration: reduce ? 0 : MOTION.overlay,
               ease: EASE_ENTER,
-              exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+              exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_OUT },
             }}
           >
             {partner.imageUrl ? <PartnerCover src={partner.imageUrl} ratioClass="aspect-[16/7]" /> : null}

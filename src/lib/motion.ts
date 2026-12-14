@@ -21,11 +21,25 @@ export const MOTION = {
   progress: 0.5,
 } as const;
 
-/** House curve — Linear-like precision without bounce. */
+/**
+ * Easing, chosen by what the element is doing:
+ * - entering or leaving (overlays, toasts, reveals, press feedback) → EASE_OUT
+ * - moving or morphing while it stays on screen → EASE_IN_OUT
+ * - color and hover changes → EASE_HOUSE (set globally in index.css)
+ * Never ease-in for UI: it delays the first movement, the moment the eye is watching.
+ */
+
+/** Color and hover changes only. Too soft for anything that moves or appears. */
 export const EASE_HOUSE = [0.4, 0, 0.2, 1] as const;
 
-/** Restrained entrance — ease-out, no overshoot. */
-export const EASE_ENTER = [0.16, 1, 0.3, 1] as const;
+/** Strong ease-out, no overshoot: instant response, gentle settle. Enter and exit. */
+export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+/** Entrance curve; same as EASE_OUT (kept for existing imports). */
+export const EASE_ENTER = EASE_OUT;
+
+/** Strong ease-in-out for elements that move while staying on screen. */
+export const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const;
 
 /** Critically damped shared-layout spring (hairline / underline). */
 export const LAYOUT_SPRING = { type: 'spring' as const, stiffness: 520, damping: 42, mass: 0.8 };

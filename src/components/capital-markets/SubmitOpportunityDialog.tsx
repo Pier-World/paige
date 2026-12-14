@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import { markOpportunityShared } from '../../lib/capitalOnboarding';
 import { submitOpportunityMailto } from '../../lib/conciergeMailto';
-import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import { EASE_ENTER, EASE_OUT, MOTION } from '../../lib/motion';
 import { Button } from '../ui/Button';
 
 const RULES = [
@@ -78,7 +78,7 @@ export function SubmitOpportunityDialog({
           exit={{ opacity: 0 }}
           transition={{
             duration: reduce ? 0 : MOTION.overlay,
-            ease: EASE_HOUSE,
+            ease: EASE_OUT,
             exit: { duration: reduce ? 0 : MOTION.overlayExit },
           }}
         >
@@ -100,7 +100,7 @@ export function SubmitOpportunityDialog({
               transition={{
                 duration: reduce ? 0 : MOTION.overlay,
                 ease: EASE_ENTER,
-                exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+                exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_OUT },
               }}
             >
               <div className="mb-6 flex items-start justify-between gap-4">

@@ -83,8 +83,13 @@
   --radius: 6px;
 
   /* Motion — continuity over spectacle (Phase III) */
+  /* Easing by job: --ease-out to enter/exit/press, --ease-in-out to move on screen,
+     --ease-house for color/hover only. Never ease-in. Mirrors src/lib/motion.ts. */
   --ease-house: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-enter: var(--ease-out);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --scale-press: 0.98;
   --duration-micro: 120ms;
   --duration-color: 150ms;
   --duration-financial-page: 160ms;
@@ -444,6 +449,24 @@
 }
 
 @layer utilities {
+  /* Press feedback for anything tappable: the control answers the moment a finger lands.
+     Lists the color properties too, so it replaces transition-colors rather than fighting it. */
+  .pressable {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+    transition-duration: var(--duration-micro);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .pressable:active:not(:disabled):not([aria-disabled='true']) {
+    transform: scale(var(--scale-press));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pressable:active:not(:disabled):not([aria-disabled='true']) {
+      transform: none;
+    }
+  }
+
   .transition-custom {
     @apply transition-[color,background-color,border-color,opacity,transform] duration-150;
     transition-timing-function: var(--ease-house);
