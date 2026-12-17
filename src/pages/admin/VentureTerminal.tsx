@@ -742,7 +742,7 @@ function WeeklyBars({ weeks, unit = 'week' }: { weeks: { week: string; total: nu
               key={w.week}
               className="relative flex h-full flex-1 cursor-default flex-col justify-end"
               onMouseEnter={() => setHover(idx)}
-              aria-label={`${label(w.week)}: ${w.total} managers, ${w.debuts} debut`}
+              aria-label={`${label(w.week)}: ${w.total} ${w.total === 1 ? 'manager' : 'managers'}, ${w.debuts} ${w.debuts === 1 ? 'debut' : 'debuts'}`}
             >
               {hover === idx && (
                 <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap border border-[var(--vt-line-2)] bg-[var(--vt-bg-raise)] px-2.5 py-1.5 text-[12px]">

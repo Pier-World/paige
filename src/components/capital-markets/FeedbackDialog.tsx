@@ -27,7 +27,7 @@ import {
   validateFeedback,
   type FeedbackCategory,
 } from '../../lib/memberFeedback';
-import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import { EASE_ENTER, EASE_OUT, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { toast } from '../../lib/toast';
@@ -197,7 +197,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
           exit={{ opacity: 0 }}
           transition={{
             duration: reduce ? 0 : MOTION.overlay,
-            ease: EASE_HOUSE,
+            ease: EASE_OUT,
             exit: { duration: reduce ? 0 : MOTION.overlayExit },
           }}
         >
@@ -217,7 +217,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
             transition={{
               duration: reduce ? 0 : isDesktop ? MOTION.overlay : 0.32,
               ease: EASE_ENTER,
-              exit: { duration: reduce ? 0 : MOTION.overlayExit + 0.06, ease: EASE_HOUSE },
+              exit: { duration: reduce ? 0 : MOTION.overlayExit + 0.06, ease: EASE_OUT },
             }}
           >
             {/* Grab handle: a visual cue that this is a tray on mobile. */}
@@ -382,7 +382,7 @@ export function FeedbackLauncher() {
         aria-label="Share feedback"
         aria-haspopup="dialog"
         className={cn(
-          'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 flex items-center gap-2 rounded-full border border-border bg-card/90 text-slate shadow-raised backdrop-blur-md transition-colors duration-150 hover:border-ink/25 hover:text-ink',
+          'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 flex items-center gap-2 rounded-full border border-border bg-card/90 text-slate shadow-raised backdrop-blur-md pressable hover:border-ink/25 hover:text-ink',
           'h-11 w-11 justify-center sm:bottom-6 sm:right-6 sm:h-9 sm:w-auto sm:px-3.5'
         )}
       >

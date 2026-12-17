@@ -61,8 +61,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           {isSuccess ? (
             <div className="p-12 text-center">
               <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', duration: 0.5 }}
                 className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-6"
               >

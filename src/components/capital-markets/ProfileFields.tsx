@@ -2,7 +2,7 @@ import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import { CHAPTERS, FEATURED_CHAPTER_NAMES, chapterFor, type Chapter } from '../../lib/chapters';
-import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import { EASE_ENTER, EASE_OUT, MOTION } from '../../lib/motion';
 import { formatCompactUsd, formatCurrencyInput, parseCurrencyInput } from '../../lib/profilePreferences';
 import { cn } from '../../lib/utils';
 
@@ -339,7 +339,7 @@ export function CurrencyInput({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: MOTION.state, ease: EASE_HOUSE }}
+          transition={{ duration: MOTION.state, ease: EASE_OUT }}
           className="mt-1.5 text-[12px] text-slate"
         >
           {value ? `Shown to managers as ${formatCompactUsd(value)} average check` : hint}

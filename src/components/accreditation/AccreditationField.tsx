@@ -11,7 +11,7 @@ import {
   isAccreditationDraftComplete,
   readAccreditation,
 } from '../../lib/accreditation';
-import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import { EASE_ENTER, EASE_OUT, MOTION } from '../../lib/motion';
 import type { AccreditationDraft } from '../../types/onboarding';
 import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
@@ -74,7 +74,7 @@ function AccreditationDialog({
           exit={{ opacity: 0 }}
           transition={{
             duration: reduce ? 0 : MOTION.overlay,
-            ease: EASE_HOUSE,
+            ease: EASE_OUT,
             exit: { duration: reduce ? 0 : MOTION.overlayExit },
           }}
         >
@@ -98,7 +98,7 @@ function AccreditationDialog({
           transition={{
             duration: reduce ? 0 : MOTION.overlay,
             ease: EASE_ENTER,
-            exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+            exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_OUT },
           }}
         >
           <div className="mb-6 flex items-start justify-between gap-4">

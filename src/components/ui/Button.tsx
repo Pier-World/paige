@@ -38,7 +38,7 @@ export const Button = ({
   return (
     <button
       className={cn(
-        'inline-flex select-none items-center justify-center gap-2 border font-medium transition-colors duration-150 active:scale-[0.99] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+        'pressable inline-flex select-none items-center justify-center gap-2 border font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
         variantClasses[variant],
         sizeClasses[size],
         className

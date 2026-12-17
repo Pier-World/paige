@@ -80,8 +80,8 @@ export function HumanConcierge({ membershipLevel }: HumanConciergeProps) {
     <>
       {/* Floating Action Button */}
       <motion.button
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.5, type: 'spring', stiffness: 260, damping: 20 }}
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 z-40 p-4 rounded-full bg-accent hover:bg-[#d4c4a6] shadow-xl hover:shadow-2xl transition-all group"
