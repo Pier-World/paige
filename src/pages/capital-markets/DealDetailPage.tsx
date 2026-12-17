@@ -13,6 +13,7 @@ import { dataRoomMailto, opportunityInquiryMailto } from '../../lib/conciergeMai
 import { isPierPlus } from '../../lib/membership';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
 import { formatCurrency, formatDate, formatDealReturn, hasPublicDealAmount, hasPublicDealReturn } from '../../lib/utils';
+import { descriptionParagraphs } from '../../lib/capitalDeals';
 import { dealStatusLabels, typeLabels } from './mockData';
 import { ErrorState, LoadingState } from './PageStates';
 
@@ -135,7 +136,7 @@ export default function DealDetailPage() {
     ? [
         lockedMetric(hints?.target, 'Target'),
         lockedMetric(hints?.minCommitment, 'Min. commitment'),
-        lockedMetric(hints?.return, 'Return'),
+        lockedMetric(hints?.return, 'Projected return'),
         lockedMetric(hints?.moic, 'Target MOIC'),
         lockedMetric(hints?.closeDate, 'Close date'),
         lockedMetric(hints?.vintage, 'Vintage'),
@@ -148,7 +149,7 @@ export default function DealDetailPage() {
           ? [{ label: 'Min. commitment', value: formatCurrency(deal.minCommitment, deal.currencyCode, true) }]
           : []),
         ...(hasPublicDealReturn(deal.returnMetricType, deal.targetIrr, deal.moicTarget, deal.returnDisplay)
-          ? [{ label: 'Return', value: returnValue }]
+          ? [{ label: 'Projected return', value: returnValue }]
           : []),
         ...(deal.returnMetricType === 'irr' && deal.moicTarget > 0
           ? [{ label: 'Target MOIC', value: `${deal.moicTarget}x` }]
@@ -188,7 +189,13 @@ export default function DealDetailPage() {
 
       <div className="mb-10 grid min-w-0 gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <div className="min-w-0">
-          <p className="max-w-3xl break-words text-[15px] leading-relaxed text-ink/80">{deal.description}</p>
+          <div className="max-w-3xl space-y-4">
+            {descriptionParagraphs(deal.description).map((paragraph, index) => (
+              <p key={index} className="break-words text-[15px] leading-relaxed text-ink/80">
+                {paragraph}
+              </p>
+            ))}
+          </div>
         </div>
 
         <aside className="min-w-0 overflow-hidden rounded-[4px] border border-border bg-surface p-6">

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { sortCapitalDealsForDealFlow } from './capitalDeals.ts';
+import { descriptionParagraphs, sortCapitalDealsForDealFlow } from './capitalDeals.ts';
 import { LOCKED_DEAL_TERMS, termHintsFromPreviewFlags } from './dealPreview.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -81,4 +81,15 @@ test('published deal preview SQL does not return performance or terms', () => {
   assert.match(sql, /SECURITY DEFINER/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public.published_capital_deal_previews\(uuid, text\) TO authenticated/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public.published_capital_deal_previews\(uuid, text\) FROM anon/);
+});
+
+test('descriptionParagraphs splits on blank lines and joins wrapped lines', () => {
+  assert.deepEqual(descriptionParagraphs('First line\nstill first.\n\n  \n\nSecond.\r\n\r\nThird.'), [
+    'First line still first.',
+    'Second.',
+    'Third.',
+  ]);
+  assert.deepEqual(descriptionParagraphs('One paragraph only.'), ['One paragraph only.']);
+  assert.deepEqual(descriptionParagraphs(''), []);
+  assert.deepEqual(descriptionParagraphs(null), []);
 });
