@@ -23,3 +23,11 @@ export function sortCapitalDealsForDealFlow<T extends { status: DealFlowStatus; 
     return closeTime(a.closeDate) - closeTime(b.closeDate);
   });
 }
+
+/** Splits a deal description into paragraphs on blank lines, joining wrapped lines and dropping empty ones. */
+export function descriptionParagraphs(text: string | null | undefined): string[] {
+  return (text ?? '')
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean);
+}
