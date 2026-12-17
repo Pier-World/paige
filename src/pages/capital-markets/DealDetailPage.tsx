@@ -136,7 +136,7 @@ export default function DealDetailPage() {
     ? [
         lockedMetric(hints?.target, 'Target'),
         lockedMetric(hints?.minCommitment, 'Min. commitment'),
-        lockedMetric(hints?.return, 'Projected return'),
+        lockedMetric(hints?.return, 'Return'),
         lockedMetric(hints?.moic, 'Target MOIC'),
         lockedMetric(hints?.closeDate, 'Close date'),
         lockedMetric(hints?.vintage, 'Vintage'),
@@ -149,7 +149,7 @@ export default function DealDetailPage() {
           ? [{ label: 'Min. commitment', value: formatCurrency(deal.minCommitment, deal.currencyCode, true) }]
           : []),
         ...(hasPublicDealReturn(deal.returnMetricType, deal.targetIrr, deal.moicTarget, deal.returnDisplay)
-          ? [{ label: 'Projected return', value: returnValue }]
+          ? [{ label: 'Return', value: returnValue }]
           : []),
         ...(deal.returnMetricType === 'irr' && deal.moicTarget > 0
           ? [{ label: 'Target MOIC', value: `${deal.moicTarget}x` }]
