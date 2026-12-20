@@ -10,7 +10,8 @@
     "import:capital-deals": "node scripts/import-capital-deals.mjs",
     "import:accepted-members": "node scripts/import-accepted-members.mjs",
     "test": "node --test scripts/lib/accepted-members-import.test.mjs && node --experimental-strip-types --test src/lib/capitalOnboarding.test.ts src/lib/membership.test.ts src/lib/accreditation.test.ts src/lib/authEmailLink.test.ts src/lib/authErrors.test.ts src/lib/externalRegistration.test.ts src/lib/memberName.test.ts src/lib/orientationSteps.test.ts src/lib/capitalDeals.test.ts src/lib/conciergeMailto.test.ts src/lib/profileSections.test.ts src/lib/partnerAccess.test.ts src/lib/sessionRefresh.test.ts src/lib/async.test.ts src/lib/routeMemory.test.ts src/lib/memberFeedback.test.ts src/lib/ventureTerminal.test.ts src/lib/siteBanner.test.ts src/lib/adminTools.test.ts supabase/functions/newsletter-subscribe/lib.test.ts supabase/functions/membership-apply/lib.test.ts supabase/functions/membership-invite/lib.test.ts src/lib/profilePreferences.test.ts src/lib/membershipApplicationOptions.test.ts src/lib/applicationReview.test.ts src/lib/activeMembers.test.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "shots": "node scripts/shots/shots.mjs"
   },
   "dependencies": {
     "@intercom/messenger-js-sdk": "^0.0.18",
@@ -34,6 +35,7 @@
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.11",
     "globals": "^15.9.0",
+    "playwright": "^1.63.0",
     "postcss": "^8.4.35",
     "supabase": "^2.98.2",
     "tailwindcss": "^3.4.1",

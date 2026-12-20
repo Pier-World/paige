@@ -4,7 +4,7 @@ import { Lock, X } from 'lucide-react';
 import { useIntercom } from '../../hooks/useIntercom';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
 import { upgradeRequestMailto } from '../../lib/conciergeMailto';
-import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
+import { EASE_ENTER, EASE_OUT, MOTION } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
 export const PIER_PLUS_CHECKOUT_URL = 'https://buy.stripe.com/7sY14p6Ep0vFdShfvZ1wY05';
@@ -130,7 +130,7 @@ export function UpgradePrompt({
           exit={{ opacity: 0 }}
           transition={{
             duration: reduce ? 0 : MOTION.overlay,
-            ease: EASE_HOUSE,
+            ease: EASE_OUT,
             exit: { duration: reduce ? 0 : MOTION.overlayExit },
           }}
         >
@@ -146,7 +146,7 @@ export function UpgradePrompt({
             transition={{
               duration: reduce ? 0 : MOTION.overlay,
               ease: EASE_ENTER,
-              exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_HOUSE },
+              exit: { duration: reduce ? 0 : MOTION.overlayExit, ease: EASE_OUT },
             }}
           >
             {body}

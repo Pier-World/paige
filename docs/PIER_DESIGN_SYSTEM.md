@@ -165,7 +165,7 @@ Target WCAG 2.2 AA. Validate contrast on rendered components (not tokens alone),
 | `--duration-progress` | 500ms | Progress bars (existing) |
 | Membership ceremony | Preserve CSS reveal timings | `MembershipReveal` only |
 
-Easing: `--ease-house` `cubic-bezier(0.4, 0, 0.2, 1)`; entrances `--ease-enter` `cubic-bezier(0.16, 1, 0.3, 1)`. Shared-layout springs are critically damped (`LAYOUT_SPRING`). Ordinary movement ≤ 6–8px.
+Easing by job: enter, exit and press use `--ease-out` / `EASE_OUT` `cubic-bezier(0.16, 1, 0.3, 1)` (`--ease-enter` is an alias); elements that move while staying on screen use `--ease-in-out` / `EASE_IN_OUT` `cubic-bezier(0.77, 0, 0.175, 1)`; color and hover changes use `--ease-house` `cubic-bezier(0.4, 0, 0.2, 1)`. Never ease-in. Never enter from `scale(0)`: start at 0.9 to 0.95 with opacity 0. Shared-layout springs are critically damped (`LAYOUT_SPRING`). Ordinary movement ≤ 6–8px.
 
 ### Ownership
 
@@ -179,7 +179,7 @@ Easing: `--ease-house` `cubic-bezier(0.4, 0, 0.2, 1)`; entrances `--ease-enter` 
 | Skeleton → content | CSS `.content-reveal` |
 | Image load | CSS opacity (`FadeImage`) |
 | Membership reveal | Existing CSS (`.pier-reveal*`) + greeting `.membership-handoff` |
-| Color / press | Existing Tailwind `transition-colors` / `active:scale-[0.99]` |
+| Color / press | `.pressable` (color + transform, `--duration-micro`, `--ease-out`, scale `--scale-press` 0.98 on `:active`; none under reduced motion). Plain `transition-colors` where there is no press. |
 
 **View Transitions API:** Rejected for Phase III. React Router 6.22 has no first-class View Transition integration; combining it with Framer Motion on the same elements risks double animation; scroll restoration and reduced-motion fallovers are cleaner with a single owner (FM + CSS).
 

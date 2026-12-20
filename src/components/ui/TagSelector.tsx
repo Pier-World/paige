@@ -46,9 +46,9 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
               {selected.map((item) => (
                 <motion.span
                   key={item}
-                  initial={{ scale: 0, opacity: 0 }}
+                  initial={{ scale: 0.95, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0, opacity: 0 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 text-white rounded-full text-sm font-medium group hover:bg-neutral-700 transition-colors"
                 >
