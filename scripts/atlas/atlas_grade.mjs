@@ -158,6 +158,7 @@ for (const d of deals) {
       deal: d.deal, fund: d.fund, fund_source: d.source, network: pool().length, on_tab: tab.length, positives: pos.length,
       median_rank_of_positives: by(median), positives_in_top_100: by((v) => within(v, 100)), positives_in_top_500: by((v) => within(v, 500)),
       within_tab_auc: by(auc),
+      positives_detail: pos.map((c) => ({ name: c.name, status: status(c), ...by((v) => v.get(c.key) + 1) })),
       head_to_head: {
         team_yes_rate: pitched.length ? +(pos.length / pitched.length).toFixed(2) : null, team_pitched: pitched.length,
         atlas_top20_on_tab: top20OnTab.length, atlas_top20_yes: top20OnTab.filter(isPos).length,

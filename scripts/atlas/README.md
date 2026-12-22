@@ -59,7 +59,7 @@ Phase 2 additions:
   CRM mandate and interests, never anything about LP likelihood) are embedded with Supabase's built-in
   gte-small model in the `atlas-embed` edge function and stored in `atlas_embeddings`. A search embeds the
   fund text and gets back the network's closest tenth (`atlas_semantic`, admins only). Someone at the 90th
-  percentile gets no lift and someone at the 99th or above gets the full lift (`SEM_W`, 0.35 of the room left
+  percentile gets no lift and someone at the 99th or above gets the full lift (`SEM_W`, 0.2 of the room left
   in the thesis score). It only ever lifts a person: a keyword match is never lowered. Platform only; the
   artifact keeps keyword matching. `python3 scripts/atlas/atlas_embed.py` embeds whoever is new or changed.
 - Facts lose weight with age (half-life 1.5 years for LP behaviour, 1 year for meetings).
