@@ -77,7 +77,7 @@ test('admin path detection', () => {
 
 test('href picks path or url', () => {
   const route = ADMIN_TOOLS.find((t) => t.kind === 'route')!;
-  const ext = ADMIN_TOOLS.find((t) => t.kind === 'external')!;
+  const ext: AdminTool = { id: 'x', label: 'X', description: '', icon: 'atlas', kind: 'external', url: 'https://example.com' };
   assert.ok(adminToolHref(route).startsWith('/admin/'));
-  assert.ok(adminToolHref(ext).startsWith('https://'));
+  assert.equal(adminToolHref(ext), 'https://example.com');
 });
