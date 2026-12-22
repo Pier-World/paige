@@ -178,6 +178,9 @@ main{padding-bottom:40px}
 .tip .m{color:var(--muted)}
 .listcol{display:flex;flex-direction:column;min-height:0}
 .listmeta{font-size:13px;color:var(--muted);padding:4px 18px 0}
+.row.sub{padding-left:34px;background:var(--sunk)}
+.firmmore{display:inline-block;margin-top:6px;border:0;background:none;padding:2px 0;font:inherit;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.firmmore:hover{color:var(--ink)}
 .listmeta b{color:var(--ink);font-weight:500;font-family:var(--mono);font-size:12.5px}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 18px}
 .filters input{flex:1 1 150px;min-height:34px;border:1px solid var(--rule2);background:var(--card);border-radius:9px;padding:0 10px;font-size:16px}
@@ -383,6 +386,9 @@ mark{background:color-mix(in srgb,var(--lp) 14%,transparent);color:var(--ink);bo
   <div class="panelhead"><h2 id="listTitle">Ranked for this fund</h2></div>
   <div class="listmeta" id="listMeta"></div>
   <div class="filters">
+   <div class="seg" role="group" aria-label="How to list people" id="viewSeg">
+    <button type="button" data-view="firm" aria-pressed="true" title="One row per firm, best contact first">Best per firm</button><button type="button" data-view="all" aria-pressed="false">Everyone</button><button type="button" data-view="cold" aria-pressed="false" title="Strong fit and LP behaviour, but nobody on the team knows them well: intros to ask for">Cold but perfect</button>
+   </div>
    <div class="seg" role="group" aria-label="LP likelihood filter" id="lpSeg">
     <button type="button" data-lp="all" aria-pressed="true">All</button><button type="button" data-lp="High" aria-pressed="false">LP High</button><button type="button" data-lp="Medium" aria-pressed="false">Medium</button><button type="button" data-lp="Low" aria-pressed="false">Low</button><button type="button" data-lp="None" aria-pressed="false">Unrated</button>
    </div>
@@ -719,7 +725,7 @@ function derive(c){
  const focusWhy=c.vc&&c.focusWhyRaw&&!/^not\b|not a venture capitalist/i.test(c.focusWhyRaw)?c.focusWhyRaw:'';
  const l23=[],l1=new Set();for(const p of c.ind){l1.add(p[0]);if(p[1])l23.push(p[1]);if(p[2])l23.push(p[2])}
  const bg=[c.angel==='High'||c.angel==='Medium'?c.angelWhy:'',c.oper==='High'||c.oper==='Medium'?c.operWhy:'',c.vc?c.vcWhy:''].filter(Boolean).join(' ');
- c.tx={focus,focusWhy,ind:[...new Set(l23)].join('; '),title:c.title,company:c.company,expertise:c.expertise.join('; '),sector:[...l1].join('; '),background:bg,mandate:c.crm?c.crm.focus:'',said:(c.facts||[]).filter(f=>f.kind==='interest'||f.kind==='lp_position').map(f=>f.value).join('; ')};
+ c.tx={focus,focusWhy,ind:[...new Set(l23)].join('; '),title:c.title,company:c.company,expertise:c.expertise.join('; '),sector:[...l1].join('; '),background:bg,mandate:c.crm?c.crm.focus:'',said:(c.facts||[]).filter(f=>(f.kind==='interest'||f.kind==='lp_position')&&ageW(f.observed_on,HALF_LIFE.prop)>=.25).map(f=>f.value).join('; ')};
  const exp=c.expertise.join(' | '),roleTxt=[c.title,c.company,exp].join(' | ');
  let sen=null;if(c.seniorityRaw)for(const [re,v] of SENIOR)if(re.test(c.seniorityRaw)){sen=v;break}
  if(sen==null){sen=.45;for(const [re,v] of SEN_TITLE)if(re.test(c.title)){sen=v;break}}
@@ -758,6 +764,10 @@ const dealKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 /* the CRM deal tab a pipeline fund belongs to, if any: the tab's name as a whole word at the start of the fund's name */
 function dealOf(fundName){const n=dealKey(fundName);if(!n)return null;let best=null;
  for(const d of S.dealNames||[]){const k=dealKey(d);if(k&&(n===k||n.startsWith(k+' ')||k.startsWith(n+' '))&&(!best||k.length>dealKey(best).length))best=d}return best}
+/* how much a dated fact still counts: half after HALF_LIFE years; an undated fact counts in full */
+const HALF_LIFE={prop:1.5,reach:1};
+function ageW(d,h){if(!d)return 1;const t=Date.parse(d);if(!isFinite(t))return 1;const y=Math.max(0,(Date.now()-t)/(365.25*864e5));return Math.pow(.5,y/h)}
+const freshest=(F,k)=>F.filter(f=>f.kind===k).sort((a,b)=>String(b.observed_on||'9').localeCompare(String(a.observed_on||'9')))[0];
 function priorOf(c,skip){const why=[];let p=null,src=null;const cr=c.crm;
  if(cr){let best=null;for(const d of cr.deals){if(d.deal===skip)continue;const v=PROP_OF[d.status];if(v!=null&&(!best||v>best.v))best={v,d}}
   if(best){p=best.v;src=best.d.status+' on '+best.d.deal}
@@ -765,10 +775,11 @@ function priorOf(c,skip){const why=[];let p=null,src=null;const cr=c.crm;
   if(p==null&&(lp||inv||lpMandate)){p=lpMandate?.8:.7;src=lpMandate?'CRM mandate names LP investing':lp?'Tagged LP in the CRM':cr.type+' in the CRM'}
   const others=cr.deals.filter(d=>d.deal!==skip);if(p==null&&others.length&&others.every(d=>d.status==='Passed')){p=.4;src='Passed on '+others.map(d=>d.deal).join(', ')}}
  /* facts from meetings and from the team's own feedback in Atlas */
- const F=c.facts||[],has=k=>F.find(f=>f.kind===k);
- if((p==null||p<.85)&&has('lp_position')){p=.85;src='LP in other funds: '+has('lp_position').value}
- if(p==null&&has('check_size')){p=.8;src='Check size on record: '+has('check_size').value}
- if(p==null&&has('passed')){p=.4;src='Passed: '+has('passed').value}
+ const F=c.facts||[],on=f=>f.observed_on?' ('+String(f.observed_on).slice(0,7)+')':'';
+ const lpf=freshest(F,'lp_position'),cs=freshest(F,'check_size'),ps=freshest(F,'passed');
+ if(lpf){const v=PROP_NEUTRAL+(.85-PROP_NEUTRAL)*ageW(lpf.observed_on,HALF_LIFE.prop);if(p==null||p<v){p=v;src='LP in other funds: '+lpf.value+on(lpf)}}
+ if(p==null&&cs){p=PROP_NEUTRAL+(.8-PROP_NEUTRAL)*ageW(cs.observed_on,HALF_LIFE.prop);src='Check size on record: '+cs.value+on(cs)}
+ if(p==null&&ps){p=PROP_NEUTRAL-(PROP_NEUTRAL-.4)*ageW(ps.observed_on,HALF_LIFE.prop);src='Passed: '+ps.value+on(ps)}
  const fb=F.filter(f=>f.kind==='feedback');
  if(fb.some(f=>f.value==='not_an_lp')&&!(p>=.9)){p=.25;src='Marked "not an LP" by the team'}
  const prop={v:p==null?PROP_NEUTRAL:p,why:src,observed:p!=null,deals:cr?cr.deals:[]};
@@ -777,12 +788,15 @@ function priorOf(c,skip){const why=[];let p=null,src=null;const cr=c.crm;
  else if(cr&&cr.rel==='Not met yet'&&!c.sources.length){r=REL_REACH['Not met yet'];rs='Not met yet (CRM)'}
  if(c.sources.length>1){const v=Math.min(1,.55+.1*(c.sources.length-2));if(v>r){r=v;rs='Known to '+andJoin(c.sources)}}
  if(cr&&/member/i.test(cr.member)&&r<.6){r=.6;rs='Pier member'}
- const met=F.filter(f=>f.source==='granola').map(f=>f.observed_on).filter(Boolean).sort().pop();if(met&&r<.85){r=.85;rs='Met with the team ('+met+')'}
+ if(c.colleague&&r<.75){r=.75;rs='Works at '+c.colleague+' with the team'}
+ const met=F.filter(f=>f.source==='granola').map(f=>f.observed_on).filter(Boolean).sort().pop();
+ if(met){const v=REACH_NEUTRAL+(.85-REACH_NEUTRAL)*ageW(met,HALF_LIFE.reach);if(v>r){r=v;rs='Met with the team ('+met+')'}}
  if(fb.some(f=>f.value==='dont_know_them')){r=.25;rs='Marked "we don\'t know them" by the team'}
  return {prop,reach:{v:r,why:rs,observed:rs!=null}}}
 
 /* ---------- state ---------- */
-const S={contacts:[],byKey:new Map(),byName:new Map(),dealNames:[],networks:[],funds:[],firms:new Map(),
+const SEM_W=.35;
+const S={sem:new Map(),view:"firm",openFirms:new Set(),rows:null,flat:[],firmMore:new Map(),subRow:new Set(),contacts:[],byKey:new Map(),byName:new Map(),dealNames:[],networks:[],funds:[],firms:new Map(),
  q:'',pick:null,interp:'',suppressed:new Set(),added:new Set(),firmOff:false,
  P:null,ranked:[],scope:[],group:'sector',lp:'all',text:'',shortOnly:false,net:'all',cell:null,
  short:new Set(store.get('short',[])),shown:60,sel:null,dfCache:new Map(),ready:false};
@@ -808,12 +822,17 @@ function ingest(net){
     if(p.title)ex.title=p.title;if(p.company)ex.company=p.company;if(p.locRaw.some(Boolean))ex.locRaw=p.locRaw;if(p.url&&!ex.url)ex.url=p.url;derive(ex)}
    else{if(!ex.sources.includes(label))ex.sources.push(label);if(!(label in ex.via))ex.via[label]=p.connectedRaw;
     if(!ex.profiled&&p.profiled){const keep={connectors:ex.connectors,sources:ex.sources,via:ex.via,lists:ex.lists,crm:ex.crm};Object.assign(ex,p,keep);derive(ex)}
-    else if(ex.crm)ex.prior=priorOf(ex)}}
+    else ex.prior=priorOf(ex)}}
   else{derive(p);S.byKey.set(p.key,p);S.contacts.push(p);addName(p);added++}}
  S.networks.push({label,owner:net.meta.owner||label,rows:net.rows.length,file:net.meta.file||'',kind:isList?'list':'person',profiled:net.meta.profiled!=null?net.meta.profiled:cols.includes('industries')||cols.includes('fund_lp_fit')});
  if(isList){const ds=new Set(S.dealNames||[]);for(const c of S.contacts)if(c.crm)for(const d of c.crm.deals)ds.add(d.deal);S.dealNames=[...ds]}
  return {added,merged,byName}}
 
+/* The teammates whose networks are loaded appear in each other's networks. They are never prospects, and
+   anyone who works at a teammate's firm is someone the team can reach directly. */
+function markTeam(){const owners=new Set(teamNets().map(n=>{const w=nameKey(n.owner);return w.length>=2?w[0]+" "+w[w.length-1]:""}).filter(Boolean));const firms=new Set();
+ for(const c of S.contacts){c.team=owners.has(nameId(c.first,c.last));c.colleague=null;if(c.team){const fk=firmKeyOf(c.company);if(fk)firms.add(fk)}}
+ for(const c of S.contacts){if(c.team)continue;const fk=firmKeyOf(c.company);if(fk&&firms.has(fk)){c.colleague=c.company;c.prior=priorOf(c)}}}
 function indexFirms(){S.firms=new Map();const by=new Map();
  for(const c of S.contacts){if(!c.firmKey)continue;if(!by.has(c.firmKey))by.set(c.firmKey,[]);by.get(c.firmKey).push(c)}
  for(const [k,ppl] of by){const n=firmNorm(ppl[0].company);const names={};for(const p of ppl)names[p.company]=(names[p.company]||0)+1;
@@ -909,6 +928,7 @@ function buildProfile(){
   dfOf(f);const gain=Math.log((1+t.df)/(1+f.df));if(f.df>0&&gain>=.25){f.w=Math.min(gain,.5*t.w)*Math.min(1,f.df/5);P.facets.push(f)}}
  P.all=[...P.terms,...P.free,...P.facets];
  P.active=!!(P.all.length||P.places.length||P.stages.size||P.vehicles.size||P.generalist);
+ P.semText=[P.basis,...((kw&&kw.strategy)||[])].filter(Boolean).join('. ').replace(/\s+/g,' ').trim().slice(0,2000);
  return P}
 
 /* ---------- scoring ---------- */
@@ -944,6 +964,7 @@ function scoreAll(P){
  const affs=P.vehicles.size?[...P.vehicles].map(v=>VEH[v].aff):[GENERIC_AFF];
  /* named themes can rule people out; leftover words alone only sharpen the order, and with no theme the role decides more */
  const useT=P.all.length>0,themed=P.terms.length>0,floor=themed?.4:.15,useG=P.places.length>0,useS=P.stages.size>0;
+ const sem=useT&&P.semText&&!S.semOff?S.sem.get(P.semText):null;P.semOn=!!(sem&&sem.lift);
  for(const c of S.contacts){
   let T=1;const ev=[];
   if(useT){let n1=0,d1=0,n2=0,d2=0;
@@ -956,10 +977,11 @@ function scoreAll(P){
    /* a fund that buys fund interests: what the underlying funds back matters less to its LPs than the asset class itself */
    else if(P.fundLevel&&themed)T=.4+.6*T}
   else if(P.generalist)T=c.generalist?1:.8;
+  const sl=P.semOn&&sem.lift.get(c.key)||0;if(sl>0)T+=(1-T)*SEM_W*sl;
   let rv=0,rk=null;for(const a of affs)for(const k in a){const v=a[k]*(c.feat[k]||0);if(v>rv){rv=v;rk=k}}
   for(const v of P.vehicles){if(v==='venture')continue;const h=vehText(c,v);if(h&&rv<1){rv=1;rk='veh:'+v}}
   const R=.7*rv+.3*c.sen,G=useG?placeScore(c,P.places):1,St=useS?stageScore(c,P.stages):1;
-  c.m={fit:0,T,R,G,S:St,ev,rk,rv,insider:P.insiders.has(c.key),est:null}}
+  c.m={fit:0,T,R,G,S:St,ev,rk,rv,sem:sl,insider:P.insiders.has(c.key)||!!c.team,est:null}}
  /* Missing data is not evidence against someone. A person with only a name, title and firm has no industries or
     focus to match and no location, so their thesis and place are filled with what is typical for profiled people
     of the same kind (their role archetype, read from the title), and anything their own title shows still counts. */
@@ -993,6 +1015,7 @@ function reasons(c,P){const m=c.m,out=[];if(!m||!P||!P.active)return out;
   else if(b.f==='background'){out.push({t:1,s:'Background mentions '+b.s.slice(b.i,b.i+b.n)})}
   used.add(r)}
  if(!out.length&&m.ev.some(r=>r.gen))out.push({t:1,s:'Generalist investor'});
+ if(m.sem>=.5&&out.length<2)out.push({t:1,s:'Close in meaning to this fund (top '+(m.sem>=.9?'1':'5')+'% of the network)'});
  if(m.rk&&m.rv>=.5){const w=roleWhy(c,m.rk);out.push({s:m.rk==='alloc'&&w?cap1(w.toLowerCase())+' role':m.rk==='founder'&&RE_FOUNDER.test(c.title)?'Founder':roleLabel(c,m.rk)})}
  if(P.places.length&&m.G>=.7&&c.loc.label)out.push({s:'In '+c.loc.label});
  if(P.stages.size&&m.S>=.75&&c.stages.size)out.push({s:'Backs '+[...c.stages].map(s=>STAGE_SHORT[s]).join(', ')});
@@ -1013,9 +1036,21 @@ function rank(){
  const P=S.P;S.scope=S.contacts.filter(inScope);
  const t=S.text.trim().toLowerCase();
  let L=S.scope.filter(c=>(S.lp==='all'||c.lpKey===S.lp)&&(!S.shortOnly||S.short.has(c.key))&&(!S.cluster||GROUPS[S.cluster.g](c)===S.cluster.key)&&(!S.cell||(c.sector===S.cell.r&&colOf(c)===S.cell.c))&&(!t||(c.name+' '+c.company+' '+c.title+' '+(c.loc.label||'')).toLowerCase().includes(t)));
- if(P&&P.active){L=L.filter(c=>c.m.fit>=.08||S.shortOnly||t);L.sort((a,b)=>b.m.rank-a.m.rank||b.sen-a.sen)}
- else{const o={High:0,Medium:1,Low:2,None:3};L.sort((a,b)=>o[a.lpKey]-o[b.lpKey]||b.sen-a.sen||a.name.localeCompare(b.name))}
- S.ranked=L}
+ if(P&&P.active){L=L.filter(c=>c.m.fit>=.08||S.shortOnly||t);L.sort((a,b)=>b.m.rank-a.m.rank||b.sen-a.sen);S.flat=L;
+  /* Cold but perfect: strong on fit and LP behaviour, but nobody on the team knows them well. Ranked without Reach. */
+  if(S.view==='cold'){for(const c of L)c.m.cold=Math.min(1,c.m.base*(PW.base+PW.slope*c.m.P.v));
+   L=L.filter(c=>c.m.Rch.v<=COLD_REACH&&c.m.cold>=TIER.good).sort((a,b)=>b.m.cold-a.m.cold)}}
+ else{const o={High:0,Medium:1,Low:2,None:3};L.sort((a,b)=>o[a.lpKey]-o[b.lpKey]||b.sen-a.sen||a.name.localeCompare(b.name));S.flat=L}
+ S.ranked=L;
+ /* one row per firm, best contact first; the rest open under it on request */
+ S.firmMore=new Map();S.subRow=new Set();
+ if(S.view==='all'||t||S.shortOnly){S.rows=L;return}
+ const head=new Map(),rows=[];
+ for(const c of L){const fk=firmKeyOf(c.company);const h=fk&&head.get(fk);
+  if(h){S.firmMore.get(h.key).push(c);continue}
+  if(fk){head.set(fk,c);S.firmMore.set(c.key,[])}rows.push(c)}
+ S.rows=[];for(const c of rows){S.rows.push(c);if(S.openFirms.has(c.key))for(const x of S.firmMore.get(c.key)||[]){S.rows.push(x);S.subRow.add(x.key)}}}
+const COLD_REACH=.5;
 
 /* ---------- colours from CSS ---------- */
 let COL={};
@@ -1175,13 +1210,13 @@ new ResizeObserver(()=>{if(!A.nodes.length)return;fitBase();tick()}).observe($('
 /* ---------- list ---------- */
 const STAR='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z"/></svg>';
 function renderList(){
- const P=S.P,act=P&&P.active,L=S.ranked;const el=$('#list');
+ const P=S.P,act=P&&P.active,L=S.rows||S.ranked;const el=$('#list');const cold=act&&S.view==='cold';let n=0;
  $('#listTitle').textContent=act?'Ranked for '+(S.fund&&S.fund.name||(P.firm?P.firm.name:'this fund')):'Browsing the network';
  const fits=act?S.scope.filter(c=>c.m.fit>=TIER.possible):[];const strong=fits.filter(c=>c.m.fit>=TIER.strong);
- $('#listMeta').innerHTML=act?'<b>'+nf(fits.length)+'</b> fit at least loosely · <b>'+nf(strong.length)+'</b> strong · <b>'+nf(strong.filter(c=>c.lp==='High').length)+'</b> strong and rated High for LP likelihood':'No fund yet. Showing people rated High for LP likelihood first.';
+ $('#listMeta').innerHTML=act?'<b>'+nf(fits.length)+'</b> fit at least loosely · <b>'+nf(strong.length)+'</b> strong · <b>'+nf(strong.filter(c=>c.lp==='High').length)+'</b> strong and rated High for LP likelihood'+(S.view==='cold'?' · <b>'+nf(S.ranked.length)+'</b> fit well but nobody on the team knows them well (ranked without Reach)':S.view==='firm'&&S.rows&&S.rows.length<S.ranked.length?' · one row per firm':''):'No fund yet. Showing people rated High for LP likelihood first.';
  if(!L.length){el.innerHTML='<li class="empty"><h3>No one here yet</h3>'+(act?'Nobody in this view has overlap with the fund. Loosen a filter, or add a sector or theme to the description.':'Loosen a filter to see people.')+'</li>';$('#more').hidden=true;return}
- el.innerHTML=L.slice(0,S.shown).map((c,i)=>{const f=Math.round(c.m.fit*100);const rs=act?reasons(c,P):[];
-  return '<li class="row'+(S.sel===c.key?' sel':'')+'" data-k="'+esc(c.key)+'"><span class="rk">'+(i+1)+'</span><div class="who"><button type="button" class="nm" data-open="'+esc(c.key)+'">'+esc(c.name)+'</button><div class="ro">'+esc([c.title,c.company].filter(Boolean).join(' · '))+(c.loc.label?' · '+esc(c.loc.label):'')+'</div>'+(S.networks.length>1?'<div class="vw">'+esc(whoKnows(c).join(' + '))+(c.crm&&c.crm.rel?' · '+esc(c.crm.rel):'')+(dealNow(c)?' · <b>'+esc(dealNow(c).deal+': '+dealNow(c).status)+'</b>':'')+'</div>':'')+(rs.length?'<div class="why">'+rs.map(r=>'<span'+(r.t?' class="t"':'')+'>'+esc(r.s)+'</span>').join('')+'</div>':'')+'</div>'+
+ el.innerHTML=L.slice(0,S.shown).map(c=>{const sub=S.subRow.has(c.key);if(!sub)n++;const f=Math.round((cold?c.m.cold:c.m.fit)*100);const rs=act?reasons(c,P):[];const more=(S.firmMore.get(c.key)||[]).length;
+  return '<li class="row'+(sub?' sub':'')+(S.sel===c.key?' sel':'')+'" data-k="'+esc(c.key)+'"><span class="rk">'+(sub?'':n)+'</span><div class="who"><button type="button" class="nm" data-open="'+esc(c.key)+'">'+esc(c.name)+'</button><div class="ro">'+esc([c.title,c.company].filter(Boolean).join(' · '))+(c.loc.label?' · '+esc(c.loc.label):'')+'</div>'+(S.networks.length>1?'<div class="vw">'+esc(whoKnows(c).join(' + '))+(c.crm&&c.crm.rel?' · '+esc(c.crm.rel):'')+(dealNow(c)?' · <b>'+esc(dealNow(c).deal+': '+dealNow(c).status)+'</b>':'')+'</div>':'')+(rs.length?'<div class="why">'+rs.map(r=>'<span'+(r.t?' class="t"':'')+'>'+esc(r.s)+'</span>').join('')+'</div>':'')+(more?'<button type="button" class="firmmore" data-firm="'+esc(c.key)+'" aria-expanded="'+S.openFirms.has(c.key)+'">'+(S.openFirms.has(c.key)?'Hide the other ':'+ ')+more+' more at '+esc(c.company)+'</button>':'')+'</div>'+
   '<div class="sc">'+(act?'<b>'+f+'</b><span class="meter"><i style="width:'+clamp(f,0,100)+'%"></i></span>':'')+'<span class="lp '+c.lpKey+'">'+(c.lp?'LP '+c.lp:'Not profiled')+'</span></div><button type="button" class="star" data-star="'+esc(c.key)+'" aria-pressed="'+S.short.has(c.key)+'" aria-label="Shortlist '+esc(c.name)+'">'+STAR+'</button></li>'}).join('');
  $('#more').hidden=L.length<=S.shown;$('#more').textContent='Show '+Math.min(60,L.length-S.shown)+' more of '+nf(L.length-S.shown)}
 $('#list').addEventListener('click',e=>{const s=e.target.closest('[data-star]');if(s){toggleShort(s.dataset.star);s.setAttribute('aria-pressed',S.short.has(s.dataset.star));return}
@@ -1189,6 +1224,8 @@ $('#list').addEventListener('click',e=>{const s=e.target.closest('[data-star]');
 $('#list').addEventListener('mouseover',e=>{const r=e.target.closest('.row');const c=r&&S.byKey.get(r.dataset.k);if(c!==A.hover){A.hover=c||null;tick()}});
 $('#list').addEventListener('mouseleave',()=>{A.hover=null;tick()});
 $('#more').onclick=()=>{S.shown+=60;renderList()};
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-firm]');if(!b)return;const k=b.dataset.firm;S.openFirms.has(k)?S.openFirms.delete(k):S.openFirms.add(k);rank();renderList();tick()});
+$('#viewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;S.view=b.dataset.view;$$('#viewSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.shown=60;refreshList()});
 function toggleShort(k){const on=!S.short.has(k);on?S.short.add(k):S.short.delete(k);
  if(PLATFORM&&fundKeyNow()){const fk=fundKeyNow();if(!S.shared.has(fk))S.shared.set(fk,new Set());on?S.shared.get(fk).add(k):S.shared.get(fk).delete(k);
   (on?pf('atlas_shortlist?on_conflict=fund_key,person_key',{fund_key:fk,person_key:k},'POST','resolution=ignore-duplicates,return=minimal'):pf('atlas_shortlist?fund_key=eq.'+encodeURIComponent(fk)+'&person_key=eq.'+encodeURIComponent(k),null,'DELETE')).catch(e=>toast('Shortlist not saved: '+(e.message||e)))}
@@ -1339,8 +1376,8 @@ function renderInterp(){const el=$('#interp');if(!S.interp){el.hidden=true;retur
 $('#interp').addEventListener('click',e=>{if(e.target.id==='dropInterp'){S.interp='';run()}});
 
 /* ---------- the main loop ---------- */
-function refreshList(){rank();S.listFiltered=S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);if(S.cluster)$('#clusterChipText').textContent=S.cluster.key;renderList();$('#cellChip').classList.toggle('on',!!S.cell);if(S.cell)$('#cellChipText').textContent=S.cell.r+' in '+S.cell.c;tick()}
-function run(){if(!S.ready)return;S.P=buildProfile();autoName();scoreAll(S.P);syncShortFromShared();setTimeout(logSearch,0);S.shown=60;rank();S.listFiltered=S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);
+function refreshList(){rank();S.listFiltered=S.view==='cold'||S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);if(S.cluster)$('#clusterChipText').textContent=S.cluster.key;renderList();$('#cellChip').classList.toggle('on',!!S.cell);if(S.cell)$('#cellChipText').textContent=S.cell.r+' in '+S.cell.c;tick()}
+function run(){if(!S.ready)return;S.P=buildProfile();autoName();scoreAll(S.P);if(S.P.active&&S.P.all.length)fetchSem(S.P.semText);syncShortFromShared();setTimeout(logSearch,0);S.shown=60;rank();S.listFiltered=S.view==='cold'||S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);
  renderChips();renderFirmNote();renderInterp();renderLedger();renderList();layout();drawBees();renderMatrix();renderFirms();renderShared();
  $('#cellChip').classList.toggle('on',!!S.cell);renderBrief();
  /* when a new fund lands, ping its top three matches once the stars settle */
@@ -1621,7 +1658,7 @@ $('#impFile').addEventListener('change',async e=>{const file=e.target.files[0];i
   else{if(!window.XLSX)await loadScript('vendor/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const all=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});cols=all[0];rows=all.slice(1)}
   if(!cols||!cols.some(c=>/first name|^url$/i.test(String(c).trim())))throw new Error('That file has no First Name or URL column.');
   const r=ingest({meta:{label,owner:label,file:file.name},columns:cols,rows});
-  indexFirms();computeTopMetros();S.dfCache.clear();for(const t of THEMES)t.df=null;netOptions();renderDataNote();run();
+  markTeam();indexFirms();computeTopMetros();S.dfCache.clear();for(const t of THEMES)t.df=null;netOptions();renderDataNote();run();
   if(PLATFORM){const ci=n=>cols.findIndex(c=>String(c).trim().toLowerCase()===n);const [fi,li,ui,co,po,on]=['first name','last name','url','company','position','connected on'].map(ci);
    const up=rows.map(r=>({first:r[fi]||'',last:r[li]||'',url:r[ui]||'',company:r[co]||'',title:r[po]||'',connected_on:r[on]||''})).filter(x=>x.first||x.url);
    const res=await pf('rpc/atlas_upload_network',{p_label:label,p_owner:label,p_rows:up});msg.textContent='Saved '+nf(res&&res.connections||up.length)+' of '+label+'’s connections for the whole team.'}
@@ -1669,9 +1706,19 @@ const fundKeyNow=()=>String((S.pick&&S.pick.name)||(S.fund&&S.fund.name)||'').tr
 function syncShortFromShared(){if(!PLATFORM)return;const k=fundKeyNow();S.short=new Set(k&&S.shared.has(k)?S.shared.get(k):[]);$('#shortOnly').textContent='Shortlist ('+S.short.size+')'}
 let logT=null,lastLog='';
 function logSearch(){if(!PLATFORM||!S.P||!S.P.active)return;clearTimeout(logT);logT=setTimeout(()=>{const key=fundKeyNow()+'|'+S.q;if(!fundKeyNow()||key===lastLog)return;lastLog=key;
- const top=S.ranked.slice(0,50).map((c,i)=>({person_key:c.key,rank:i+1,score:+c.m.rank.toFixed(4),base:+c.m.base.toFixed(4),propensity:+c.m.P.v.toFixed(2),reach:+c.m.Rch.v.toFixed(2)}));
+ const top=S.flat.slice(0,50).map((c,i)=>({person_key:c.key,rank:i+1,score:+c.m.rank.toFixed(4),base:+c.m.base.toFixed(4),propensity:+c.m.P.v.toFixed(2),reach:+c.m.Rch.v.toFixed(2)}));
  pf('rpc/atlas_log_search',{p_fund:fundKeyNow(),p_fund_text:S.q.slice(0,2000),p_version:SCORE_VERSION,p_top:top}).catch(()=>{})},4000)}
-const SCORE_VERSION='atlas-2026-12-22';
+const SCORE_VERSION='atlas-2026-12-22b';
+/* Meaning-based matching (platform only). The atlas-embed function embeds the fund text with Supabase's own model and
+   returns the network's closest tenth. A person at the 90th percentile gets no lift, one at the 99th or above gets the
+   full lift, linearly between, so the cut adapts to each query instead of trusting a fixed cosine. */
+async function fetchSem(text){if(!PLATFORM||!text||text.length<12||S.sem.has(text))return;S.sem.set(text,{pending:true});
+ try{const r=await fetch(PF.url+'/functions/v1/atlas-embed',{method:'POST',headers:{apikey:PF.anon,Authorization:'Bearer '+PF.token,'Content-Type':'application/json'},body:JSON.stringify({query:text})});
+  if(!r.ok)throw new Error(String(r.status));const d=await r.json();const lo=+d.p90,hi=Math.max(+d.p99,lo+1e-3);
+  const lift=new Map();for(const [k,sim] of d.hits||[]){const v=Math.min(1,Math.max(0,(sim-lo)/(hi-lo)));if(v>0)lift.set(k,v)}
+  S.sem.set(text,{lift});if(S.sem.size>40)S.sem.delete(S.sem.keys().next().value);
+  if(S.P&&S.P.semText===text){scoreAll(S.P);refreshList()}}
+ catch(e){S.sem.set(text,{failed:true})}}
 async function sendFeedback(key,reason){const c=S.byKey.get(key);if(!c)return;
  try{await pf('rpc/atlas_add_feedback',{p_person_key:key,p_reason:reason,p_fund:fundKeyNow(),p_note:''});c.facts.push({kind:'feedback',value:reason,source:'atlas',observed_on:new Date().toISOString().slice(0,10)});derive(c);toast('Saved. Atlas will use it from now on.');run();openPerson(key,{fly:false})}
  catch(e){toast('Could not save that: '+(e.message||e))}}
@@ -1689,7 +1736,7 @@ async function boot(){readColors();
    S.funds=normFunds(f.funds);S.fundsAsOf=f.meta&&f.meta.snapshot}
   catch(e){S.funds=[]}}
  catch(e){$('#ledger').innerHTML='<span>Could not load the network data ('+esc(e.message)+').</span>';$('#atlasLoading').textContent='No data';return}
- indexFirms();computeTopMetros();netOptions();renderDataNote();
+ markTeam();indexFirms();computeTopMetros();netOptions();renderDataNote();
  renderPipeline();if(matchMedia('(max-width:700px)').matches)$('#q').placeholder='Search a fund, or describe one';
  $('#shortOnly').textContent='Shortlist ('+S.short.size+')';
  S.ready=true;initZoom();
@@ -1706,7 +1753,7 @@ const recolor=()=>{readColors();tick();if(S.ready){drawBees()}};
 new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fb]');if(b)sendFeedback(b.dataset.k,b.dataset.fb)});
-window.__atlas={setFund,ingestFile,digest,guessName,A,focusCluster,clusterAt,toScreen:(x,y)=>toScreen(x,y),S,run,parseFund,buildProfile,reasons,pickFund};
+window.__atlas={scoreAll,rank,setFund,ingestFile,digest,guessName,A,focusCluster,clusterAt,toScreen:(x,y)=>toScreen(x,y),S,run,parseFund,buildProfile,reasons,pickFund};
 boot();
 }
 </script>
