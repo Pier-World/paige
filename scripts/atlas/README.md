@@ -53,3 +53,22 @@ Rank = fit (thesis, role, place, stage) x Propensity (observed LP behaviour: dea
 LP positions said in meetings, team feedback) x Reach (how well the team knows them). A missing
 record is neutral. The LinkedIn LP-likelihood rating is shown but never scored. A fund's own deal
 tab is left out of its own ranking.
+
+Phase 2 additions:
+- Meaning-based matching. Each person's own words (title, firm, industries, expertise, investing strategy,
+  CRM mandate and interests, never anything about LP likelihood) are embedded with Supabase's built-in
+  gte-small model in the `atlas-embed` edge function and stored in `atlas_embeddings`. A search embeds the
+  fund text and gets back the network's closest tenth (`atlas_semantic`, admins only). Someone at the 90th
+  percentile gets no lift and someone at the 99th or above gets the full lift (`SEM_W`, 0.2 of the room left
+  in the thesis score). It only ever lifts a person: a keyword match is never lowered. Platform only; the
+  artifact keeps keyword matching. `python3 scripts/atlas/atlas_embed.py` embeds whoever is new or changed.
+- Facts lose weight with age (half-life 1.5 years for LP behaviour, 1 year for meetings).
+- Best per firm (default), Everyone, and Cold but perfect (strong fit, nobody on the team knows them well).
+- Team members and their colleagues are recognised from the network owners' names and left out of results.
+
+## Weekly grade
+
+`node scripts/atlas/atlas_grade.mjs --out <dir> [--deals deals.json]` runs the built platform page against the
+live data and, for every CRM deal tab, reports where the people who said yes land under Atlas, Atlas without
+meaning-based matching, LP likelihood alone, and the team's own picks. It reads only. The scheduled task
+"Network Atlas weekly grade" runs it on Mondays (runbook: /mnt/project-files/network-atlas/grade/GRADE.md).
