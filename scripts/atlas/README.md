@@ -1,7 +1,9 @@
 # Network Atlas data
 
-Atlas ranks the team's contacts for a fund. The page is `public/atlas/index.html` (served at
-`/atlas/index.html`, framed by `/admin/atlas`). It holds no contact data. Inside pier.vip it reads
+Atlas ranks the team's contacts for a fund. The source is `scripts/atlas/atlas.html`.
+`python3 scripts/atlas/build_platform.py` writes `public/atlas/index.html` (served at `/atlas/index.html`,
+framed by `/admin/atlas`), pointing its libraries at the copies in `public/atlas/vendor/` so no
+third-party script runs on pier.vip. It holds no contact data. Inside pier.vip it reads
 everything from `rpc/atlas_export` and writes through the other `atlas_*` functions, all of which
 check `fund_radar_is_admin()`. The same file also runs as the Claude artifact, where the data is
 inlined at build time.

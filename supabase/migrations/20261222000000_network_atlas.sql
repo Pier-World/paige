@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS public.atlas_funds (
 CREATE TABLE IF NOT EXISTS public.atlas_shortlist (
   fund_key text NOT NULL,                        -- the fund's name as Atlas shows it, lower-cased
   person_key text NOT NULL REFERENCES public.atlas_people(person_key) ON DELETE CASCADE,
-  added_by uuid REFERENCES public.members(id) ON DELETE SET NULL,
+  added_by uuid DEFAULT auth.uid() REFERENCES public.members(id) ON DELETE SET NULL,
   added_at timestamptz NOT NULL DEFAULT now(),
   note text NOT NULL DEFAULT '',
   PRIMARY KEY (fund_key, person_key)
@@ -109,6 +109,10 @@ CREATE POLICY "Admins read atlas facts" ON public.atlas_facts FOR SELECT TO auth
 DROP POLICY IF EXISTS "Admins manage the atlas shortlist" ON public.atlas_shortlist;
 CREATE POLICY "Admins manage the atlas shortlist" ON public.atlas_shortlist FOR ALL TO authenticated
   USING (public.fund_radar_is_admin()) WITH CHECK (public.fund_radar_is_admin());
+-- Signed-in users read through RLS (admins only) and write only through the atlas_* functions; new public
+-- tables get broad default grants in Supabase, so take the write ones back explicitly.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_funds FROM authenticated;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON public.atlas_shortlist FROM authenticated;
 GRANT SELECT ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_funds TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.atlas_shortlist TO authenticated;
 GRANT ALL ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_shortlist, public.atlas_funds TO service_role;
