@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FACTORS, MIN_OUTCOMES, MIN_OUTCOMES_PER_TYPE, fitWeights, leaveOneDealOut } from './atlas_learn.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -152,13 +153,32 @@ for (const d of deals) {
     const top20 = pool().sort((a, b) => b.m.rank - a.m.rank).slice(0, 20);
     const top20OnTab = top20.filter((c) => tab.includes(c));
     const pitched = tab.filter((c) => DEAL_RANK_GLOBAL(status(c)) >= 1);
+    /* The learner's rows: the six factors Atlas multiplies, as logs, for everyone on the tab. The whole network's
+       factors stay in the page so a learned version can be ranked against the hand-set one on this deal. */
+    const lg = (c) => c.m.parts.map((v) => Math.log(Math.max(v, 1e-6)));
+    window.__grade = window.__grade || {};
+    window.__grade[d.deal] = { keys: pool().map((c) => c.key), X: pool().map(lg), pos: new Set(pos.map((c) => c.key)) };
+    const learnRows = tab.filter((c) => DEAL_RANK_GLOBAL(status(c)) >= 1 || isPos(c)).map((c) => ({ x: lg(c), y: isPos(c) ? 1 : 0 }));
+    /* Atlas-sourced: people someone starred in Atlas's shared shortlist for a fund that maps to this deal, before or
+       after they reached the tab. Everyone else on the tab is the team's own pick. */
+    const starred = new Set();
+    for (const [fk, ks] of S.shared) if (dealOf(fk) === d.deal) for (const k of ks) starred.add(k);
+    const fromAtlas = tab.filter((c) => starred.has(c.key)), own = tab.filter((c) => !starred.has(c.key));
+    const yesRate = (L) => { const p = L.filter((c) => DEAL_RANK_GLOBAL(status(c)) >= 1); return p.length ? { pitched: p.length, yes: p.filter(isPos).length } : null; };
     const m = { atlas, keyword, lp_sort: lpSort };
     const by = (f) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)]));
     return {
       deal: d.deal, fund: d.fund, fund_source: d.source, network: pool().length, on_tab: tab.length, positives: pos.length,
       median_rank_of_positives: by(median), positives_in_top_100: by((v) => within(v, 100)), positives_in_top_500: by((v) => within(v, 500)),
       within_tab_auc: by(auc),
-      positives_detail: pos.map((c) => ({ name: c.name, status: status(c), ...by((v) => v.get(c.key) + 1) })),
+      positives_detail: pos.map((c) => ({
+        name: c.name, status: status(c), ...by((v) => v.get(c.key) + 1),
+        parts: { thesis: +c.m.T.toFixed(2), role: +c.m.R.toFixed(2), place: +c.m.G.toFixed(2), stage: +c.m.S.toFixed(2),
+                 propensity: +c.m.P.v.toFixed(2), reach: +c.m.Rch.v.toFixed(2), meaning: +(c.m.sem || 0).toFixed(2), estimated: c.m.est, profiled: !!c.profiled },
+      })),
+      fund_type: [...S.P.vehicles].sort().join('+') || 'unspecified',
+      learn_rows: learnRows,
+      atlas_sourced: { on_tab: fromAtlas.length, from_atlas: yesRate(fromAtlas), team_own: yesRate(own) },
       head_to_head: {
         team_yes_rate: pitched.length ? +(pos.length / pitched.length).toFixed(2) : null, team_pitched: pitched.length,
         atlas_top20_on_tab: top20OnTab.length, atlas_top20_yes: top20OnTab.filter(isPos).length,
@@ -170,6 +190,34 @@ for (const d of deals) {
   results.push(r);
 }
 
+/* Learned weights, in shadow. Outcomes = people on a deal tab who were at least pitched. */
+const byDeal = Object.fromEntries(results.filter((r) => r.learn_rows).map((r) => [r.deal, r.learn_rows]));
+const outcomes = Object.values(byDeal).reduce((n, rows) => n + rows.length, 0);
+const byType = {};
+for (const r of results) if (r.learn_rows) byType[r.fund_type] = (byType[r.fund_type] || 0) + r.learn_rows.length;
+const held = leaveOneDealOut(byDeal);
+for (const [deal, h] of Object.entries(held)) {
+  // rank the whole network for the held-out deal with the learned weights
+  h.median_rank_learned = await page.evaluate(({ deal, w }) => {
+    const g = window.__grade[deal];
+    const sc = g.X.map((x) => x.reduce((s, v, j) => s + w[j] * v, 0));
+    const order = sc.map((v, i) => i).sort((a, b) => sc[b] - sc[a]);
+    const rank = new Map();
+    order.forEach((i, r) => rank.set(g.keys[i], r + 1));
+    const v = [...g.pos].map((k) => rank.get(k)).sort((a, b) => a - b);
+    return v.length ? v[Math.floor(v.length / 2)] : null;
+  }, { deal, w: h.weights });
+  h.median_rank_hand = results.find((r) => r.deal === deal).median_rank_of_positives.atlas;
+}
+const all = fitWeights(Object.values(byDeal).flat());
+const wins = Object.values(held).filter((h) => h.learned_auc > h.hand_auc && h.median_rank_learned < h.median_rank_hand).length;
+const learning = {
+  outcomes, needed: MIN_OUTCOMES, by_fund_type: byType, per_type_needed: MIN_OUTCOMES_PER_TYPE,
+  weights_all_deals: Object.fromEntries(FACTORS.map((f, j) => [f, all.w[j]])), held_out: held,
+  ready_to_propose: outcomes >= MIN_OUTCOMES && Object.keys(held).length >= 2 && wins === Object.keys(held).length,
+};
+for (const r of results) delete r.learn_rows;
+
 const loggedTop = new Map();
 for (const p of logged) if (p.rank <= 50) loggedTop.set(p.subject_id, (loggedTop.get(p.subject_id) || 0) + 1);
 const week = {
@@ -177,10 +225,9 @@ const week = {
   feedback: feedback.length, feedback_by_reason: feedback.reduce((a, f) => ((a[f.value] = (a[f.value] || 0) + 1), a), {}),
   status_changes: moves.length, status_changes_atlas_had_in_top50: moves.filter((o) => loggedTop.has(o.subject_id)).length,
 };
-await browser.close();
-
 const today = new Date().toISOString().slice(0, 10);
-const grade = { date: today, page_errors: pageErrors, week, deals: results };
+await browser.close();
+const grade = { date: today, page_errors: pageErrors, week, deals: results, learning };
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, `grade-${today}.json`), JSON.stringify(grade, null, 1));
 
@@ -193,6 +240,15 @@ for (const r of results) {
   const x = r.median_rank_of_positives, h = r.head_to_head;
   md.push(`| ${r.deal} | ${r.on_tab} | ${r.positives} | ${x.atlas ?? 'n/a'} | ${x.keyword ?? 'n/a'} | ${x.lp_sort ?? 'n/a'} | ${h.atlas_top20_on_tab} / ${h.atlas_top20_yes} | ${h.team_yes_rate ?? 'n/a'} | ${r.meaning_matching} |`);
 }
+md.push('', 'Atlas-sourced vs the team\'s own picks (pitched / yes), from the shared shortlist:', '');
+for (const r of results) if (!r.skipped) {
+  const a = r.atlas_sourced, f = (x) => (x ? `${x.pitched} / ${x.yes}` : 'none yet');
+  md.push(`- ${r.deal}: from Atlas ${f(a.from_atlas)}, team's own ${f(a.team_own)}`);
+}
+md.push('', `Learned weights (shadow): ${outcomes} outcomes of the ${MIN_OUTCOMES} needed. By fund type: ${Object.entries(byType).map(([t, n]) => `${t} ${n}`).join(', ') || 'none'} (a type gets its own weights at ${MIN_OUTCOMES_PER_TYPE}).`);
+md.push(`Weights fit on every deal so far (hand-set = 1 each): ${FACTORS.map((f, j) => `${f} ${all.w[j]}`).join(', ')}.`);
+for (const [deal, h] of Object.entries(held)) md.push(`- Held out ${deal}: within-tab AUC hand ${h.hand_auc} vs learned ${h.learned_auc}; median rank of yeses hand ${h.median_rank_hand} vs learned ${h.median_rank_learned}.`);
+md.push(learning.ready_to_propose ? '**The learned weights beat the hand-set ones on every held-out deal with enough outcomes: propose them in the Atlas thread.**' : 'Not ready to propose: keep the hand-set weights.');
 if (pageErrors.length) md.push('', 'Page errors: ' + pageErrors.join('; '));
 fs.writeFileSync(path.join(OUT, `grade-${today}.md`), md.join('\n') + '\n');
 console.log(md.join('\n'));

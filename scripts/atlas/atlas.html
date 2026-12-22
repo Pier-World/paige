@@ -796,6 +796,10 @@ function priorOf(c,skip){const why=[];let p=null,src=null;const cr=c.crm;
 
 /* ---------- state ---------- */
 const SEM_W=.2;
+/* Text that never mentions a fund's theme is weak evidence against someone: many LPs back funds outside what their
+   profile talks about, often because they know the team. The floor keeps them in the order, ranked by role,
+   propensity and reach, instead of tying them all at zero. */
+const THESIS_FLOOR=.2;
 const S={sem:new Map(),view:"firm",openFirms:new Set(),rows:null,flat:[],firmMore:new Map(),subRow:new Set(),contacts:[],byKey:new Map(),byName:new Map(),dealNames:[],networks:[],funds:[],firms:new Map(),
  q:'',pick:null,interp:'',suppressed:new Set(),added:new Set(),firmOff:false,
  P:null,ranked:[],scope:[],group:'sector',lp:'all',text:'',shortOnly:false,net:'all',cell:null,
@@ -830,8 +834,11 @@ function ingest(net){
 
 /* The teammates whose networks are loaded appear in each other's networks. They are never prospects, and
    anyone who works at a teammate's firm is someone the team can reach directly. */
-function markTeam(){const owners=new Set(teamNets().map(n=>{const w=nameKey(n.owner);return w.length>=2?w[0]+" "+w[w.length-1]:""}).filter(Boolean));const firms=new Set();
- for(const c of S.contacts){c.team=owners.has(nameId(c.first,c.last));c.colleague=null;if(c.team){const fk=firmKeyOf(c.company);if(fk)firms.add(fk)}}
+/* a network owner is the same person as a contact when last names match and one first name starts the other
+   ("Ben" and "Benjamin"), so short forms people use on LinkedIn still count */
+function sameFirst(a,b){if(a===b)return true;const [x,y]=a.length<b.length?[a,b]:[b,a];return x.length>=3&&y.startsWith(x)}
+function markTeam(){const owners=teamNets().map(n=>nameKey(n.owner)).filter(w=>w.length>=2).map(w=>[w[0],w[w.length-1]]);const firms=new Set();
+ for(const c of S.contacts){const id=nameId(c.first,c.last).split(' ');c.team=id.length===2&&owners.some(([f,l])=>l===id[1]&&sameFirst(f,id[0]));c.colleague=null;if(c.team){const fk=firmKeyOf(c.company);if(fk)firms.add(fk)}}
  for(const c of S.contacts){if(c.team)continue;const fk=firmKeyOf(c.company);if(fk&&firms.has(fk)){c.colleague=c.company;c.prior=priorOf(c)}}}
 function indexFirms(){S.firms=new Map();const by=new Map();
  for(const c of S.contacts){if(!c.firmKey)continue;if(!by.has(c.firmKey))by.set(c.firmKey,[]);by.get(c.firmKey).push(c)}
@@ -991,8 +998,10 @@ function scoreAll(P){
  for(const c of S.contacts){const m=c.m;
   if(!c.profiled&&useT){const e=sum.get(c.arch);const prior=e&&e.n>=20?e.s/e.n:tAll;if(prior>m.T){m.T=prior;m.est='thesis'}}
   if(useG&&!located(c)&&gAll>m.G){m.G=gAll;m.est=m.est?'both':'place'}
-  m.base=P.active&&!m.insider?m.T*(floor+(1-floor)*m.R)*(useG?.7+.3*m.G:1)*(useS?.75+.25*m.S:1):0;
   const pr=P.deal&&c.crm&&c.crm.deals.some(d=>d.deal===P.deal)?priorOf(c,P.deal):c.prior;m.P=pr.prop;m.Rch=pr.reach;
+  /* the six factors the rank multiplies; kept so the weekly grade can fit learned exponents to the same pieces */
+  m.parts=[THESIS_FLOOR+(1-THESIS_FLOOR)*m.T,floor+(1-floor)*m.R,useG?.7+.3*m.G:1,useS?.75+.25*m.S:1,PW.base+PW.slope*m.P.v,RW.base+RW.slope*m.Rch.v];
+  m.base=P.active&&!m.insider?m.parts[0]*m.parts[1]*m.parts[2]*m.parts[3]:0;
   /* the list orders by the uncapped product; the number shown is capped at 100 */
   m.rank=m.base*(PW.base+PW.slope*m.P.v)*(RW.base+RW.slope*m.Rch.v);m.fit=Math.min(1,m.rank)}}
 
