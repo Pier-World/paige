@@ -9,7 +9,7 @@ without a LinkedIn link joins an existing person by name plus firm (or a unique 
 either side), else becomes a new person keyed "first|last|firm". CRM facts are rewritten on every run
 (source 'crm' and 'deal_tab'); other facts are left alone.
 """
-import json, os, re, sys, unicodedata, urllib.request
+import json, os, re, sys, unicodedata, urllib.error, urllib.request
 
 LI_PROFILE_COLS = ['industries', 'functional_expertise', 'management_seniority', 'current_location', 'warnings',
     'angel_investor_fit', 'angel_investor_reason', 'fund_lp_fit', 'fund_lp_reason', 'lp_introducer_fit',
@@ -47,6 +47,17 @@ def same_firm(a, b):
     return bool(x and y and (x == y or (len(x) >= 4 and len(y) >= 4 and (x in y or y in x))))
 
 
+def no_nul(v):
+    """Postgres text cannot hold NUL characters, which some LinkedIn exports contain."""
+    if isinstance(v, str):
+        return v.replace('\x00', '')
+    if isinstance(v, list):
+        return [no_nul(x) for x in v]
+    if isinstance(v, dict):
+        return {k: no_nul(x) for k, x in v.items()}
+    return v
+
+
 class Rest:
     def __init__(self, dry):
         self.dry = dry
@@ -61,20 +72,23 @@ class Rest:
         if prefer:
             h['Prefer'] = prefer
         req = urllib.request.Request(self.url + path, method=method, headers=h,
-                                     data=None if body is None else json.dumps(body).encode())
-        with urllib.request.urlopen(req, timeout=120) as r:
-            t = r.read()
-            return json.loads(t) if t else None
+                                     data=None if body is None else json.dumps(no_nul(body)).encode())
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                t = r.read()
+                return json.loads(t) if t else None
+        except urllib.error.HTTPError as e:
+            raise SystemExit(f'{method} {path.split("?")[0]} failed ({e.code}): {e.read().decode()[:300]}')
 
     def upsert(self, table, rows, conflict):
         for i in range(0, len(rows), 500):
             self.call('POST', f'{table}?on_conflict={conflict}', rows[i:i + 500], 'resolution=merge-duplicates,return=minimal')
 
-    def get_all(self, table, select):
+    def get_all(self, table, select, order='person_key'):
         out, start = [], 0
         while True:
             h = dict(self.h); h['Range'] = f'{start}-{start + 999}'
-            req = urllib.request.Request(self.url + f'{table}?select={select}&order=person_key', headers=h)
+            req = urllib.request.Request(self.url + f'{table}?select={select}&order={order}', headers=h)
             with urllib.request.urlopen(req, timeout=120) as r:
                 page = json.loads(r.read())
             out += page
@@ -122,12 +136,13 @@ FACT_COLS = [('crm_relationship', 'relationship'), ('crm_gplp', 'gp_lp'), ('crm_
 
 def load_crm(api, path):
     meta, rows = rows_of(path)
-    existing = api.get_all('atlas_people', 'person_key,first_name,last_name,company')
+    existing = api.get_all('atlas_people', 'person_key,first_name,last_name,company,title,location,linkedin_url')
+    by_key = {p['person_key']: p for p in existing}
     keys = {p['person_key'] for p in existing}
     by_name = {}
     for p in existing:
         by_name.setdefault(name_id(p['first_name'], p['last_name']), []).append(p)
-    new_people, facts, matched, by_url, created = [], [], 0, 0, 0
+    new_people, updates, facts, matched, by_url, created = [], {}, [], 0, 0, 0
     for r in rows:
         first, last, url, company = r['First Name'], r['Last Name'], r['URL'], r['Company']
         k = person_key(url, first, last, company)
@@ -145,6 +160,16 @@ def load_crm(api, path):
                                    'company': company, 'title': r['Position'], 'location': r['current_location']})
                 keys.add(k)
                 by_name.setdefault(name_id(first, last), []).append({'person_key': k, 'company': company})
+        # The CRM is kept current by its daily sync, so its firm, title, place and LinkedIn link win over
+        # an older LinkedIn export. Run this after the network loads.
+        old = by_key.get(k)
+        if old:
+            url_ok = bool(url and re.search(r'linkedin\.com/in/', url, re.I))
+            new = {'company': company or old['company'], 'title': r['Position'] or old['title'],
+                   'location': r['current_location'] or old['location'],
+                   'linkedin_url': old['linkedin_url'] or (url if url_ok else None)}
+            if any(new[f] != old[f] for f in new):
+                updates[k] = {'person_key': k, **new}
         for col, kind in FACT_COLS:
             if r.get(col):
                 facts.append({'person_key': k, 'kind': kind, 'value': r[col], 'detail': {}, 'source': 'crm', 'source_ref': 'crm'})
@@ -159,10 +184,11 @@ def load_crm(api, path):
         uniq[(f['person_key'], f['kind'], f['source'], f['source_ref'], f['value'])] = f
     facts = list(uniq.values())
     api.upsert('atlas_people', new_people, 'person_key')
+    api.upsert('atlas_people', list(updates.values()), 'person_key')
     api.call('DELETE', 'atlas_facts?source=in.(crm,deal_tab)')
     for i in range(0, len(facts), 500):
         api.call('POST', 'atlas_facts', facts[i:i + 500], 'return=minimal')
-    print(f'CRM: {len(rows)} rows; {by_url} joined by LinkedIn link, {matched} by name and firm, {created} new people; {len(facts)} facts')
+    print(f'CRM: {len(rows)} rows; {by_url} joined by LinkedIn link, {matched} by name and firm, {created} new people; {len(updates)} people updated from the CRM; {len(facts)} facts')
 
 
 if __name__ == '__main__':

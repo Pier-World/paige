@@ -804,7 +804,8 @@ function ingest(net){
   let ex=S.byKey.get(p.key);if(!ex&&isList&&(ex=byNameFind(p)))byName++;
   if(ex){merged++;for(const x of p.connectors)if(!ex.connectors.includes(x))ex.connectors.push(x);
    if(isList){if(!ex.lists.includes(label))ex.lists.push(label);if(p.crm)ex.crm=p.crm;
-    if(!ex.title&&p.title)ex.title=p.title;if(!ex.company&&p.company)ex.company=p.company;if(!ex.locRaw.some(Boolean))ex.locRaw=p.locRaw;derive(ex)}
+    /* the CRM is kept current by the daily sync, so its firm, title, place and LinkedIn link win over an older export */
+    if(p.title)ex.title=p.title;if(p.company)ex.company=p.company;if(p.locRaw.some(Boolean))ex.locRaw=p.locRaw;if(p.url&&!ex.url)ex.url=p.url;derive(ex)}
    else{if(!ex.sources.includes(label))ex.sources.push(label);if(!(label in ex.via))ex.via[label]=p.connectedRaw;
     if(!ex.profiled&&p.profiled){const keep={connectors:ex.connectors,sources:ex.sources,via:ex.via,lists:ex.lists,crm:ex.crm};Object.assign(ex,p,keep);derive(ex)}
     else if(ex.crm)ex.prior=priorOf(ex)}}
