@@ -46,8 +46,8 @@ export const ADMIN_TOOLS: readonly AdminTool[] = [
     label: 'Network Atlas',
     description: 'Match our contacts to a fund',
     icon: 'atlas',
-    kind: 'external',
-    url: 'https://claude.ai/artifact/Htwbuv6xAvnPuvAAfgYfve',
+    kind: 'route',
+    path: '/admin/atlas',
   },
   {
     id: 'fund-radar',

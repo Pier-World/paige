@@ -9,6 +9,7 @@
     The nightly sync rewrites the facts it owns (source 'crm', 'deal_tab'); facts from Granola and from
     Atlas feedback accumulate.
   - atlas_shortlist: the team's shared shortlist per fund.
+  - atlas_funds: the Notion fund pipeline, copied in nightly.
 
   Every table is admin-only (members.role = 'admin'), like the Venture Terminal tables. Atlas logs each
   ranking it shows into model_predictions (feature 'network_atlas') through atlas_log_search, and
@@ -21,7 +22,7 @@
     DROP FUNCTION IF EXISTS public.atlas_log_search(text, text, text, jsonb);
     DROP FUNCTION IF EXISTS public.atlas_add_feedback(text, text, text, text);
     DROP FUNCTION IF EXISTS public.atlas_upload_network(text, text, jsonb);
-    DROP TABLE IF EXISTS public.atlas_shortlist, public.atlas_facts, public.atlas_connections, public.atlas_people;
+    DROP TABLE IF EXISTS public.atlas_funds, public.atlas_shortlist, public.atlas_facts, public.atlas_connections, public.atlas_people;
 */
 
 CREATE TABLE IF NOT EXISTS public.atlas_people (
@@ -69,6 +70,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_atlas_facts ON public.atlas_facts (person_k
 CREATE INDEX IF NOT EXISTS idx_atlas_facts_person ON public.atlas_facts (person_key);
 CREATE INDEX IF NOT EXISTS idx_atlas_facts_source ON public.atlas_facts (source);
 
+-- The Notion fund pipeline, copied in by the nightly sync so the Atlas page can list funds without Notion access.
+CREATE TABLE IF NOT EXISTS public.atlas_funds (
+  name text PRIMARY KEY,
+  focus text NOT NULL DEFAULT '',
+  strategy text[] NOT NULL DEFAULT '{}',
+  stage text NOT NULL DEFAULT '',
+  target numeric,
+  manager text NOT NULL DEFAULT '',
+  notion_url text NOT NULL DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.atlas_shortlist (
   fund_key text NOT NULL,                        -- the fund's name as Atlas shows it, lower-cased
   person_key text NOT NULL REFERENCES public.atlas_people(person_key) ON DELETE CASCADE,
@@ -82,7 +95,10 @@ ALTER TABLE public.atlas_people ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.atlas_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.atlas_facts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.atlas_shortlist ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_shortlist FROM anon;
+ALTER TABLE public.atlas_funds ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_shortlist, public.atlas_funds FROM anon;
+DROP POLICY IF EXISTS "Admins read atlas funds" ON public.atlas_funds;
+CREATE POLICY "Admins read atlas funds" ON public.atlas_funds FOR SELECT TO authenticated USING (public.fund_radar_is_admin());
 
 DROP POLICY IF EXISTS "Admins read atlas people" ON public.atlas_people;
 CREATE POLICY "Admins read atlas people" ON public.atlas_people FOR SELECT TO authenticated USING (public.fund_radar_is_admin());
@@ -93,9 +109,9 @@ CREATE POLICY "Admins read atlas facts" ON public.atlas_facts FOR SELECT TO auth
 DROP POLICY IF EXISTS "Admins manage the atlas shortlist" ON public.atlas_shortlist;
 CREATE POLICY "Admins manage the atlas shortlist" ON public.atlas_shortlist FOR ALL TO authenticated
   USING (public.fund_radar_is_admin()) WITH CHECK (public.fund_radar_is_admin());
-GRANT SELECT ON public.atlas_people, public.atlas_connections, public.atlas_facts TO authenticated;
+GRANT SELECT ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_funds TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.atlas_shortlist TO authenticated;
-GRANT ALL ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_shortlist TO service_role;
+GRANT ALL ON public.atlas_people, public.atlas_connections, public.atlas_facts, public.atlas_shortlist, public.atlas_funds TO service_role;
 
 -- Everything the Atlas page needs, in one compact call (arrays, not objects, to keep it small).
 CREATE OR REPLACE FUNCTION public.atlas_export()
@@ -117,6 +133,9 @@ BEGIN
                              FROM public.atlas_connections c), '[]'::jsonb),
     'facts', COALESCE((SELECT jsonb_agg(jsonb_build_array(f.person_key, f.kind, f.value, f.detail, f.source, f.source_ref, f.observed_on))
                        FROM public.atlas_facts f), '[]'::jsonb),
+    'funds', COALESCE((SELECT jsonb_agg(jsonb_build_object('name', f.name, 'focus', f.focus, 'strategy', f.strategy, 'stage', f.stage,
+                                                      'target', f.target, 'manager', f.manager, 'url', f.notion_url))
+                       FROM public.atlas_funds f WHERE f.stage <> 'Passed'), '[]'::jsonb),
     'shortlist', COALESCE((SELECT jsonb_agg(jsonb_build_array(s.fund_key, s.person_key, m.first_name, s.added_at))
                            FROM public.atlas_shortlist s LEFT JOIN public.members m ON m.id = s.added_by), '[]'::jsonb)
   );
