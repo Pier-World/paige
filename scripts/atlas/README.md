@@ -34,9 +34,16 @@ Teammates can also upload their own LinkedIn export from the Atlas page.
 
 ## Nightly sync
 
-A scheduled task keeps the facts current: CRM Contacts and deal tabs (rewritten as `crm` and
-`deal_tab` facts), new Granola notes (as `granola` facts with a link to the meeting), the Notion
-pipeline (into `atlas_funds`), and deal status changes (into `model_outcomes`).
+A scheduled task runs after the CRM daily sync and keeps the data current:
+
+- `atlas_load.py crm`: new CRM people are added; for people already here, the CRM's firm, title, place
+  and LinkedIn link win over an older LinkedIn export; CRM and deal-tab facts are rewritten; deal
+  status changes since the last run go to `model_outcomes`.
+- `atlas_load.py facts`: LP positions, check sizes, interests and passes said in Granola meetings,
+  each with the meeting id and a short quote.
+- `atlas_load.py funds`: the Notion fund pipeline into `atlas_funds`.
+
+The runbook the task follows is kept with the project files (network-atlas/sync/SYNC.md).
 
 ## Scoring
 

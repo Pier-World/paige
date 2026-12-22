@@ -2,6 +2,8 @@
 
   python3 scripts/atlas/atlas_load.py network <file.json>     one teammate's network (convert.py format)
   python3 scripts/atlas/atlas_load.py crm <crm.json>          the CRM list file (crm_to_atlas.py format)
+  python3 scripts/atlas/atlas_load.py facts <facts.json>       dated facts from meetings (see load_facts)
+  python3 scripts/atlas/atlas_load.py funds <funds.json>       the Notion fund pipeline (see load_funds)
   python3 scripts/atlas/atlas_load.py --dry-run ...           print counts, write nothing
 
 Needs VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. People are keyed by LinkedIn path; a CRM person
@@ -9,7 +11,7 @@ without a LinkedIn link joins an existing person by name plus firm (or a unique 
 either side), else becomes a new person keyed "first|last|firm". CRM facts are rewritten on every run
 (source 'crm' and 'deal_tab'); other facts are left alone.
 """
-import json, os, re, sys, unicodedata, urllib.error, urllib.request
+import json, os, re, sys, unicodedata, urllib.error, urllib.parse, urllib.request
 
 LI_PROFILE_COLS = ['industries', 'functional_expertise', 'management_seniority', 'current_location', 'warnings',
     'angel_investor_fit', 'angel_investor_reason', 'fund_lp_fit', 'fund_lp_reason', 'lp_introducer_fit',
@@ -88,7 +90,8 @@ class Rest:
         out, start = [], 0
         while True:
             h = dict(self.h); h['Range'] = f'{start}-{start + 999}'
-            req = urllib.request.Request(self.url + f'{table}?select={select}&order={order}', headers=h)
+            sep = '' if table.endswith('&') else '?'
+            req = urllib.request.Request(self.url + f'{table}{sep}select={select}&order={order}', headers=h)
             with urllib.request.urlopen(req, timeout=120) as r:
                 page = json.loads(r.read())
             out += page
@@ -183,15 +186,93 @@ def load_crm(api, path):
     for f in facts:
         uniq[(f['person_key'], f['kind'], f['source'], f['source_ref'], f['value'])] = f
     facts = list(uniq.values())
+    # deal-tab status changes since the last load become outcomes the scorecard grades Atlas on
+    before = {}
+    if not api.dry:
+        for f in api.get_all('atlas_facts?source=eq.deal_tab&', 'person_key,value,source_ref'):
+            before[(f['person_key'], f['source_ref'])] = f['value']
+    first_load = not before
+    outcomes = []
+    for f in facts:
+        if f['source'] != 'deal_tab':
+            continue
+        old = before.get((f['person_key'], f['source_ref']))
+        if old != f['value'] and not first_load:
+            outcomes.append({'feature': 'network_atlas', 'subject_type': 'contact', 'subject_id': f['person_key'],
+                             'context_id': f['source_ref'].strip().lower(), 'outcome': 'deal_status', 'value': f['value'],
+                             'source': 'crm_sync', 'detail': {'from': old, 'deal': f['source_ref']}})
     api.upsert('atlas_people', new_people, 'person_key')
     api.upsert('atlas_people', list(updates.values()), 'person_key')
     api.call('DELETE', 'atlas_facts?source=in.(crm,deal_tab)')
     for i in range(0, len(facts), 500):
         api.call('POST', 'atlas_facts', facts[i:i + 500], 'return=minimal')
-    print(f'CRM: {len(rows)} rows; {by_url} joined by LinkedIn link, {matched} by name and firm, {created} new people; {len(updates)} people updated from the CRM; {len(facts)} facts')
+    if outcomes:
+        api.call('POST', 'model_outcomes', outcomes, 'return=minimal')
+    print(f'CRM: {len(outcomes)} deal status changes logged;' if not first_load else 'CRM: first load, no changes logged;', end=' ')
+    print(f'{len(rows)} rows; {by_url} joined by LinkedIn link, {matched} by name and firm, {created} new people; {len(updates)} people updated from the CRM; {len(facts)} facts')
+
+
+GRANOLA_KINDS = {'interest', 'lp_position', 'check_size', 'passed', 'event', 'role_change'}
+
+
+def load_facts(api, path):
+    """Add dated facts from meetings. The file is a JSON list of
+    {"first","last","company","url"?,"kind","value","quote"?,"meeting"?,"source_ref","observed_on","source"?}.
+    A fact joins a person by LinkedIn link, then by name plus firm; people we can't place are listed, not created."""
+    items = json.load(open(path))
+    existing = api.get_all('atlas_people', 'person_key,first_name,last_name,company,linkedin_url')
+    keys = {p['person_key'] for p in existing}
+    by_name = {}
+    for p in existing:
+        by_name.setdefault(name_id(p['first_name'], p['last_name']), []).append(p)
+    rows, unplaced = {}, []
+    for it in items:
+        if it.get('kind') not in GRANOLA_KINDS or not it.get('value') or not it.get('source_ref'):
+            unplaced.append((it.get('first', ''), it.get('last', ''), 'missing kind, value or source_ref'))
+            continue
+        k = person_key(it.get('url') or '', it.get('first', ''), it.get('last', ''), it.get('company', ''))
+        if k not in keys:
+            cands = by_name.get(name_id(it.get('first', ''), it.get('last', ''))) or []
+            firm = [c for c in cands if same_firm(c['company'], it.get('company', ''))]
+            hit = firm[0] if len(firm) == 1 else (cands[0] if len(cands) == 1 else None)
+            if not hit:
+                unplaced.append((it.get('first', ''), it.get('last', ''), 'not in Atlas'))
+                continue
+            k = hit['person_key']
+        r = {'person_key': k, 'kind': it['kind'], 'value': str(it['value'])[:500],
+             'detail': {x: it[x] for x in ('quote', 'meeting') if it.get(x)}, 'source': it.get('source', 'granola'),
+             'source_ref': it['source_ref'], 'observed_on': it.get('observed_on')}
+        rows[(k, r['kind'], r['source'], r['source_ref'], r['value'])] = r
+    api.upsert('atlas_facts', list(rows.values()), 'person_key,kind,source,source_ref,value')
+    print(f'Facts: {len(rows)} saved; {len(unplaced)} not placed')
+    for u in unplaced:
+        print('  not placed:', *u)
+
+
+def load_funds(api, path):
+    """Replace atlas_funds with the Notion fund pipeline. The file is a JSON list of
+    {"name","focus","strategy":[...],"stage","target"(number, $M),"manager","url"}."""
+    items = json.load(open(path))
+    rows = {}
+    for f in items:
+        name = (f.get('name') or '').strip()[:120]
+        if not name:
+            continue
+        t = f.get('target')
+        rows[name] = {'name': name, 'focus': f.get('focus') or '', 'strategy': list(f.get('strategy') or []),
+                      'stage': f.get('stage') or '', 'target': t if isinstance(t, (int, float)) else None,
+                      'manager': f.get('manager') or '', 'notion_url': f.get('url') or ''}
+    if not rows:
+        raise SystemExit('No funds in the file; atlas_funds left as it was.')
+    api.upsert('atlas_funds', list(rows.values()), 'name')
+    gone = [f['name'] for f in api.get_all('atlas_funds', 'name', 'name') if f['name'] not in rows]
+    for i in range(0, len(gone), 50):
+        names = ','.join('"' + n.replace('"', '') + '"' for n in gone[i:i + 50])
+        api.call('DELETE', 'atlas_funds?name=in.(' + urllib.parse.quote(names) + ')')
+    print(f'Funds: {len(rows)} saved, {len(gone)} removed')
 
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a != '--dry-run']
     api = Rest('--dry-run' in sys.argv)
-    {'network': load_network, 'crm': load_crm}[args[0]](api, args[1])
+    {'network': load_network, 'crm': load_crm, 'facts': load_facts, 'funds': load_funds}[args[0]](api, args[1])
