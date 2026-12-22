@@ -72,3 +72,17 @@ Phase 2 additions:
 live data and, for every CRM deal tab, reports where the people who said yes land under Atlas, Atlas without
 meaning-based matching, LP likelihood alone, and the team's own picks. It reads only. The scheduled task
 "Network Atlas weekly grade" runs it on Mondays (runbook: /mnt/project-files/network-atlas/grade/GRADE.md).
+
+## Phase 3: learning from outcomes
+
+- A thesis floor (`THESIS_FLOOR`, 0.2): a profile that never mentions a fund's theme is weak evidence against
+  someone, so they stay in the order by role, propensity and reach instead of tying at zero. This is what lets
+  relationship-driven LPs (LingJun's yeses) surface.
+- Team members are recognised with short first names too ("Ben" for "Benjamin").
+- `atlas_learn.mjs` fits a logistic regression on the logs of the six factors Atlas multiplies, with weights pulled
+  toward the hand-set 1. The weekly grade runs it in shadow: leave one deal out, rank the whole network with the
+  learned weights, and compare with the hand-set ranking. It only says "propose" once there are 200 outcomes
+  (people on a tab who were at least pitched) and the learned weights win on every held-out deal. A fund type
+  (venture, hedge, fund of funds...) gets its own weights at 80 outcomes of its own. Nothing switches automatically.
+- Atlas-sourced picks: people starred in Atlas's shared shortlist for a fund that maps to a deal. The grade compares
+  their yes rate with the team's own picks on the same tab, so the head-to-head needs no new CRM column.
