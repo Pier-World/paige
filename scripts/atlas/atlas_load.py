@@ -137,6 +137,27 @@ FACT_COLS = [('crm_relationship', 'relationship'), ('crm_gplp', 'gp_lp'), ('crm_
              ('crm_focus', 'mandate'), ('crm_member', 'pier_member'), ('crm_owner', 'owner')]
 
 
+def carried_from(row_names, before, people):
+    """Match CRM people whose key changed since the last load to the key their deal history is under.
+
+    A person's key changes when the CRM gains, loses or corrects their LinkedIn link. Returns {new key: old key}.
+    row_names is {key: name_id} for this load's CRM rows, before is {(key, deal): status} from the last load, and
+    people maps a key to its atlas_people row. The old key must no longer belong to any CRM row, the new key must have
+    no history of its own, and the name must point to exactly one of each, so two people who share a name never
+    inherit each other's deals."""
+    had = {k for k, _ in before}
+    old, new = {}, {}
+    for k in had - set(row_names):
+        p = people.get(k)
+        n = name_id(p['first_name'], p['last_name']) if p else ''
+        if n:
+            old.setdefault(n, []).append(k)
+    for k, n in row_names.items():
+        if n and k not in had:
+            new.setdefault(n, []).append(k)
+    return {new[n][0]: ks[0] for n, ks in old.items() if len(ks) == 1 and len(new.get(n, [])) == 1}
+
+
 def load_crm(api, path):
     meta, rows = rows_of(path)
     existing = api.get_all('atlas_people', 'person_key,first_name,last_name,company,title,location,linkedin_url')
@@ -146,6 +167,7 @@ def load_crm(api, path):
     for p in existing:
         by_name.setdefault(name_id(p['first_name'], p['last_name']), []).append(p)
     new_people, updates, facts, matched, by_url, created = [], {}, [], 0, 0, 0
+    row_names = {}
     for r in rows:
         first, last, url, company = r['First Name'], r['Last Name'], r['URL'], r['Company']
         k = person_key(url, first, last, company)
@@ -163,6 +185,7 @@ def load_crm(api, path):
                                    'company': company, 'title': r['Position'], 'location': r['current_location']})
                 keys.add(k)
                 by_name.setdefault(name_id(first, last), []).append({'person_key': k, 'company': company})
+        row_names[k] = name_id(first, last)
         # The CRM is kept current by its daily sync, so its firm, title, place and LinkedIn link win over
         # an older LinkedIn export. Run this after the network loads.
         old = by_key.get(k)
@@ -188,15 +211,16 @@ def load_crm(api, path):
     facts = list(uniq.values())
     # deal-tab status changes since the last load become outcomes the scorecard grades Atlas on
     before = {}
-    if not api.dry:
-        for f in api.get_all('atlas_facts?source=eq.deal_tab&', 'person_key,value,source_ref'):
-            before[(f['person_key'], f['source_ref'])] = f['value']
+    for f in api.get_all('atlas_facts?source=eq.deal_tab&', 'person_key,value,source_ref', 'id'):
+        before[(f['person_key'], f['source_ref'])] = f['value']
     first_load = not before
+    moved = carried_from(row_names, before, by_key)
     outcomes = []
     for f in facts:
         if f['source'] != 'deal_tab':
             continue
-        old = before.get((f['person_key'], f['source_ref']))
+        k = f['person_key']
+        old = before.get((moved.get(k, k), f['source_ref']))
         if old != f['value'] and not first_load:
             outcomes.append({'feature': 'network_atlas', 'subject_type': 'contact', 'subject_id': f['person_key'],
                              'context_id': f['source_ref'].strip().lower(), 'outcome': 'deal_status', 'value': f['value'],
@@ -210,6 +234,8 @@ def load_crm(api, path):
         api.call('POST', 'model_outcomes', outcomes, 'return=minimal')
     print(f'CRM: {len(outcomes)} deal status changes logged;' if not first_load else 'CRM: first load, no changes logged;', end=' ')
     print(f'{len(rows)} rows; {by_url} joined by LinkedIn link, {matched} by name and firm, {created} new people; {len(updates)} people updated from the CRM; {len(facts)} facts')
+    for k, was in moved.items():
+        print(f'  key changed: {was} is now {k}; deal history carried over, old entry left in atlas_people')
 
 
 GRANOLA_KINDS = {'interest', 'lp_position', 'check_size', 'passed', 'event', 'role_change'}
