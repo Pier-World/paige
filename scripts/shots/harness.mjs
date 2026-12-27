@@ -99,8 +99,12 @@ export async function startApp() {
   await run('npx', ['vite', 'build', '--outDir', 'dist-shots', '--logLevel', 'warn'], env);
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--outDir', 'dist-shots', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', env: { ...process.env, ...env } });
   const base = `http://localhost:${PORT}`;
+  // --strictPort makes the server exit if the port is taken. Without this, another build already
+  // running there would answer and be checked in place of this one.
+  const exited = new Promise((_, reject) => server.once('exit', () => reject(new Error(`The preview server stopped. Is port ${PORT} already in use?`))));
+  exited.catch(() => {});
   try {
-    await waitFor(base);
+    await Promise.race([exited, new Promise((ok) => setTimeout(ok, 1_000)).then(() => waitFor(base))]);
   } catch (error) {
     server.kill();
     throw error;

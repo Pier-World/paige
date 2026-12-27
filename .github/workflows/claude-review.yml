@@ -21,7 +21,6 @@ jobs:
       contents: read
       pull-requests: write
       issues: read
-      id-token: write
     env:
       HAS_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
     steps:
@@ -37,6 +36,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Without this the action signs in as the Claude app, which only works for workflow files on
+          # the default branch (main). Ours lives on the release branch, so it would skip and still pass.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |
             Review pull request ${{ github.event.pull_request.number }} in ${{ github.repository }}.
             Read CLAUDE.md, docs/PRODUCT.md and docs/SECURITY.md first, then the diff

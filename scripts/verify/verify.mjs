@@ -149,8 +149,25 @@ async function assertHealthy(page, errors) {
   assert(!CRASH_TEXT.test(text), 'the page crashed and shows the error screen');
   assert(await page.locator('[aria-busy="true"]').count() === 0, 'still loading after 10 seconds');
   assert(!/\bundefined\b(?! \(reading)|\bNaN\b|\[object Object\]/.test(text), 'raw "undefined", "NaN" or "[object Object]" is visible');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert(overflow <= 1, `page scrolls sideways by ${overflow}px`);
+  // Compare with the set viewport: a phone browser zooms out to fit wide content, so innerWidth grows with it.
+  const { overflow, cutOff } = await page.evaluate((width) => {
+    // Containers that clip sideways hide the problem instead of scrolling, so look for what sticks out of
+    // them. Text trimmed with an ellipsis and decoration hidden from screen readers are trimmed on purpose.
+    const sticksOut = (box) => {
+      const style = getComputedStyle(box);
+      if (!/hidden|clip/.test(style.overflowX) || style.textOverflow === 'ellipsis') return null;
+      if (box.clientWidth <= 1 || box.scrollWidth - box.clientWidth <= 1 || box.closest('[aria-hidden="true"]')) return null;
+      const edge = box.getBoundingClientRect().right + 1;
+      return [...box.querySelectorAll('*')].find((el) => !el.closest('[aria-hidden="true"]') && el.getBoundingClientRect().width > 1 && el.getBoundingClientRect().right > edge);
+    };
+    const found = [...document.querySelectorAll('body, body *')].map((box) => [box, sticksOut(box)]).find(([, el]) => el);
+    return {
+      overflow: document.documentElement.scrollWidth - width,
+      cutOff: found && `${found[1].tagName.toLowerCase()} "${(found[1].textContent ?? '').trim().slice(0, 40)}" inside ${found[0].tagName.toLowerCase()}`,
+    };
+  }, page.viewportSize().width);
+  assert(overflow <= 1, `content is ${overflow}px wider than the screen`);
+  assert(!cutOff, `content is cut off at the side: ${cutOff?.replace(/\s+/g, ' ')}`);
 }
 
 /** Every route in App.tsx is accounted for above, so new pages can't skip this check. */
