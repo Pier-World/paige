@@ -349,7 +349,7 @@ export default function DealDetailPage() {
                   <p className="font-medium text-ink">{contact.name || 'Deal contact'}</p>
                   <p className="mt-0.5 text-[13px] text-slate">{contact.role || 'Capital markets'}</p>
                   <p className="mt-2 font-mono-data text-[11px] text-slate">
-                    {contact.email || 'Contact via concierge'}
+                    {contact.email || 'Contact Pier'}
                   </p>
                 </div>
               ))}

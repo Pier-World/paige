@@ -105,7 +105,7 @@ export default function MembersPage() {
             The network.
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] text-slate">
-            Verified GPs and allocators. Matched introductions through Pier Concierge only.
+            GPs and allocators in the network. Ask our team for an introduction.
           </p>
           <div className="gilt-rule mt-6 w-12" />
         </div>
@@ -184,7 +184,7 @@ export default function MembersPage() {
       ) : null}
 
       <p className="mt-10 max-w-2xl text-[12px] leading-relaxed text-slate">
-        Member contact information and introductions are available exclusively through Pier Concierge.
+        We make every introduction ourselves. Ask our team when you want to meet someone.
         Direct outreach to members is not permitted.
       </p>
     </div>

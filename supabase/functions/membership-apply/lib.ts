@@ -316,7 +316,7 @@ export function receiptText(firstName: string): string {
   return [
     `Hi ${firstName},`,
     '',
-    'Thanks for applying to Pier. A person on our team reads every application, so this isn\'t a waitlist that goes nowhere.',
+    'Thanks for applying to Pier. A person on our team reads every application.',
     '',
     "Here's what happens next:",
     '',
@@ -348,7 +348,7 @@ export function receiptHtml(firstName: string): string {
 <tr><td style="padding:36px 40px 8px 40px;font:400 30px/1 Georgia,'Times New Roman',serif;letter-spacing:.02em;color:${ink};">PIER</td></tr>
 <tr><td style="padding:24px 40px 0 40px;font:15px/24px Helvetica,Arial,sans-serif;color:${ink};">
 <p style="margin:0 0 16px 0;">Hi ${name},</p>
-<p style="margin:0 0 16px 0;">Thanks for applying to Pier. A person on our team reads every application, so this isn&#39;t a waitlist that goes nowhere.</p>
+<p style="margin:0 0 16px 0;">Thanks for applying to Pier. A person on our team reads every application.</p>
 <p style="margin:0 0 14px 0;">Here&#39;s what happens next:</p>
 </td></tr>
 <tr><td style="padding:0 40px;"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid ${line};padding-top:16px;">${steps}</table></td></tr>
