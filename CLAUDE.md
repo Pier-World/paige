@@ -3,6 +3,21 @@
 React 18 + Vite 5 + Tailwind 3.4 + framer-motion 11, Supabase backend. Active work lives on
 `platform-overhaul-capital-markets` (not `main`); merging into it deploys pier.vip within a minute.
 
+## Read first
+
+- `docs/PRODUCT.md`: who Pier serves, member tiers and who sees what. Read before changing what a
+  member can see or do, or any copy.
+- `docs/SECURITY.md`: what we protect and the rules for data, admin tools and email. Read before
+  touching Supabase, sign-in, access checks, edge functions or anything under `/admin`.
+
+## Before any PR is ready
+
+1. Run the `verify` skill (`npm run verify`). All checks must pass.
+2. Run `/code-review` on the branch and fix what it confirms.
+3. After any fix from step 2, run `npm run verify` again. Report the last run, not an earlier one.
+
+Merging deploys to members. Merge only when Spencer has asked for that PR to be merged.
+
 ## Before any UI change
 
 - Read `docs/PIER_DESIGN_SYSTEM.md`. It is the source of truth for tokens, the two composition
@@ -30,10 +45,14 @@ React 18 + Vite 5 + Tailwind 3.4 + framer-motion 11, Supabase backend. Active wo
 - `npm run lint` (includes the Pier design rules in `eslint/pier-design.js`)
 - `npm test`
 - `npm run build`
+- `npm run verify`: opens every page as each kind of visitor, uses the main flows and simulates an
+  outage. A new route must be added to `scripts/verify/verify.mjs` or it fails.
 - `npm run shots` for before/after screenshots at 1440px and 390px (see `scripts/shots/README.md`).
   Add `--worst` to render worst-case data. Every visible change ships with before and after.
 
 ## Skills
+
+`.claude/skills/verify` is the pre-release check above.
 
 `.claude/settings.json` enables Emil Kowalski's `emil` plugin (github.com/emilkowalski/skills).
 Useful ones here: `/emil:emil-design-eng` (review), `/emil:mobile-native`, `/emil:break-ui`,

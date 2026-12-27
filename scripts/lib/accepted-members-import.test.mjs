@@ -288,10 +288,11 @@ test('welcome page shows expired copy and requests OTP via existing helper', () 
   assert.doesNotMatch(src, /generateLink/);
 });
 
-test('leftover orchestrator conversation route is Pier+ gated', () => {
+test('retired concierge routes only redirect', () => {
   const src = readFileSync(join(root, 'src/App.tsx'), 'utf8');
-  const conversationIdx = src.indexOf('path="/conversation/:taskId?"');
-  assert.ok(conversationIdx >= 0);
-  const slice = src.slice(conversationIdx, conversationIdx + 700);
-  assert.match(slice, /PierPlusGate/);
+  for (const path of ['/conversation/:taskId?', '/concierge', '/tasks', '/travel']) {
+    const route = src.split('\n').find((line) => line.includes(`<Route path="${path}"`));
+    assert.ok(route, `${path} should keep a redirect for old links`);
+    assert.match(route, /element=\{<Navigate to="\/dashboard" replace \/>\}/);
+  }
 });
