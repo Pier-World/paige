@@ -13,8 +13,6 @@ export const MOTION = {
   overlay: 0.2,
   overlayExit: 0.14,
   popover: 0.12,
-  navIndicator: 0.26,
-  chipUnderline: 0.2,
   image: 0.28,
   disclosure: 0.21,
   actionAck: 0.15,
@@ -41,7 +39,7 @@ export const EASE_ENTER = EASE_OUT;
 /** Strong ease-in-out for elements that move while staying on screen. */
 export const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const;
 
-/** Critically damped shared-layout spring (hairline / underline). */
+/** Critically damped shared-layout spring (the active profile tab). */
 export const LAYOUT_SPRING = { type: 'spring' as const, stiffness: 520, damping: 42, mass: 0.8 };
 
 export const FINANCIAL_PATHS = ['/deals', '/profile'] as const;

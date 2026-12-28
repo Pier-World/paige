@@ -32,13 +32,13 @@ export function ProfileSectionCard({
   return (
     <section
       className={cn(
-        'flex flex-col rounded-[4px] border border-border bg-surface p-6',
+        'flex flex-col rounded-pier border border-border bg-surface p-6',
         className
       )}
     >
       <div className="mb-5 flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[4px] bg-parchment text-ledger">
+          <span className="flex h-9 w-9 items-center justify-center rounded-pier bg-parchment text-ledger">
             <Icon className="h-4 w-4" strokeWidth={1.75} />
           </span>
           <h2 className="font-display text-[20px] leading-tight tracking-[-0.01em] text-ink">{title}</h2>
@@ -47,7 +47,7 @@ export function ProfileSectionCard({
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-[13px] text-slate transition-colors hover:bg-parchment hover:text-ink"
+            className="inline-flex items-center gap-1.5 rounded-pier px-2 py-1 text-[13px] text-slate transition-colors hover:bg-parchment hover:text-ink"
           >
             <Pencil className="h-3.5 w-3.5" />
             Edit

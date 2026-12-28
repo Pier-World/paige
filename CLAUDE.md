@@ -20,12 +20,13 @@ Merging deploys to members. Merge only when Spencer has asked for that PR to be 
 
 ## Before any UI change
 
-- Read `docs/PIER_DESIGN_SYSTEM.md`. It is the source of truth for tokens, the two composition
-  modes, motion ownership and what must stay still. Where a generic skill disagrees, the design
+- Read `docs/PIER_DESIGN_SYSTEM.md`. It is the source of truth for tokens, components, how Deal Flow
+  is laid out, motion ownership and what must stay still. Where a generic skill disagrees, the design
   system wins.
 - Use tokens from `src/index.css`, `tailwind.config.js` and `src/lib/motion.ts`. No raw hex or
   arbitrary color classes; `npm run lint` fails on them.
-- Gilt (`gilt`) marks membership identity only. Never use it for calls to action or urgency.
+- Sage is the only accent: progress, focus and included-with-membership. Actions are `ink`.
+- Never commit font files. The serif is licensed and this repository is public.
 
 ## UI rules (the why is in the design system and in the `emil` plugin skills)
 

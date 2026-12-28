@@ -42,8 +42,9 @@ gets in. Gatherings, content and benefits support these. They are not the produc
   when an admin presses "Send pier.vip invite". Changing an application's status sends nothing.
 - **Deals** list closing first, then open, then closed. A missing or zero amount is hidden, never
   shown as "$0". Projected returns are labeled as projected.
-- **Fund listings are anonymized** unless the listing says otherwise. Don't add a real fund name to
-  code, fixtures, tests or a PR.
+- **Private names.** Standard members see an open or closing deal's private name (`public_name`) when
+  one is set. Every member sees the real name of a closed deal. Never put a real fund name in code,
+  fixtures, tests or a PR.
 - **Navigation names** are Dashboard, Deal Flow, Gatherings and Member Benefits. Old URLs redirect;
   keep the redirects.
 - Every page needs a loading, empty and error state. An outage must never leave a blank page.

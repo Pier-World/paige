@@ -53,6 +53,7 @@ type DealFormState = {
   jurisdiction: string;
   eligibleInvestorRequirements: string;
   internalNotes: string;
+  coverImageUrl: string;
 };
 
 const emptyForm: DealFormState = {
@@ -85,9 +86,10 @@ const emptyForm: DealFormState = {
   jurisdiction: '',
   eligibleInvestorRequirements: '',
   internalNotes: '',
+  coverImageUrl: '',
 };
 
-const inputClass = 'w-full rounded-[4px] border border-border bg-surface px-3 py-2 text-[13px] text-ink outline-none focus:border-gilt';
+const inputClass = 'w-full rounded-pier border border-border bg-surface px-3 py-2 text-[13px] text-ink outline-none focus:border-sage-deep';
 const labelClass = 'mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-slate';
 
 function slugify(value: string) {
@@ -140,6 +142,7 @@ function formFromDeal(deal: CapitalDeal): DealFormState {
     jurisdiction: deal.jurisdiction,
     eligibleInvestorRequirements: deal.eligibleInvestorRequirements,
     internalNotes: deal.internalNotes,
+    coverImageUrl: deal.coverImageUrl,
   };
 }
 
@@ -174,6 +177,7 @@ function toDealInput(form: DealFormState): AdminCapitalDealInput {
     jurisdiction: form.jurisdiction || null,
     eligibleInvestorRequirements: form.eligibleInvestorRequirements || null,
     internalNotes: form.internalNotes || null,
+    coverImageUrl: form.coverImageUrl.trim() || null,
   };
 }
 
@@ -378,14 +382,14 @@ export default function CapitalDealsAdmin() {
 
   if (checkingAuth || !authorized) {
     return (
-      <div className="min-h-screen bg-parchment px-6 py-12">
+      <div className="min-h-dvh bg-parchment px-6 py-12">
         <p className="text-[14px] text-slate">Checking admin permissions...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-parchment px-6 py-8 sm:px-10 lg:px-14">
+    <div className="min-h-dvh bg-parchment px-6 py-8 sm:px-10 lg:px-14">
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="eyebrow mb-2">Admin</p>
@@ -398,25 +402,25 @@ export default function CapitalDealsAdmin() {
       </div>
 
       <div className="mb-6 grid gap-3 md:grid-cols-3">
-        <div className="rounded-[4px] border border-border bg-surface p-4">
+        <div className="rounded-pier border border-border bg-surface p-4">
           <p className="eyebrow mb-1">Total</p>
           <p className="font-mono-data text-[22px] text-ink">{stats.total}</p>
         </div>
-        <div className="rounded-[4px] border border-border bg-surface p-4">
+        <div className="rounded-pier border border-border bg-surface p-4">
           <p className="eyebrow mb-1">Published</p>
           <p className="font-mono-data text-[22px] text-ink">{stats.published}</p>
         </div>
-        <div className="rounded-[4px] border border-border bg-surface p-4">
+        <div className="rounded-pier border border-border bg-surface p-4">
           <p className="eyebrow mb-1">Drafts</p>
           <p className="font-mono-data text-[22px] text-ink">{stats.drafts}</p>
         </div>
       </div>
 
-      {message ? <div className="mb-4 rounded-[4px] border border-ledger/30 bg-ledger/10 p-3 text-[13px] text-ledger">{message}</div> : null}
-      {error ? <div className="mb-4 rounded-[4px] border border-danger/30 bg-danger/10 p-3 text-[13px] text-danger">{error}</div> : null}
+      {message ? <div className="mb-4 rounded-pier border border-ledger/30 bg-ledger/10 p-3 text-[13px] text-ledger">{message}</div> : null}
+      {error ? <div className="mb-4 rounded-pier border border-danger/30 bg-danger/10 p-3 text-[13px] text-danger">{error}</div> : null}
 
       <div className="grid gap-6 xl:grid-cols-[340px_1fr]">
-        <aside className="rounded-[4px] border border-border bg-surface p-4">
+        <aside className="rounded-pier border border-border bg-surface p-4">
           <div className="mb-4 flex items-center justify-between">
             <p className="eyebrow">Opportunities</p>
             <Button size="sm" variant="secondary" onClick={() => selectDeal(null)}>New draft</Button>
@@ -427,8 +431,8 @@ export default function CapitalDealsAdmin() {
                 key={deal.databaseId}
                 type="button"
                 onClick={() => selectDeal(deal)}
-                className={`w-full rounded-[4px] border p-3 text-left transition-colors ${
-                  selectedDeal?.databaseId === deal.databaseId ? 'border-gilt bg-gilt/10' : 'border-border hover:border-ink/30'
+                className={`w-full rounded-pier border p-3 text-left transition-colors ${
+                  selectedDeal?.databaseId === deal.databaseId ? 'border-sage-deep bg-sage-wash' : 'border-border hover:border-ink/30'
                 }`}
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
@@ -445,7 +449,7 @@ export default function CapitalDealsAdmin() {
         </aside>
 
         <main className="space-y-6">
-          <section className="rounded-[4px] border border-border bg-surface p-5">
+          <section className="rounded-pier border border-border bg-surface p-5">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="eyebrow mb-1">Draft details</p>
@@ -481,6 +485,7 @@ export default function CapitalDealsAdmin() {
               <Field label="Geography" value={form.geography} onChange={(geography) => setForm({ ...form, geography })} />
               <Field label="Sectors" value={form.sectors} onChange={(sectors) => setForm({ ...form, sectors })} />
               <Field label="Holding period years" value={form.holdingPeriodYears} onChange={(holdingPeriodYears) => setForm({ ...form, holdingPeriodYears })} />
+              <Field label="Photo (web address, or a file in /deal-photos)" value={form.coverImageUrl} onChange={(coverImageUrl) => setForm({ ...form, coverImageUrl })} />
             </div>
 
             <div className="mt-4 grid gap-4">
@@ -496,7 +501,7 @@ export default function CapitalDealsAdmin() {
 
           {selectedDeal ? (
             <section className="grid gap-6 lg:grid-cols-2">
-              <div className="rounded-[4px] border border-border bg-surface p-5">
+              <div className="rounded-pier border border-border bg-surface p-5">
                 <p className="eyebrow mb-4">Internal source materials</p>
                 <div className="space-y-3">
                   <Field label="Label" value={sourceLabel} onChange={setSourceLabel} />
@@ -512,7 +517,7 @@ export default function CapitalDealsAdmin() {
                 </div>
                 <div className="mt-5 space-y-2">
                   {sourceMaterials.map((material) => (
-                    <div key={material.id} className="rounded-[4px] border border-border p-3">
+                    <div key={material.id} className="rounded-pier border border-border p-3">
                       <p className="text-[13px] font-medium text-ink">{material.label}</p>
                       <p className="text-[12px] text-slate">{material.materialType} / {material.reviewStatus}</p>
                     </div>
@@ -520,7 +525,7 @@ export default function CapitalDealsAdmin() {
                 </div>
               </div>
 
-              <div className="rounded-[4px] border border-border bg-surface p-5">
+              <div className="rounded-pier border border-border bg-surface p-5">
                 <p className="eyebrow mb-4">Approved deal documents</p>
                 <div className="space-y-3">
                   <Field label="Label" value={documentLabel} onChange={setDocumentLabel} />
@@ -535,7 +540,7 @@ export default function CapitalDealsAdmin() {
                 </div>
                 <div className="mt-5 space-y-2">
                   {dealDocuments.map((document) => (
-                    <div key={document.id} className="rounded-[4px] border border-border p-3">
+                    <div key={document.id} className="rounded-pier border border-border p-3">
                       <p className="text-[13px] font-medium text-ink">{document.label}</p>
                       <p className="text-[12px] text-slate">{document.type} / {document.accessLevel}</p>
                     </div>

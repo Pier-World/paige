@@ -38,7 +38,7 @@ function readOpen(): boolean {
 }
 
 const rowClass =
-  'group flex items-start gap-3 rounded-pier px-3 py-2 transition-colors duration-150 hover:bg-porcelain/60';
+  'group flex items-start gap-3 rounded-pier px-3 py-2 transition-colors duration-150 hover:bg-ink/[0.035]';
 
 function ToolRow({ tool, onNavigate }: { tool: AdminTool; onNavigate?: () => void }) {
   const Icon = ICONS[tool.icon];
@@ -52,7 +52,7 @@ function ToolRow({ tool, onNavigate }: { tool: AdminTool; onNavigate?: () => voi
             <ArrowUpRight className="h-3 w-3 stroke-[1.5] text-slate" aria-label="opens in a new tab" />
           ) : null}
         </span>
-        <span className="block truncate text-[11px] leading-snug text-slate">{tool.description}</span>
+        <span className="block truncate text-[12px] leading-snug text-slate">{tool.description}</span>
       </span>
     </>
   );
@@ -94,7 +94,7 @@ export function AdminToolsNav({ onNavigate }: { onNavigate?: () => void }) {
   if (tools.length === 0) return null;
 
   return (
-    <div className="mx-3 mb-3 rounded-pier-md border border-dashed border-limestone bg-porcelain/40">
+    <div className="mx-3 mb-3 rounded-pier-md border border-border">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -103,10 +103,10 @@ export function AdminToolsNav({ onNavigate }: { onNavigate?: () => void }) {
         className="flex w-full items-center gap-2 px-3 py-2.5 text-left"
       >
         <KeyRound className="h-3.5 w-3.5 stroke-[1.25] text-slate" aria-hidden />
-        <span className="flex-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate">
+        <span className="flex-1 text-[13px] font-medium text-slate">
           Admin tools
         </span>
-        <span className="text-[10px] tabular-nums text-slate/80">{tools.length}</span>
+        <span className="text-[12px] tabular-nums text-slate/80">{tools.length}</span>
         <ChevronDown
           className={cn('h-3.5 w-3.5 text-slate transition-transform duration-200', open ? 'rotate-180' : 'rotate-0')}
           aria-hidden
@@ -128,7 +128,7 @@ export function AdminToolsNav({ onNavigate }: { onNavigate?: () => void }) {
               exit: { duration: reduce ? 0 : MOTION.micro, ease: EASE_HOUSE },
             }}
           >
-            <ul className="space-y-0.5 border-t border-dashed border-limestone px-0 py-1.5">
+            <ul className="space-y-0.5 border-t border-border px-0 py-1.5">
               {tools.map((tool) => (
                 <li key={tool.id}>
                   <ToolRow tool={tool} onNavigate={onNavigate} />

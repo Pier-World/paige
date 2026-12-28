@@ -11,13 +11,13 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildFixtures } from '../shots/fixtures.mjs';
+import { buildFixtures, now } from '../shots/fixtures.mjs';
 import { BLOCKED_HOSTS, VIEWPORTS, fakeSession, installMocks, launchBrowser, startApp } from '../shots/harness.mjs';
 
 const OUT = join('shots', 'verify');
 const PARALLEL = Number(process.env.VERIFY_PARALLEL) || 4;
 /** Amounts from fixtures.mjs as the app prints them: raised, target and minimum commitment. */
-const DEAL_AMOUNTS = /62\.0M|150\.0M|250\.0K/;
+const DEAL_AMOUNTS = /\$62M|\$150M|\$250K/;
 const CRASH_TEXT = /Something went wrong|Unexpected Application Error/i;
 
 /** Route patterns in App.tsx mapped to a concrete URL. A new route must be added here or the check fails. */
@@ -113,6 +113,7 @@ function assert(condition, message) {
 /** A signed-in (or signed-out) browser context. Collects page errors and the data calls the app makes. */
 async function openAs(browser, visitor, { viewport = VIEWPORTS[0], data = 'normal', failRest = false } = {}) {
   const context = await browser.newContext({ ...viewport.options, reducedMotion: 'reduce' });
+  await context.clock.setFixedTime(now);
   await context.route(BLOCKED_HOSTS, (route) => route.abort());
   const rows = buildFixtures(data, visitor?.level ?? 'Standard');
   if (visitor) {
@@ -252,11 +253,10 @@ function redirects(browser, base) {
 function flows(browser, base) {
   for (const viewport of VIEWPORTS) {
     const mobile = viewport.name.startsWith('mobile');
-    queue('flows', `side navigation ${viewport.name}`, browser, VISITORS.premium, { viewport }, async ({ page, errors }) => {
+    queue('flows', `main navigation ${viewport.name}`, browser, VISITORS.premium, { viewport }, async ({ page, errors }) => {
       await visit(page, `${base}/dashboard`);
       for (const [label, path] of [['Deal Flow', '/deals'], ['Gatherings', '/events'], ['Member Benefits', '/partners'], ['Dashboard', '/dashboard']]) {
-        if (mobile) await page.getByRole('button', { name: 'Open navigation' }).click();
-        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: label }).click();
+        await page.getByRole('navigation', { name: mobile ? 'Main pages' : 'Primary' }).getByRole('link', { name: label }).click();
         await page.waitForURL(`${base}${path}`, { timeout: 5_000 });
       }
       await assertHealthy(page, errors);
@@ -272,6 +272,7 @@ function flows(browser, base) {
     queue('flows', `send feedback ${viewport.name}`, browser, VISITORS.premium, { viewport }, async ({ page, requests }) => {
       const sent = () => requests.filter((request) => request.method === 'POST' && request.path === '/rest/v1/member_feedback');
       await visit(page, `${base}/dashboard`);
+      if (mobile) await page.getByRole('button', { name: 'Open menu' }).click();
       await page.getByRole('button', { name: 'Share feedback' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: 'Something else' }).click();

@@ -9,7 +9,6 @@ import {
   Calendar,
   ChevronRight,
   Lightbulb,
-  MessageSquare,
   TrendingUp,
   Users,
   X,
@@ -342,7 +341,7 @@ function TopicList({
                 onClick={() => onPick(option.id)}
                 className="group flex w-full items-center gap-3 rounded-pier-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-ink/[0.04] sm:h-full sm:items-start sm:border sm:border-border sm:p-3 sm:hover:border-ink/25 sm:hover:bg-transparent"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-slate transition-colors group-hover:border-gilt/60 group-hover:text-ink sm:h-7 sm:w-7">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-slate transition-colors group-hover:border-sage-deep/60 group-hover:text-ink sm:h-7 sm:w-7">
                   <Icon className="h-3.5 w-3.5 stroke-[1.5]" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -365,31 +364,5 @@ function TopicList({
         Something else
       </button>
     </div>
-  );
-}
-
-/**
- * Floating feedback button, bottom-right on every member page. Quiet by design:
- * a small outlined pill on desktop, an icon-only circle on mobile.
- */
-export function FeedbackLauncher() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Share feedback"
-        aria-haspopup="dialog"
-        className={cn(
-          'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 flex items-center gap-2 rounded-full border border-border bg-card/90 text-slate shadow-raised backdrop-blur-md pressable hover:border-ink/25 hover:text-ink',
-          'h-11 w-11 justify-center sm:bottom-6 sm:right-6 sm:h-9 sm:w-auto sm:px-3.5'
-        )}
-      >
-        <MessageSquare className="h-4 w-4 stroke-[1.5] sm:h-3.5 sm:w-3.5" />
-        <span className="hidden text-[12.5px] sm:inline">Feedback</span>
-      </button>
-      <FeedbackDialog open={open} onClose={() => setOpen(false)} />
-    </>
   );
 }

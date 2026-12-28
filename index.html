@@ -26,9 +26,9 @@
     <link rel="manifest" href="/manifest.json" />
     
     <!-- Theme Color -->
-    <!-- Matches the mobile top bar (paper) so the browser chrome blends with the app -->
-    <meta name="theme-color" content="#EFEDE7" />
-    <meta name="msapplication-TileColor" content="#171816" />
+    <!-- Matches the mobile top bar (canvas) so the browser chrome blends with the app -->
+    <meta name="theme-color" content="#FBFAF7" />
+    <meta name="msapplication-TileColor" content="#0F0F10" />
     
     <!-- viewport-fit=cover makes env(safe-area-inset-*) real (the toaster, feedback tray and onboarding bar
          already pad with it); interactive-widget lets the keyboard resize the layout on Android -->
@@ -48,8 +48,16 @@
     <meta name="twitter:title" content="Pier" />
     <meta name="twitter:description" content="A private community of fund managers and allocators." />
     <meta name="twitter:image" content="/icon-512x512.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Satoshi (body). The display serif is declared in src/index.css and preloaded here so titles don't reflow. -->
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500&display=swap" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/otf"
+      href="https://cdn.prod.website-files.com/67bff216ffb6d06cd783d32e/68e7d453a7511a0a3b81c1ff_Bethany-Elingston-BF64722e23853b3.otf"
+      crossorigin
+    />
   </head>
   <body>
     <div id="root"></div>

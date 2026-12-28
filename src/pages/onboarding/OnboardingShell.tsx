@@ -39,9 +39,9 @@ export function OnboardingShell({
   const progress = ((stepIndex + 1) / totalSteps) * 100;
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-parchment">
+    <div className="relative flex min-h-dvh flex-col bg-parchment">
       <div className="fixed left-0 right-0 top-0 z-40 h-1 bg-border">
-        <div className="h-full bg-gilt transition-[width] duration-500" style={{ width: `${progress}%` }} />
+        <div className="h-full bg-sage-deep transition-[width] duration-500" style={{ width: `${progress}%` }} />
       </div>
 
       <div className="fixed right-6 top-5 z-50 flex flex-col items-end gap-2">

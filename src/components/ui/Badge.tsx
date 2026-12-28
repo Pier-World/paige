@@ -19,12 +19,12 @@ interface BadgeProps {
 
 const variantClasses: Record<BadgeVariant, string> = {
   default: 'bg-ink text-parchment',
-  members: 'bg-gilt text-ink',
-  open: 'bg-ledger text-parchment',
+  members: 'bg-sage-wash text-sage-deep',
+  open: 'bg-sage-wash text-sage-deep',
   closing: 'bg-ink text-parchment',
-  closed: 'bg-ink/10 text-slate',
+  closed: 'bg-paper text-slate',
   pending: 'bg-midnight text-parchment',
-  muted: 'bg-border text-slate',
+  muted: 'bg-paper text-slate',
   danger: 'bg-danger/10 text-danger',
 };
 
@@ -32,7 +32,7 @@ export function Badge({ variant = 'default', className, children }: BadgeProps) 
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-[2px] px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.04em]',
+        'inline-flex items-center rounded-full px-2.5 py-1 text-[12.5px] font-medium leading-none',
         variantClasses[variant],
         className
       )}
@@ -45,7 +45,7 @@ export function Badge({ variant = 'default', className, children }: BadgeProps) 
 export function StatusDot({ status }: { status: 'active' | 'pending' | 'inactive' | 'closed' }) {
   const colors = {
     active: 'bg-ledger',
-    pending: 'bg-gilt',
+    pending: 'bg-sage-deep',
     inactive: 'bg-slate',
     closed: 'bg-danger',
   };

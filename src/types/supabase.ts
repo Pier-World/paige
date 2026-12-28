@@ -462,6 +462,7 @@ export type Database = {
           asset_class: string
           close_date: string | null
           contacts: Json
+          cover_image_url: string | null
           created_at: string
           currency_code: string
           deal_type: string
@@ -482,6 +483,7 @@ export type Database = {
           moic_target: number | null
           name: string
           offering_type: string | null
+          public_name: string | null
           published_at: string | null
           raised_size: number
           return_display: string | null
@@ -511,6 +513,7 @@ export type Database = {
           asset_class: string
           close_date?: string | null
           contacts?: Json
+          cover_image_url?: string | null
           created_at?: string
           currency_code?: string
           deal_type: string
@@ -531,6 +534,7 @@ export type Database = {
           moic_target?: number | null
           name: string
           offering_type?: string | null
+          public_name?: string | null
           published_at?: string | null
           raised_size?: number
           return_display?: string | null
@@ -560,6 +564,7 @@ export type Database = {
           asset_class?: string
           close_date?: string | null
           contacts?: Json
+          cover_image_url?: string | null
           created_at?: string
           currency_code?: string
           deal_type?: string
@@ -580,6 +585,7 @@ export type Database = {
           moic_target?: number | null
           name?: string
           offering_type?: string | null
+          public_name?: string | null
           published_at?: string | null
           raised_size?: number
           return_display?: string | null
@@ -3215,6 +3221,7 @@ export type Database = {
         Args: { p_id?: string; p_slug?: string }
         Returns: {
           asset_class: string
+          cover_image_url: string | null
           deal_type: string
           description: string
           geography: string | null

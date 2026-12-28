@@ -26,7 +26,7 @@ function ChoiceButton({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'min-h-11 rounded-[6px] border px-4 py-2.5 text-left text-[14px] transition-colors',
+        'min-h-11 rounded-pier border px-4 py-2.5 text-left text-[14px] transition-colors',
         selected
           ? 'border-ink bg-ink text-parchment'
           : 'border-border bg-surface text-ink hover:border-ink/30',

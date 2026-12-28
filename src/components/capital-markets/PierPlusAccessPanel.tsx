@@ -43,7 +43,7 @@ export function PierPlusAccessPanel({ subject, inquiryHref, className }: PierPlu
   return (
     <section aria-labelledby="pier-plus-access-title" className={cn('min-w-0', className)}>
       <div className="mb-2 flex items-center gap-2">
-        <Lock aria-hidden className="h-3.5 w-3.5 text-gilt" />
+        <Lock aria-hidden className="h-3.5 w-3.5 stroke-[1.6] text-sage-deep" />
         <p id="pier-plus-access-title" className="eyebrow">
           Pier+
         </p>
@@ -54,7 +54,7 @@ export function PierPlusAccessPanel({ subject, inquiryHref, className }: PierPlu
 
       <div className="mt-5" aria-live="polite">
         {state === 'checkout' ? (
-          <div role="status" className="rounded-pier-md border border-border bg-paper px-4 py-3">
+          <div role="status" className="rounded-pier-md bg-sage-wash px-4 py-3">
             <p className="text-[14px] font-medium text-ink">Checkout opened in a new tab</p>
             <p className="mt-1 text-[13px] leading-relaxed text-slate">
               Finish there. This page shows the full terms once your Pier+ membership is active.
@@ -79,7 +79,7 @@ export function PierPlusAccessPanel({ subject, inquiryHref, className }: PierPlu
               logCta('stripe', 'Join Pier+');
               setState('checkout');
             }}
-            className="inline-flex h-11 w-full select-none items-center justify-center gap-2 rounded-pier-md border border-ink bg-ink px-5 text-[14px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
+            className="pressable inline-flex h-[50px] w-full select-none items-center justify-center gap-2 rounded-full bg-ink px-6 text-[15px] font-medium text-parchment hover:bg-midnight"
           >
             Join Pier+
             <ArrowUpRight aria-hidden className="h-3.5 w-3.5 opacity-80" />

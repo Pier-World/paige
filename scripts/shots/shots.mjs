@@ -14,7 +14,7 @@
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { buildFixtures } from './fixtures.mjs';
+import { buildFixtures, now } from './fixtures.mjs';
 import { BLOCKED_HOSTS, VIEWPORTS, fakeSession, installMocks, launchBrowser, startApp } from './harness.mjs';
 
 const DEFAULT_ROUTES = ['/dashboard', '/deals', '/deals/deal-0', '/events', '/partners', '/profile', '/getting-started'];
@@ -63,6 +63,7 @@ async function main() {
     for (const vp of VIEWPORTS) {
       const context = await browser.newContext({ ...vp.options, reducedMotion: 'reduce' });
       await context.addInitScript(([key, value]) => { window.localStorage.setItem(key, value); }, ['pier_auth_token', JSON.stringify(session)]);
+      await context.clock.setFixedTime(now);
       await context.addInitScript(CLS_SCRIPT);
       // Third-party scripts add noise and network calls; screenshots don't need them.
       await context.route(BLOCKED_HOSTS, (r) => r.abort());
@@ -81,9 +82,11 @@ async function main() {
         // Request failures are reported with their URL below; the console's copy has none.
         page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
         page.on('requestfailed', (r) => { if (!BLOCKED_HOSTS.test(r.url())) errors.push(`${r.failure()?.errorText ?? 'failed'}: ${r.url()}`); });
-        await page.mouse.move(5, 5); // keep the banner marquee from pausing on hover at (0,0)
+        await page.mouse.move(5, 5); // keep hover states out of the picture
         await page.goto(base + routePath, { waitUntil: 'networkidle', timeout: args.slow ? 90_000 : 30_000 }).catch(() => {});
         await page.waitForTimeout(800);
+        // Read before the viewport grows for the screenshot, which moves things members never see move.
+        const { cls, shifts } = await page.evaluate(() => ({ cls: window.__cls, shifts: window.__shifts }));
         const file = `${routePath.replace(/^\//, '').replace(/\//g, '_') || 'home'}.png`;
         // App shells often scroll inside a panel, which fullPage can't see. Grow the viewport
         // to the tallest scroll container so the whole page is captured, then put it back.
@@ -97,7 +100,6 @@ async function main() {
         }
         await page.screenshot({ path: join(out, vp.name, file), fullPage: true });
         if (size) await page.setViewportSize(size);
-        const { cls, shifts } = await page.evaluate(() => ({ cls: window.__cls, shifts: window.__shifts }));
         report.push({ viewport: vp.name, route: routePath, finalUrl: new URL(page.url()).pathname, cls: Number(cls.toFixed(4)), shifts: shifts.slice(0, 5), errors: errors.slice(0, 5) });
         await page.close();
       }
