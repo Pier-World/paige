@@ -22,7 +22,7 @@ function ToggleRow({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex min-h-[88px] w-full items-start justify-between gap-6 rounded-[6px] border border-border bg-surface p-5 text-left hover:border-ink/30"
+      className="flex min-h-[88px] w-full items-start justify-between gap-6 rounded-pier border border-border bg-surface p-5 text-left hover:border-ink/30"
     >
       <span>
         <span className="block text-[15px] font-medium text-ink">{label}</span>
@@ -35,7 +35,7 @@ function ToggleRow({
       >
         <span
           className={`mt-0.5 block h-5 w-5 rounded-full bg-parchment transition-transform ${
-            checked ? 'translate-x-5 bg-gilt' : 'translate-x-0.5 bg-slate'
+            checked ? 'translate-x-5 bg-sage-deep' : 'translate-x-0.5 bg-slate'
           }`}
         />
       </span>

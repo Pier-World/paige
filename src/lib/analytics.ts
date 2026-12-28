@@ -4,6 +4,7 @@ import { isPierPlus } from './membership';
 
 export const ANALYTICS_EVENTS = {
   login: 'login',
+  loginApplyClicked: 'login_apply_clicked',
   onboardingStepViewed: 'onboarding_step_viewed',
   onboardingCompleted: 'onboarding_completed',
   dealViewed: 'deal_viewed',

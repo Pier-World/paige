@@ -4,6 +4,8 @@ import { MOTION } from '../../lib/motion';
 
 type FadeImageProps = {
   src: string;
+  srcSet?: string;
+  sizes?: string;
   alt?: string;
   className?: string;
   loading?: 'lazy' | 'eager';
@@ -14,7 +16,7 @@ type FadeImageProps = {
  * Editorial opacity reveal on genuine load. Cached images that are already
  * complete never flash invisible.
  */
-export function FadeImage({ src, alt = '', className, loading = 'lazy', onError }: FadeImageProps) {
+export function FadeImage({ src, srcSet, sizes, alt = '', className, loading = 'lazy', onError }: FadeImageProps) {
   const ref = useRef<HTMLImageElement>(null);
   const [visible, setVisible] = useState(false);
 
@@ -29,6 +31,9 @@ export function FadeImage({ src, alt = '', className, loading = 'lazy', onError 
   return (
     <img
       ref={ref}
+      // Before src, so the browser picks a size once instead of loading two.
+      sizes={sizes}
+      srcSet={srcSet}
       src={src}
       alt={alt}
       loading={loading}

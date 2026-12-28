@@ -1,25 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { OpportunityRow } from '../../components/capital-markets/OpportunityRow';
+import { ClosedDealList } from '../../components/capital-markets/ClosedDealList';
+import { DealPlate } from '../../components/capital-markets/DealPlate';
+import { DealRow } from '../../components/capital-markets/DealRow';
 import { SubmitOpportunityDialog } from '../../components/capital-markets/SubmitOpportunityDialog';
 import { PageFrame } from '../../components/layout/PageFrame';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { ContentReveal } from '../../components/motion/ContentReveal';
 import { Disclosure } from '../../components/motion/Disclosure';
+import { Button } from '../../components/ui/Button';
 import { Chip, ChipGroup } from '../../components/ui/Chip';
+import { SectionHeader } from '../../components/ui/SectionHeader';
 import { useAuth } from '../../context/AuthContext';
 import { ANALYTICS_EVENTS, captureAnalytics } from '../../lib/analytics';
-import { getCapitalDealPreviews, getCapitalDeals, type DealType } from '../../lib/api/capitalMarkets';
+import { getCapitalDealPreviews, getCapitalDeals, type CapitalDeal, type DealType } from '../../lib/api/capitalMarkets';
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
-import { sortCapitalDealsForDealFlow } from '../../lib/capitalDeals';
+import { groupDealsByStatus } from '../../lib/capitalDeals';
 import { isPierPlus } from '../../lib/membership';
 import { readCollectionState, writeCollectionState } from '../../lib/routeMemory';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
 import { cn } from '../../lib/utils';
-import { typeLabels } from './mockData';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
 const filters: Array<'all' | DealType> = ['all', 'fund', 'co-invest', 'secondary', 'spv'];
 const PATH = '/deals';
+
+const filterLabels: Record<'all' | DealType, string> = {
+  all: 'All',
+  fund: 'Funds',
+  'co-invest': 'Co-invests',
+  secondary: 'Secondaries',
+  spv: 'SPVs',
+};
 
 type DealsMemory = { filter?: 'all' | DealType };
 
@@ -50,40 +62,35 @@ export default function DealsPage() {
     writeCollectionState(PATH, { filter: activeFilter });
   }, [activeFilter]);
 
-  const filteredDeals = useMemo(() => {
-    const next = activeFilter === 'all' ? deals : deals.filter((deal) => deal.type === activeFilter);
-    return sortCapitalDealsForDealFlow(next);
-  }, [activeFilter, deals]);
+  const groups = useMemo(
+    () => groupDealsByStatus(activeFilter === 'all' ? deals : deals.filter((deal) => deal.type === activeFilter)),
+    [activeFilter, deals]
+  );
 
-  const countByType = useMemo(() => {
-    const counts = Object.fromEntries(filters.map((filter) => [filter, 0])) as Record<
-      'all' | DealType,
-      number
-    >;
-    for (const deal of deals) {
-      counts.all += 1;
-      if (deal.type in counts) counts[deal.type] += 1;
-    }
-    return counts;
-  }, [deals]);
+  // Only types with a listing get a filter. The count is what a member can still act on.
+  const availableFilters = useMemo(
+    () => filters.filter((filter) => filter === 'all' || deals.some((deal) => deal.type === filter)),
+    [deals]
+  );
+  const activeCount = (filter: 'all' | DealType) =>
+    deals.filter((deal) => deal.status !== 'closed' && (filter === 'all' || deal.type === filter)).length;
 
   // A remembered filter can point at a type that has since emptied out; fall back to All.
   useEffect(() => {
-    if (!loading && activeFilter !== 'all' && countByType[activeFilter] === 0) {
+    if (!loading && !availableFilters.includes(activeFilter)) {
       setActiveFilter('all');
     }
-  }, [loading, activeFilter, countByType]);
+  }, [loading, activeFilter, availableFilters]);
 
 
   return (
     <PageFrame>
-      <header className="mb-6 sm:mb-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="page-title">Selected opportunities.</h1>
-            <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
-              Funds, co-investments, secondaries, and SPVs reviewed for Pier members with Vestera
-              Capital Partners.{' '}
+      <PageHeader
+        title="Deal Flow"
+        description={
+          <>
+            <p>
+              Opportunities reviewed for Pier members with Vestera Capital Partners.{' '}
               <button
                 type="button"
                 onClick={() => setShowSubmitDetail((value) => !value)}
@@ -92,32 +99,34 @@ export default function DealsPage() {
               >
                 {showSubmitDetail ? 'Hide review process' : 'Our review process'}
                 <ArrowRight
+                  aria-hidden
                   className={cn(
                     'h-3.5 w-3.5 transition-transform duration-200',
-                    showSubmitDetail ? 'rotate-90' : 'group-hover:translate-x-0.5'
+                    showSubmitDetail && 'rotate-90'
                   )}
                 />
               </button>
             </p>
             <Disclosure open={showSubmitDetail}>
-              <div className="mt-3 max-w-2xl rounded-pier border border-border bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-slate">
+              <p className="mt-3 rounded-pier bg-sage-wash px-4 py-3 text-[14px] leading-relaxed text-body">
                 Share a fund, co-invest, secondary, or SPV with the community. Pier and Vestera
                 review every submission before it appears in deal flow.
-              </div>
+              </p>
             </Disclosure>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitStarted);
-              setSubmitOpen(true);
-            }}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-pier border border-ink bg-ink px-4 text-[13px] font-medium text-parchment transition-colors duration-150 hover:bg-ink/90"
-          >
-            Share an opportunity
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      >
+        <Button
+          variant="outline"
+          onClick={() => {
+            captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitStarted);
+            setSubmitOpen(true);
+          }}
+          className="shrink-0 self-start md:self-auto"
+        >
+          Share an opportunity
+        </Button>
+      </PageHeader>
 
       <SubmitOpportunityDialog open={submitOpen} onClose={() => setSubmitOpen(false)} />
 
@@ -129,43 +138,81 @@ export default function DealsPage() {
       >
         {!error ? (
           <>
-            <ChipGroup
-              label="Opportunity type"
-              layoutGroupId="pier-chips-deals"
-              className="mb-5 flex flex-wrap gap-x-1 gap-y-0"
-            >
-              {filters.map((filter) => {
-                const count = countByType[filter];
-                return (
+            {availableFilters.length > 2 ? (
+              <ChipGroup label="Opportunity type" className="mb-8 sm:mb-9">
+                {availableFilters.map((filter) => (
                   <Chip
                     key={filter}
                     active={activeFilter === filter}
-                    underlineLayoutId="pier-chip-deals"
                     onClick={() => setActiveFilter(filter)}
-                    count={count}
-                    disabled={filter !== 'all' && count === 0}
+                    count={activeCount(filter)}
                   >
-                    {filter === 'all' ? 'All' : typeLabels[filter]}
+                    {filterLabels[filter]}
                   </Chip>
-                );
-              })}
-            </ChipGroup>
+                ))}
+              </ChipGroup>
+            ) : null}
 
-            {filteredDeals.length === 0 ? (
+            {deals.length === 0 ? (
               <EmptyState
-                title="No matching opportunities."
+                title="No opportunities right now."
                 description="Come back soon when new deals are published, or submit your own to the community above."
               />
             ) : (
-              <div className="grid min-w-0 gap-3 overflow-x-hidden">
-                {filteredDeals.map((deal) => (
-                  <OpportunityRow key={deal.id} deal={deal} />
-                ))}
+              <div className="space-y-9 sm:space-y-12">
+                {groups.closing.length > 0 ? (
+                  <section aria-labelledby="deals-closing">
+                    <SectionHeader id="deals-closing" title="Closing soon" />
+                    <ClosingDeals deals={groups.closing} />
+                  </section>
+                ) : null}
+                {groups.open.length > 0 ? (
+                  <section aria-labelledby="deals-open">
+                    <SectionHeader
+                      id="deals-open"
+                      title="Open"
+                      aside={
+                        <span className="font-mono-data">
+                          {groups.open.length} {groups.open.length === 1 ? 'opportunity' : 'opportunities'}
+                        </span>
+                      }
+                    />
+                    <div className="grid min-w-0 gap-3.5 sm:gap-4">
+                      {groups.open.map((deal) => (
+                        <DealRow key={deal.id} deal={deal} />
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+                {groups.closed.length > 0 ? (
+                  <section aria-labelledby="deals-closed">
+                    <SectionHeader id="deals-closed" title="Closed" />
+                    <ClosedDealList deals={groups.closed} />
+                  </section>
+                ) : null}
               </div>
             )}
           </>
         ) : null}
       </ContentReveal>
     </PageFrame>
+  );
+}
+
+/** Two photo cards across. An odd one out takes a full row, so no half stays empty. */
+function ClosingDeals({ deals }: { deals: CapitalDeal[] }) {
+  const paired = deals.slice(0, deals.length - (deals.length % 2));
+  const rest = deals.slice(paired.length);
+  return (
+    <div className="grid min-w-0 gap-3.5 sm:gap-4 md:grid-cols-2 md:gap-5">
+      {paired.map((deal) => (
+        <DealPlate key={deal.id} deal={deal} />
+      ))}
+      {rest.map((deal) => (
+        <div key={deal.id} className="min-w-0 md:col-span-2">
+          <DealRow deal={deal} />
+        </div>
+      ))}
+    </div>
   );
 }

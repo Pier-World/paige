@@ -6,7 +6,8 @@
  */
 
 export const USER_ID = '00000000-0000-4000-8000-000000000001';
-const now = Date.UTC(2026, 11, 14, 17);
+/** The sample data's "today". The harness sets the page clock to it, so nothing drifts into the past. */
+export const now = Date.UTC(2026, 11, 14, 17);
 const day = 86_400_000;
 const iso = (offsetDays) => new Date(now + offsetDays * day).toISOString();
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -76,6 +77,7 @@ function deal(n, overrides = {}) {
     eligible_investor_requirements: 'Accredited investors',
     visibility_tier: 'members',
     internal_notes: null,
+    cover_image_url: null,
     sort_order: n,
     created_at: iso(-30),
     updated_at: iso(-1),
@@ -205,6 +207,10 @@ export function buildFixtures(mode = 'normal', level = 'Premium') {
       deal(0),
       deal(1, { name: 'Cedar Real Assets Fund', manager_name: 'Cedar Partners', asset_class: 'Real estate', target_irr: 14, sectors: ['Industrial', 'Logistics'] }),
       deal(2, { name: 'Atlas Secondaries', manager_name: 'Atlas', deal_type: 'secondary', status: 'closing' }),
+      deal(3, { name: 'Meridian Robotics', manager_name: 'Harbor Capital', deal_type: 'co-invest', status: 'closing', target_size: 0, raised_size: 0, allocation_subscribed_percent: 0, min_commitment: null, close_date: null, target_irr: null, moic_target: null, description: 'A co-invest in a company building inspection robots for bridges, dams and tunnels.' }),
+      deal(4, { name: 'Lakeshore Seed Fund I', manager_name: 'Lakeshore', target_size: 0, raised_size: 0, allocation_subscribed_percent: 0, min_commitment: null, close_date: null, target_irr: null, moic_target: null, description: 'A first fund writing early checks into industrial software companies across the Great Lakes.' }),
+      deal(5, { name: 'Tidewater Energy', manager_name: 'Harbor Capital', deal_type: 'co-invest', status: 'closed' }),
+      deal(6, { name: 'Northgate Compute', manager_name: 'Harbor Capital', deal_type: 'co-invest', status: 'closed' }),
     ],
     capital_events: [event(0), event(1, { title: 'LP breakfast', city: 'San Francisco' }), event(2, { status: 'completed', starts_at: iso(-30), title: 'Miami dinner', city: 'Miami' })],
     perks: [perk(0), perk(1, { title: 'Carbone', category: 'dining' })],
@@ -230,6 +236,16 @@ export function dealPreviews(deals) {
     sectors: d.sectors,
     description: d.description,
     why_pier_selected: d.why_pier_selected,
+    cover_image_url: d.cover_image_url,
+    has_target: d.target_size > 0,
+    has_min_commitment: (d.min_commitment ?? 0) > 0,
+    has_return: (d.target_irr ?? 0) > 0,
+    has_close_date: Boolean(d.close_date),
+    has_progress: d.target_size > 0 || d.raised_size > 0,
+    has_holding_period: (d.holding_period_years ?? 0) > 0,
+    has_liquidity: Boolean(d.liquidity_note),
+    has_vintage: (d.vintage ?? 0) > 0,
+    has_moic: (d.moic_target ?? 0) > 0,
   }));
 }
 

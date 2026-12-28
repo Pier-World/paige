@@ -1,13 +1,9 @@
+/** Stands in for a term a Standard member can't see. The value itself is never sent to the browser. */
 export function BlurredTerm() {
   return (
-    <span className="relative inline-flex items-center">
-      <span className="sr-only">Hidden on Standard. Included with Pier+.</span>
-      <span
-        aria-hidden
-        className="inline-block select-none font-mono-data text-[13px] tracking-[0.18em] text-ink blur-[5px]"
-      >
-        ••••••
-      </span>
+    <span className="inline-flex h-5 items-center">
+      <span className="sr-only">Shown with Pier+</span>
+      <span aria-hidden className="block h-3 w-[84px] rounded-full bg-ink/[0.09]" />
     </span>
   );
 }

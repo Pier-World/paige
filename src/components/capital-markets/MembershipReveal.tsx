@@ -47,8 +47,7 @@ export function MembershipReveal({
       className={`pier-reveal ${leaving ? 'is-leaving' : ''}`}
       onClick={() => setLeaving(true)}
     >
-      <p className="eyebrow pier-reveal-copy text-gilt">Pier</p>
-      <div className="gilt-rule pier-reveal-line mx-auto my-6 w-12" />
+      <p className="eyebrow pier-reveal-copy text-sage-deep">Pier</p>
       <h1
         id="membership-reveal-title"
         className="pier-reveal-copy font-display text-[44px] leading-[1.05] tracking-[-0.02em] text-ink sm:text-[52px]"

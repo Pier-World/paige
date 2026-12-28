@@ -10,7 +10,7 @@ const CHECKS = [
     id: 'no-raw-hex',
     re: /(?:^|[\s:'"`])(?:[a-z]+-)+\[#[0-9a-fA-F]{3,8}\]/,
     message:
-      'Raw hex color in a class. Use a Pier token from tailwind.config.js (ink, parchment, paper, slate, gilt, …) so colors stay consistent and themeable.',
+      'Raw hex color in a class. Use a Pier token from tailwind.config.js (ink, parchment, paper, slate, sage, …) so colors stay consistent and themeable.',
   },
   {
     id: 'no-transition-all',

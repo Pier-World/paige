@@ -39,9 +39,9 @@ export function IntentStep({ data, updateData }: IntentStepProps) {
               type="button"
               onClick={() => toggle(option.id)}
               aria-pressed={selected}
-              className={`relative w-full rounded-[6px] border px-5 py-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gilt/50 ${
+              className={`relative w-full rounded-pier border px-5 py-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-deep/50 ${
                 selected
-                  ? 'border-ink bg-surface shadow-[inset_3px_0_0_0_var(--gilt)]'
+                  ? 'border-ink bg-surface shadow-[inset_3px_0_0_0_var(--sage-deep)]'
                   : 'border-border bg-surface hover:border-ink/30'
               }`}
             >

@@ -3,7 +3,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { descriptionParagraphs, sortCapitalDealsForDealFlow } from './capitalDeals.ts';
+import {
+  dashboardSummary,
+  dealKind,
+  descriptionParagraphs,
+  groupDealsByStatus,
+  sortCapitalDealsForDealFlow,
+} from './capitalDeals.ts';
 import { LOCKED_DEAL_TERMS, termHintsFromPreviewFlags } from './dealPreview.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -25,7 +31,7 @@ test('Deal Flow sorts Closing Soon before Open, then Closed', () => {
 
 test('Deal Flow introduces Vestera relationship before opportunities', () => {
   const src = readFileSync(join(root, 'src/pages/capital-markets/DealsPage.tsx'), 'utf8');
-  assert.match(src, /Selected opportunities/);
+  assert.match(src, /title="Deal Flow"/);
   assert.match(src, /Vestera\s+Capital Partners/);
 });
 
@@ -92,4 +98,52 @@ test('descriptionParagraphs splits on blank lines and joins wrapped lines', () =
   assert.deepEqual(descriptionParagraphs('One paragraph only.'), ['One paragraph only.']);
   assert.deepEqual(descriptionParagraphs(''), []);
   assert.deepEqual(descriptionParagraphs(null), []);
+});
+
+test('a deal has one plain label for what it is', () => {
+  assert.equal(dealKind({ type: 'fund', assetClass: 'Hedge Fund' }), 'Hedge fund');
+  assert.equal(dealKind({ type: 'fund', assetClass: 'Venture Capital' }), 'Venture capital fund');
+  assert.equal(dealKind({ type: 'secondary', assetClass: 'Secondaries' }), 'Secondary');
+  assert.equal(dealKind({ type: 'co-invest', assetClass: 'AI' }), 'AI co-invest');
+  assert.equal(dealKind({ type: 'spv', assetClass: ' ' }), 'SPV');
+});
+
+test('Deal Flow sections leave pending deals out', () => {
+  const groups = groupDealsByStatus([
+    { id: 'a', status: 'pending' as const },
+    { id: 'b', status: 'open' as const },
+    { id: 'c', status: 'closing' as const },
+    { id: 'd', status: 'closed' as const },
+  ]);
+  assert.deepEqual(
+    [groups.closing, groups.open, groups.closed].map((deals) => deals.map((deal) => deal.id)),
+    [['c'], ['b'], ['d']]
+  );
+});
+
+test('the dashboard line names what needs attention, or nothing', () => {
+  assert.equal(dashboardSummary(0, null), null);
+  assert.equal(dashboardSummary(1, null), 'One deal is closing soon.');
+  assert.equal(dashboardSummary(12, null), '12 deals are closing soon.');
+  assert.equal(
+    dashboardSummary(2, 'Jan 27'),
+    'Two deals are closing soon, and the next gathering is Jan 27.'
+  );
+  assert.equal(dashboardSummary(0, 'Jan 27'), 'The next gathering is Jan 27.');
+});
+
+test('Standard previews name closed deals, keep open ones private, and leak no terms', () => {
+  const sql = readFileSync(
+    join(root, 'supabase/migrations/20261228230000_deal_photos_and_closed_names.sql'),
+    'utf8'
+  );
+  assert.match(sql, /WHEN deals\.status = 'closed' THEN deals\.name/);
+  assert.match(sql, /ELSE COALESCE\(NULLIF\(btrim\(deals\.public_name\), ''\), deals\.name\)/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.published_capital_deal_previews\(uuid, text\) FROM anon/);
+
+  const returned = /RETURNS TABLE \(([\s\S]*?)\n\)/.exec(sql)?.[1] ?? '';
+  assert.match(returned, /cover_image_url/);
+  for (const column of ['public_name', 'target_size', 'raised_size', 'min_commitment', 'target_irr', 'moic_target', 'close_date', 'return_display']) {
+    assert.doesNotMatch(returned, new RegExp(`^\\s*${column}\\s`, 'm'), column);
+  }
 });

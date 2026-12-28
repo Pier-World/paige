@@ -49,7 +49,7 @@ export function IdentityStep({ data, updateData, onContinue, continueDisabled }:
               type="button"
               onClick={() => updateData(applyRoleChange(data, role.id))}
               aria-pressed={selected}
-              className={`min-h-[120px] rounded-[6px] border p-5 text-left transition-colors ${
+              className={`min-h-[120px] rounded-pier border p-5 text-left transition-colors ${
                 selected
                   ? 'border-ink bg-ink text-parchment'
                   : 'border-border bg-surface text-ink hover:border-ink/30'

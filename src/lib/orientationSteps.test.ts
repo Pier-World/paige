@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accreditationPreferences } from './accreditation.ts';
-import { buildDashboardOrientedSteps, type JoinedGathering } from './orientationSteps.ts';
+import { buildDashboardOrientedSteps, orientationProgress, type JoinedGathering } from './orientationSteps.ts';
 import type { UserPreferences } from '../types/index.ts';
 
 const joined: JoinedGathering = { id: 'dinner', title: 'Pier dinner' };
@@ -82,4 +82,41 @@ test('accreditation confirmed in onboarding or profile completes the step', () =
     (step) => step.id === 'accreditation'
   );
   assert.equal(legacy?.state, 'open');
+});
+
+test('an empty calendar waits on Pier instead of counting as done', () => {
+  const oriented = steps({ hasUpcoming: false });
+  assert.equal(oriented.find((step) => step.id === 'gathering')?.state, 'waiting');
+
+  const progress = orientationProgress(oriented);
+  assert.equal(progress.done, 2);
+  assert.equal(progress.total, 4);
+  assert.equal(progress.percent, 50);
+  assert.equal(progress.next?.id, 'accreditation');
+});
+
+test('an empty calendar does not hold back a member who did everything else', () => {
+  const preferences = accreditationPreferences(
+    { confirmed: true, basis: 'net_worth', qualifiedPurchaser: false, declined: false },
+    '2026-10-27T00:00:00.000Z'
+  ) as UserPreferences;
+  const finished = { preferences, opportunityShared: true };
+
+  const waiting = orientationProgress(steps({ ...finished, hasUpcoming: false }));
+  assert.equal(waiting.complete, true);
+  assert.equal(waiting.next, undefined);
+
+  const reopened = orientationProgress(steps({ ...finished, hasUpcoming: true }));
+  assert.equal(reopened.complete, false);
+  assert.equal(reopened.next?.id, 'gathering');
+});
+
+test('progress over no steps is empty, not complete', () => {
+  assert.deepEqual(orientationProgress([]), {
+    done: 0,
+    total: 0,
+    percent: 0,
+    complete: false,
+    next: undefined,
+  });
 });

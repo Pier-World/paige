@@ -20,7 +20,7 @@ export function WelcomeStep({ firstName, onNext, busy }: WelcomeStepProps) {
         type="button"
         onClick={onNext}
         disabled={busy}
-        className="mt-10 inline-flex h-11 w-fit items-center rounded-pier-md bg-ink px-6 text-[14px] text-parchment hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-10 inline-flex h-11 w-fit items-center rounded-full bg-ink px-6 text-[14px] text-parchment hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Begin
       </button>

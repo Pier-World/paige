@@ -34,8 +34,8 @@ export function ProfileSettingsNav() {
                 end
                 className={({ isActive }) =>
                   cn(
-                    'relative block whitespace-nowrap rounded-[6px] px-3 py-2 text-[13px] transition-colors duration-200 lg:text-[14px]',
-                    isActive ? 'text-parchment' : 'text-ink/70 hover:bg-ink/[0.05] hover:text-ink'
+                    'relative block whitespace-nowrap rounded-full px-4 py-2.5 text-[14px] leading-tight transition-colors duration-200',
+                    isActive ? 'text-parchment' : 'text-slate hover:bg-ink/[0.035] hover:text-ink'
                   )
                 }
               >
@@ -45,7 +45,7 @@ export function ProfileSettingsNav() {
                       <motion.span
                         aria-hidden
                         layoutId={reduce ? undefined : 'profile-nav-active'}
-                        className="absolute inset-0 rounded-[6px] bg-ink"
+                        className="absolute inset-0 rounded-full bg-ink"
                         transition={LAYOUT_SPRING}
                       />
                     ) : null}

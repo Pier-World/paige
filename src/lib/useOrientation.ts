@@ -8,7 +8,12 @@ import {
 } from './api/capitalMarkets';
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from './async';
 import { dashboardIntroKey, readOpportunityShared } from './capitalOnboarding';
-import { buildDashboardOrientedSteps, type OrientedStep } from './orientationSteps';
+import {
+  buildDashboardOrientedSteps,
+  orientationProgress,
+  type OrientationProgress,
+  type OrientedStep,
+} from './orientationSteps';
 import { useCapitalLoad } from './useCapitalLoad';
 
 const ACTIVE_RSVP = new Set(['confirmed', 'requested', 'waitlisted', 'attended']);
@@ -54,13 +59,8 @@ async function loadOrientationInputs(memberId?: string) {
   return { events, rsvps: memberRsvps };
 }
 
-export type OrientationState = {
+export type OrientationState = OrientationProgress & {
   steps: OrientedStep[];
-  done: number;
-  total: number;
-  percent: number;
-  complete: boolean;
-  next: OrientedStep | undefined;
   /** The member chose to hide the getting-started prompt. */
   dismissed: boolean;
   /** Whether the compact progress widget should be shown. */
@@ -117,19 +117,13 @@ export function useOrientation(): OrientationState {
     [userId]
   );
 
-  const done = steps.filter((step) => step.state === 'done').length;
-  const total = steps.length;
-  const complete = total > 0 && done === total;
+  const progress = orientationProgress(steps);
 
   return {
     steps,
-    done,
-    total,
-    percent: total === 0 ? 0 : Math.round((done / total) * 100),
-    complete,
-    next: steps.find((step) => step.state !== 'done'),
+    ...progress,
     dismissed,
-    showWidget: Boolean(userId) && !dismissed && !complete,
+    showWidget: Boolean(userId) && !dismissed && !progress.complete,
     setDismissed,
   };
 }

@@ -1,7 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { coerceToAuthUserFacingError, isAuthUserFacingError } from '../lib/authErrors';
+import { ANALYTICS_EVENTS, captureAnalytics } from '../lib/analytics';
+import {
+  coerceToAuthUserFacingError,
+  getMarketingApplyUrl,
+  isAuthUserFacingError,
+} from '../lib/authErrors';
 import { postAuthPath } from '../lib/capitalOnboarding';
 import { Button } from '../components/ui/Button';
 import {
@@ -237,8 +242,8 @@ const LoginPage: React.FC = () => {
   return (
     <AuthShell>
       <AuthCard>
-        <h2 className="mb-2 text-left text-xl font-medium text-ink">{stepTitle}</h2>
-        <p className="mb-8 text-left text-sm text-slate">
+        <h1 className="page-title mb-2.5">{stepTitle}</h1>
+        <p className="mb-8 text-[16px] text-body">
           {step === 'email' && 'We’ll email you a one-time code.'}
           {step === 'code' && 'Enter the code we sent you.'}
           {step === 'password' && 'For members who have set a password.'}
@@ -287,7 +292,7 @@ const LoginPage: React.FC = () => {
                 placeholder="Email"
               />
             </div>
-            <Button type="submit" className="w-full" loading={isLoading}>
+            <Button type="submit" size="lg" className="w-full" loading={isLoading}>
               Continue
             </Button>
             <div className="mt-8 text-left">
@@ -342,7 +347,7 @@ const LoginPage: React.FC = () => {
                   />
                 ))}
               </div>
-              <Button type="submit" className="w-full" loading={isLoading}>
+              <Button type="submit" size="lg" className="w-full" loading={isLoading}>
                 Verify and sign in
               </Button>
               <div className="mt-8 flex flex-col gap-3 text-left text-sm">
@@ -403,7 +408,7 @@ const LoginPage: React.FC = () => {
                 autoComplete="current-password"
               />
             </div>
-            <Button type="submit" className="w-full" loading={isLoading}>
+            <Button type="submit" size="lg" className="w-full" loading={isLoading}>
               Sign in
             </Button>
             <div className="mt-8 flex flex-col gap-3 text-left text-sm">
@@ -423,6 +428,19 @@ const LoginPage: React.FC = () => {
               </Link>
             </div>
           </form>
+        )}
+
+        {step !== 'code' && (
+          <p className="mt-8 border-t border-border pt-6 text-left text-sm text-slate">
+            Not a member yet?{' '}
+            <a
+              href={getMarketingApplyUrl()}
+              onClick={() => captureAnalytics(ANALYTICS_EVENTS.loginApplyClicked, { step })}
+              className="font-medium text-ink underline decoration-ink/30 underline-offset-2 transition-colors duration-150 hover:decoration-ink"
+            >
+              Apply to join
+            </a>
+          </p>
         )}
       </AuthCard>
     </AuthShell>

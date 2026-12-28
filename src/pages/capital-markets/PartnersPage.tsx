@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { FeaturedPartnerCard, PartnerDetailModal, PartnerListRow } from '../../components/capital-markets/PartnerCards';
+import { PartnerCard, PartnerDetailModal } from '../../components/capital-markets/PartnerCards';
 import { PageFrame } from '../../components/layout/PageFrame';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { ContentReveal } from '../../components/motion/ContentReveal';
 import { Chip, ChipGroup } from '../../components/ui/Chip';
 import {
@@ -107,8 +108,11 @@ export default function PartnersPage() {
     [searchMatches, categoryFilter]
   );
 
-  const featured = filtered.filter((partner) => partner.featured);
-  const regular = filtered.filter((partner) => !partner.featured);
+  // Featured benefits lead; the rest keep the order the team set.
+  const ordered = useMemo(
+    () => [...filtered.filter((partner) => partner.featured), ...filtered.filter((partner) => !partner.featured)],
+    [filtered]
+  );
 
   useEffect(() => {
     writeCollectionState(PATH, {
@@ -127,49 +131,37 @@ export default function PartnersPage() {
 
   return (
     <PageFrame>
-      <header className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="page-title">Member benefits.</h1>
-          <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
-            Privileges and preferred access across the Pier network.
-          </p>
-        </div>
-        <label className="relative block w-full shrink-0 sm:mt-2 sm:w-60">
+      <PageHeader title="Member Benefits" description="Tables, travel, and preferred access across the Pier network.">
+        <label className="relative block w-full shrink-0 md:w-[270px]">
           <span className="sr-only">Search member benefits</span>
           <Search
             aria-hidden
-            className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate"
+            className="pointer-events-none absolute left-[18px] top-1/2 h-[18px] w-[18px] -translate-y-1/2 stroke-[1.6] text-slate"
           />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search benefits"
-            className="h-9 w-full border-0 border-b border-border bg-transparent pl-6 pr-0 text-[13px] text-ink placeholder:text-slate focus:border-ink/50 focus:outline-none"
+            className="h-[46px] w-full rounded-full border border-border bg-card pl-[46px] pr-5 text-[15px] text-ink placeholder:text-slate focus:border-sage-deep focus:outline-none"
           />
         </label>
-      </header>
+      </PageHeader>
 
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
       <ContentReveal loading={loading} skeleton={<LoadingState label="Loading member benefits" variant="cards" />}>
         {!error ? (
           <>
-            <ChipGroup
-              label="Benefit categories"
-              layoutGroupId="pier-chips-partners"
-              className="no-scrollbar -mx-6 mb-8 flex flex-nowrap items-center gap-x-1 overflow-x-auto px-6 sm:-mx-10 sm:px-10 lg:mx-0 lg:px-0"
-            >
+            <ChipGroup label="Benefit categories" className="mb-6">
               {categoryFilters.map((cat) => {
                 const count = categoryCounts.get(cat) ?? 0;
                 return (
                   <Chip
                     key={cat}
                     active={categoryFilter === cat}
-                    underlineLayoutId="pier-chip-partners"
                     onClick={() => setCategoryFilter(cat)}
                     count={count}
                     disabled={cat !== 'all' && count === 0 && categoryFilter !== cat}
-                    className="shrink-0 whitespace-nowrap"
                   >
                     {cat === 'all' ? 'All' : partnerCategoryLabels[cat] ?? cat}
                   </Chip>
@@ -177,34 +169,15 @@ export default function PartnersPage() {
               })}
             </ChipGroup>
 
-            <section className="mb-12">
-              {featured.length === 0 ? (
-                <EmptyState title="No featured benefits match." description="Adjust filters or search." />
-              ) : (
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                  {featured.map((partner) => (
-                    <FeaturedPartnerCard key={partner.id} partner={partner} onSelect={setSelectedPartner} />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <p className="eyebrow mb-4">All benefits</p>
-              {regular.length === 0 ? (
-                <EmptyState title="No additional benefits." description="Try a different filter or search term." />
-              ) : (
-                <div className="border-t border-border">
-                  {regular.map((partner) => (
-                    <PartnerListRow
-                      key={partner.id}
-                      partner={partner}
-                      onSelect={setSelectedPartner}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
+            {ordered.length === 0 ? (
+              <EmptyState title="No benefits match." description="Try another filter or search term." />
+            ) : (
+              <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+                {ordered.map((partner) => (
+                  <PartnerCard key={partner.id} partner={partner} onSelect={setSelectedPartner} />
+                ))}
+              </div>
+            )}
           </>
         ) : null}
       </ContentReveal>

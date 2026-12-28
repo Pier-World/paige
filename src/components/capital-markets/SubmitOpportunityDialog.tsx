@@ -131,7 +131,7 @@ export function SubmitOpportunityDialog({
               <ol className="space-y-4">
                 {RULES.map((rule, index) => (
                   <li key={rule.title} className="flex gap-3">
-                    <span className="font-mono-data mt-0.5 w-5 shrink-0 text-[12px] text-gilt">
+                    <span className="font-mono-data mt-0.5 w-5 shrink-0 text-[12px] text-sage-deep">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <div>

@@ -66,7 +66,7 @@ import {
 type View = 'open' | 'all' | string;
 
 const inputClass =
-  'w-full rounded-[4px] border border-border bg-surface px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-ink/40';
+  'w-full rounded-pier border border-border bg-surface px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-ink/40';
 const labelClass = 'mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-slate';
 
 const STATUS_TONE: Record<string, string> = {
@@ -241,14 +241,14 @@ export default function ApplicationsAdmin() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-parchment px-6 py-12">
+      <div className="min-h-dvh bg-parchment px-6 py-12">
         <p className="text-[14px] text-slate">Checking admin permissions...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-parchment px-6 py-8 sm:px-10 lg:px-14">
+    <div className="min-h-dvh bg-parchment px-6 py-8 sm:px-10 lg:px-14">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-6 border-b border-border pb-6 motion-safe:animate-radar-rise">
         <div>
           <p className="eyebrow mb-2">Admin · Membership</p>
@@ -263,7 +263,7 @@ export default function ApplicationsAdmin() {
         </Button>
       </header>
 
-      <section className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-[4px] border border-border bg-border lg:grid-cols-4">
+      <section className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-pier border border-border bg-border lg:grid-cols-4">
         {(activeView
           ? [
               { label: 'Accounts on pier.vip', value: memberStats?.accounts ?? '—' },
@@ -343,13 +343,13 @@ export default function ApplicationsAdmin() {
       </div>
 
       {error ? (
-        <p className="mb-4 rounded-[4px] border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{error}</p>
+        <p className="mb-4 rounded-pier border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{error}</p>
       ) : null}
 
       {activeView ? (
         <ActiveMembersTable members={members} error={membersError} search={search.trim()} onOpen={(id) => select(id)} />
       ) : (
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-surface">
+      <div className="overflow-x-auto rounded-pier border border-border bg-surface">
         <table className="w-full min-w-[920px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-border text-[11px] uppercase tracking-[0.08em] text-slate">
@@ -377,7 +377,7 @@ export default function ApplicationsAdmin() {
                     <p className="font-medium text-ink">
                       {displayName(a)}
                       {a.tags?.includes('existing_member') ? (
-                        <span className="ml-2 rounded-full bg-gilt/15 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-ink">
+                        <span className="ml-2 rounded-full bg-sage-wash px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-ink">
                           Member
                         </span>
                       ) : null}
@@ -408,7 +408,7 @@ export default function ApplicationsAdmin() {
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <select
                       aria-label={`Owner for ${a.first_name} ${a.last_name}`}
-                      className="max-w-[160px] rounded-[4px] border border-transparent bg-transparent px-1 py-1 text-[12px] text-slate outline-none hover:border-border"
+                      className="max-w-[160px] rounded-pier border border-transparent bg-transparent px-1 py-1 text-[12px] text-slate outline-none hover:border-border"
                       value={a.owner_id ?? ''}
                       onChange={(e) => patch(a, { owner_id: e.target.value || null })}
                     >
@@ -688,7 +688,7 @@ function ApplicationDrawer({
           />
 
           {pre ? (
-            <section className="mb-7 rounded-[4px] border border-border bg-surface px-5 py-4">
+            <section className="mb-7 rounded-pier border border-border bg-surface px-5 py-4">
               <p className="eyebrow mb-2">Pre-read · {app.pre_read_at ? fmtDate(app.pre_read_at) : ''}</p>
               {pre.summary ? <p className="mb-2 text-[13px] leading-relaxed text-ink">{pre.summary}</p> : null}
               <dl>
@@ -761,7 +761,7 @@ function ApplicationDrawer({
                 <li key={e.id} className="relative mb-4 last:mb-0">
                   <span
                     className={`absolute -left-[25px] top-[5px] h-[9px] w-[9px] rounded-full border-2 border-parchment ${
-                      e.kind === 'note' ? 'bg-gilt' : e.kind === 'invite' ? 'bg-ledger' : 'bg-slate/60'
+                      e.kind === 'note' ? 'bg-sage-deep' : e.kind === 'invite' ? 'bg-ledger' : 'bg-slate/60'
                     }`}
                     aria-hidden
                   />
@@ -854,7 +854,7 @@ function InviteDialog({ app, onClose, onDone }: { app: MembershipApplication; on
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 px-4" role="dialog" aria-modal aria-label="Send pier.vip invite">
-      <div className="w-full max-w-[560px] rounded-[6px] border border-border bg-parchment shadow-modal">
+      <div className="w-full max-w-[560px] rounded-pier border border-border bg-parchment shadow-modal">
         <div className="border-b border-border px-6 py-5">
           <p className="eyebrow mb-1">{result ? 'Done' : 'Check before sending'}</p>
           <h3 className="font-display text-[28px] leading-none text-ink">
@@ -863,7 +863,7 @@ function InviteDialog({ app, onClose, onDone }: { app: MembershipApplication; on
         </div>
 
         <div className="max-h-[60vh] overflow-y-auto px-6 py-5 text-[13px] text-ink">
-          {error ? <p className="mb-3 rounded-[4px] bg-danger/5 px-3 py-2 text-danger">{error}</p> : null}
+          {error ? <p className="mb-3 rounded-pier bg-danger/5 px-3 py-2 text-danger">{error}</p> : null}
 
           {!result && !preview && !error ? <p className="text-slate">Loading the email…</p> : null}
 
@@ -885,7 +885,7 @@ function InviteDialog({ app, onClose, onDone }: { app: MembershipApplication; on
                     ? " Email from hello@joinpier.com isn't set up yet, so you'll get the link to send yourself."
                     : ''}
                 </p>
-                <div className="rounded-[4px] border border-border bg-surface px-4 py-3">
+                <div className="rounded-pier border border-border bg-surface px-4 py-3">
                   <p className="text-[12px] text-slate">To: {preview.to}</p>
                   <p className="mb-2 text-[12px] text-slate">Subject: {preview.subject}</p>
                   <p className="whitespace-pre-line leading-relaxed">{preview.text}</p>
@@ -907,7 +907,7 @@ function InviteDialog({ app, onClose, onDone }: { app: MembershipApplication; on
                       : 'The account is ready. Send them this link yourself (it works for 14 days):'}
                 </p>
                 {result.welcome_url && result.email_status !== 'sent' ? (
-                  <div className="flex items-center gap-2 rounded-[4px] border border-border bg-surface px-3 py-2">
+                  <div className="flex items-center gap-2 rounded-pier border border-border bg-surface px-3 py-2">
                     <code className="flex-1 break-all text-[12px]">{result.welcome_url}</code>
                     <button
                       type="button"
@@ -980,7 +980,7 @@ function FirstCallPanel({
 
   if (needsFirstCall(app)) {
     return (
-      <section className="mb-7 rounded-[4px] border border-ink/25 bg-surface px-5 py-4" aria-label="Your first call">
+      <section className="mb-7 rounded-pier border border-ink/25 bg-surface px-5 py-4" aria-label="Your first call">
         <p className="eyebrow mb-1">Your first call</p>
         <p className="mb-3 text-[13px] leading-relaxed text-slate">
           Make your own call before you see the pre-read score. It is saved once, changes nothing about the status, and is how
@@ -1012,7 +1012,7 @@ function FirstCallPanel({
   const value = fitScore(score?.score);
   const agree = agreement(app.review_call, score?.predicted_label);
   return (
-    <section className="mb-7 rounded-[4px] border border-border bg-surface px-5 py-4" aria-label="Pre-read score">
+    <section className="mb-7 rounded-pier border border-border bg-surface px-5 py-4" aria-label="Pre-read score">
       <p className="eyebrow mb-2">
         Your first call · {firstCallLabel(app.review_call)} · {teamName(app.review_call_by)}
         {app.review_call_at ? `, ${fmtDate(app.review_call_at)}` : ''}
@@ -1035,7 +1035,7 @@ function FirstCallPanel({
             {agree !== 'unknown' ? (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] ${
-                  agree === 'agree' ? 'bg-ledger/10 text-ledger' : 'bg-gilt/20 text-ink'
+                  agree === 'agree' ? 'bg-ledger/10 text-ledger' : 'bg-sage-wash text-ink'
                 }`}
               >
                 {agree === 'agree' ? 'Matches your call' : 'Differs from your call'}
@@ -1139,7 +1139,7 @@ function ActiveMembersTable({
   }, [members, search]);
 
   return (
-    <div className="overflow-x-auto rounded-[4px] border border-border bg-surface">
+    <div className="overflow-x-auto rounded-pier border border-border bg-surface">
       {error ? <p className="border-b border-danger/30 bg-danger/5 px-4 py-3 text-[13px] text-danger">{error}</p> : null}
       <table className="w-full min-w-[920px] text-left text-[13px]">
         <thead>

@@ -1,7 +1,8 @@
 import { accreditationBasisLabel, readAccreditation } from './accreditation.ts';
 import type { UserPreferences } from '../types';
 
-export type OrientedStepState = 'done' | 'open' | 'pending';
+/** `waiting` steps are on Pier, not the member, so they don't count toward progress. */
+export type OrientedStepState = 'done' | 'open' | 'pending' | 'waiting';
 
 export type OrientedStep = {
   id: string;
@@ -83,6 +84,27 @@ export function buildDashboardOrientedSteps({
   ];
 }
 
+export type OrientationProgress = {
+  done: number;
+  total: number;
+  percent: number;
+  complete: boolean;
+  next: OrientedStep | undefined;
+};
+
+export function orientationProgress(steps: OrientedStep[]): OrientationProgress {
+  const actionable = steps.filter((step) => step.state !== 'waiting');
+  const done = actionable.filter((step) => step.state === 'done').length;
+  const total = actionable.length;
+  return {
+    done,
+    total,
+    percent: total === 0 ? 0 : Math.round((done / total) * 100),
+    complete: total > 0 && done === total,
+    next: actionable.find((step) => step.state !== 'done'),
+  };
+}
+
 function gatheringStep({
   loading,
   calendarError,
@@ -127,7 +149,7 @@ function gatheringStep({
       title: 'Join a gathering',
       detail: 'Nothing in the next few weeks. We’ll invite you.',
       href: '/events',
-      state: 'done',
+      state: 'waiting',
     };
   }
   return {

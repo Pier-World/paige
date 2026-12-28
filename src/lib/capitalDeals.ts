@@ -31,3 +31,52 @@ export function descriptionParagraphs(text: string | null | undefined): string[]
     .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
     .filter(Boolean);
 }
+
+const DEAL_TYPE_WORDS: Record<DealKindInput['type'], string> = {
+  fund: 'fund',
+  'co-invest': 'co-invest',
+  secondary: 'secondary',
+  spv: 'SPV',
+};
+
+type DealKindInput = { type: 'fund' | 'co-invest' | 'secondary' | 'spv'; assetClass: string };
+
+/** Lowercases ordinary words ("Hedge Fund") and leaves acronyms and brand casing alone ("AI", "PropTech"). */
+function sentenceCase(text: string): string {
+  return text
+    .split(/\s+/)
+    .map((word, index) => (index > 0 && /^[A-Z][a-z]+$/.test(word) ? word.toLowerCase() : word))
+    .join(' ');
+}
+
+/** One plain label for what a deal is: "Venture fund", "Hedge fund", "Secondary", "Real estate SPV". */
+export function dealKind({ type, assetClass }: DealKindInput): string {
+  const typeWord = DEAL_TYPE_WORDS[type];
+  const asset = sentenceCase(assetClass.trim());
+  const alone = typeWord.charAt(0).toUpperCase() + typeWord.slice(1);
+  if (!asset) return alone;
+  if (type === 'secondary' && /^secondar(y|ies)$/i.test(asset)) return alone;
+  if (asset.toLowerCase().split(' ').pop() === typeWord.toLowerCase()) return asset;
+  return `${asset} ${typeWord}`;
+}
+
+/** Closing, open and closed deals, each in Deal Flow order. Pending deals are left out. */
+export function groupDealsByStatus<T extends { status: DealFlowStatus; closeDate?: string }>(deals: T[]) {
+  const sorted = sortCapitalDealsForDealFlow(deals);
+  const withStatus = (status: DealFlowStatus) => sorted.filter((deal) => deal.status === status);
+  return { closing: withStatus('closing'), open: withStatus('open'), closed: withStatus('closed') };
+}
+
+const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+/** The line under the dashboard greeting: what needs attention now, or null when nothing does. */
+export function dashboardSummary(closingCount: number, nextGathering: string | null): string | null {
+  const closing =
+    closingCount > 0
+      ? `${COUNT_WORDS[closingCount] ?? closingCount} ${closingCount === 1 ? 'deal is' : 'deals are'} closing soon`
+      : null;
+  if (closing && nextGathering) return `${closing}, and the next gathering is ${nextGathering}.`;
+  if (closing) return `${closing}.`;
+  if (nextGathering) return `The next gathering is ${nextGathering}.`;
+  return null;
+}

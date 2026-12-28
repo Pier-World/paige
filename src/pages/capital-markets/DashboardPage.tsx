@@ -1,56 +1,46 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, ExternalLink } from 'lucide-react';
-import { DashboardEventCard } from '../../components/capital-markets/EventCard';
+import { DealRow } from '../../components/capital-markets/DealRow';
+import { EventListItem } from '../../components/capital-markets/EventCard';
+import { FeaturedDeal } from '../../components/capital-markets/FeaturedDeal';
 import { MembershipReveal } from '../../components/capital-markets/MembershipReveal';
-import { OpportunityRow } from '../../components/capital-markets/OpportunityRow';
 import { OrientationWidget } from '../../components/capital-markets/OrientationWidget';
+import { BenefitTile } from '../../components/capital-markets/PartnerCards';
 import { PageFrame } from '../../components/layout/PageFrame';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { navItem, type NavSection } from '../../components/layout/navItems';
+import { SectionHeader } from '../../components/ui/SectionHeader';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCapitalDealPreviews,
   getCapitalDeals,
   getCapitalEvents,
+  getCapitalPartners,
   getMyCapitalEventRsvps,
-  type CapitalEvent,
   type CapitalEventRsvp,
+  type CapitalPartner,
 } from '../../lib/api/capitalMarkets';
 import { consumeMembershipReveal, eventMatchesCapitalRole } from '../../lib/capitalOnboarding';
 import { isPierPlus } from '../../lib/membership';
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
-import { sortCapitalDealsForDealFlow } from '../../lib/capitalDeals';
+import { dashboardSummary, groupDealsByStatus } from '../../lib/capitalDeals';
 import { formatEventDate } from '../../lib/utils';
 import { ContentReveal } from '../../components/motion/ContentReveal';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
 const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000;
 
-/** Section heading that previews another area, keyed to its side-nav icon and label. */
-function SectionHeading({
-  section,
-  title,
-  actionLabel,
-}: {
-  section: NavSection;
-  title: string;
-  actionLabel: string;
-}) {
-  const { icon: Icon, path } = navItem(section);
+/** "View all" for a section that previews another page. */
+function ViewAll({ section }: { section: NavSection }) {
+  const { path, label } = navItem(section);
   return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2.5 font-display text-[22px] leading-tight tracking-[-0.02em] text-ink">
-        <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.25] text-slate" aria-hidden />
-        {title}
-      </h2>
-      <Link
-        to={path}
-        className="flex items-center gap-1 text-[12px] text-slate transition-colors duration-150 hover:text-ink"
-      >
-        {actionLabel} <ChevronRight className="h-3.5 w-3.5" />
-      </Link>
-    </div>
+    <Link
+      to={path}
+      className="inline-flex min-h-8 items-center font-medium text-ink underline-offset-4 hover:underline"
+    >
+      View all<span className="sr-only"> in {label}</span>
+    </Link>
   );
 }
 
@@ -59,16 +49,20 @@ async function loadDashboard(pierPlus: boolean, memberId?: string) {
     ? getMyCapitalEventRsvps(memberId).catch(() => [] as CapitalEventRsvp[])
     : Promise.resolve([] as CapitalEventRsvp[]);
 
-  const [deals, events, memberRsvps] = await withTimeout(
+  // Benefits are a preview strip here; the dashboard still loads without them.
+  const partners = getCapitalPartners().catch(() => [] as CapitalPartner[]);
+
+  const [deals, events, memberRsvps, benefits] = await withTimeout(
     Promise.all([
       pierPlus ? getCapitalDeals() : getCapitalDealPreviews(),
       getCapitalEvents(),
       rsvps,
+      partners,
     ]),
     CAPITAL_SUPABASE_TIMEOUT_MS,
     pierPlus ? 'dashboard summary' : 'dashboard preview'
   );
-  return { deals, events, rsvps: memberRsvps };
+  return { deals, events, rsvps: memberRsvps, benefits };
 }
 
 function roleCopy(role?: string) {
@@ -79,81 +73,6 @@ function roleCopy(role?: string) {
     return 'Private gatherings, curated managers, and capital in context.';
   }
   return 'A private community of managers and allocators.';
-}
-
-function FeaturedGathering({ event }: { event: CapitalEvent }) {
-  const cover = event.coverImageUrl?.trim() ?? '';
-  const when = event.dateIsTbd
-    ? 'Date TBD'
-    : formatEventDate(event.date, 'long', event.city);
-  const meta = [when, event.city].filter(Boolean).join(' · ');
-
-  return (
-    <article className="overflow-hidden rounded-pier border border-border bg-midnight text-parchment">
-      <div className="grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <Link
-          to={`/events#event-${event.id}`}
-          className="relative block min-h-[200px] bg-ink md:min-h-[248px]"
-        >
-          {cover ? (
-            <img
-              src={cover}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              loading="lazy"
-            />
-          ) : null}
-        </Link>
-        <div className="flex flex-col justify-between gap-5 p-5 sm:gap-6 sm:p-6">
-          <div>
-            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-parchment/55">
-              Upcoming gathering
-            </p>
-            <p className="mt-2 font-mono-data text-[13px] text-parchment/80">{meta}</p>
-            <h2 className="mt-3 font-display text-[28px] leading-[1.08] tracking-[-0.02em] text-parchment sm:text-[32px]">
-              <Link to={`/events#event-${event.id}`} className="hover:underline hover:underline-offset-4">
-                {event.title}
-              </Link>
-            </h2>
-            {event.audience ? (
-              <p className="mt-2 text-[13px] text-parchment/60">{event.audience}</p>
-            ) : null}
-            {event.description ? (
-              <p className="mt-3 line-clamp-3 text-[14px] leading-relaxed text-parchment/70">
-                {event.description}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            {event.registrationUrl?.trim() ? (
-              <a
-                href={event.registrationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-pier border border-parchment/25 bg-parchment px-4 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-porcelain"
-              >
-                {event.registrationLabel || 'Register'}
-                <ExternalLink className="h-3.5 w-3.5 opacity-70" />
-              </a>
-            ) : (
-              <Link
-                to={`/events#event-${event.id}`}
-                className="inline-flex h-9 items-center rounded-pier border border-parchment/25 bg-parchment px-4 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-porcelain"
-              >
-                View gathering
-              </Link>
-            )}
-            <Link
-              to="/events"
-              className="text-[13px] text-parchment/65 underline-offset-4 hover:text-parchment hover:underline"
-            >
-              All gatherings
-            </Link>
-          </div>
-        </div>
-      </div>
-    </article>
-  );
 }
 
 export default function DashboardPage() {
@@ -187,16 +106,17 @@ export default function DashboardPage() {
   const firstName = user?.first_name || user?.full_name?.split(' ')[0] || 'there';
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const subtitle = roleCopy(capitalRole);
-  const todayLabel = new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date());
-
-  const openDeals = sortCapitalDealsForDealFlow(
-    deals.filter((deal) => deal.status === 'open' || deal.status === 'closing')
-  );
+  const { closing, open } = useMemo(() => groupDealsByStatus(deals), [deals]);
+  // The deal closing first leads the page. The rest of the list picks up where it left off.
+  const [featuredDeal, ...otherDeals] = [...closing, ...open];
+  const nextDeals = otherDeals.slice(0, 3);
+  const benefits = useMemo(() => {
+    const withPhotos = (loaded.data?.benefits ?? []).filter((partner) => partner.imageUrl);
+    return [
+      ...withPhotos.filter((partner) => partner.featured),
+      ...withPhotos.filter((partner) => !partner.featured),
+    ].slice(0, 4);
+  }, [loaded.data]);
   const upcomingEvents = useMemo(() => {
     const now = Date.now();
     return events
@@ -210,18 +130,10 @@ export default function DashboardPage() {
       .slice(0, 4);
   }, [events, capitalRole]);
 
-  const featuredEvent = useMemo(() => {
-    return (
-      upcomingEvents.find((event) => Boolean(event.coverImageUrl?.trim())) ??
-      upcomingEvents[0] ??
-      null
-    );
-  }, [upcomingEvents]);
-
-  const sidebarEvents = useMemo(() => {
-    if (!featuredEvent) return upcomingEvents;
-    return upcomingEvents.filter((event) => event.id !== featuredEvent.id).slice(0, 3);
-  }, [upcomingEvents, featuredEvent]);
+  const nextEvent = upcomingEvents.find((event) => !event.dateIsTbd);
+  const summary =
+    dashboardSummary(closing.length, nextEvent ? formatEventDate(nextEvent.date, 'month-day', nextEvent.city) : null) ??
+    roleCopy(capitalRole);
 
   return (
     <PageFrame>
@@ -232,21 +144,13 @@ export default function DashboardPage() {
         />
       ) : null}
 
-      <header
-        className={`mb-6 border-b border-border pb-6 sm:mb-8 ${handoffGreeting ? 'membership-handoff' : ''}`}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="page-title">
-            {greeting}, {firstName}.
-          </h1>
-          <p className="font-mono-data text-[12px] text-slate">{todayLabel}</p>
-        </div>
-        <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
-          {subtitle}
-        </p>
-        {/* Mobile has no side nav, so the getting-started progress sits under the greeting. */}
-        <OrientationWidget variant="banner" className="mt-5 lg:hidden" />
-      </header>
+      <PageHeader
+        title={`${greeting}, ${firstName}.`}
+        description={<p className={loading ? 'invisible' : undefined}>{summary}</p>}
+        className={handoffGreeting ? 'membership-handoff' : undefined}
+      />
+      {/* Phones have no side nav, so the getting-started progress sits under the greeting. */}
+      <OrientationWidget className="mb-6 lg:hidden" />
 
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
 
@@ -255,51 +159,82 @@ export default function DashboardPage() {
         skeleton={<LoadingState label="Loading overview" variant="dashboard" />}
       >
         {!error ? (
-        <div className="space-y-8 sm:space-y-10">
-          {featuredEvent ? <FeaturedGathering event={featuredEvent} /> : null}
-
-          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
-            <section>
-              <SectionHeading section="deals" title="Deal flow" actionLabel="View all" />
-              {openDeals.length === 0 ? (
+          <div className="space-y-9 sm:space-y-12">
+            <div className="grid min-w-0 gap-3.5 sm:gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+              {featuredDeal ? (
+                <FeaturedDeal deal={featuredDeal} />
+              ) : (
                 <EmptyState
                   title="No open opportunities right now."
                   description="When Pier publishes a fund, co-invest, or SPV, it will appear here."
                 />
-              ) : (
-                <div className="grid min-w-0 gap-3 overflow-x-hidden">
-                  {openDeals.slice(0, 3).map((deal) => (
-                    <OpportunityRow key={deal.id} deal={deal} compact />
-                  ))}
-                </div>
               )}
-            </section>
-
-            <aside className="lg:sticky lg:top-8">
-              <SectionHeading section="events" title="Gatherings" actionLabel="View all" />
-              {upcomingEvents.length === 0 ? (
-                <EmptyState
-                  title="We’ll invite you to the next gathering."
-                  description="Nothing is on the calendar in the next three weeks. Add your city in Profile so invitations can meet you there."
+              <section
+                aria-labelledby="dashboard-gatherings"
+                className="flex min-w-0 flex-col rounded-pier-lg border border-border bg-card px-5 pb-2 pt-[22px] sm:rounded-pier-xl sm:px-[26px] sm:pb-3.5 sm:pt-[26px]"
+              >
+                <SectionHeader
+                  id="dashboard-gatherings"
+                  title="Gatherings"
+                  aside={<ViewAll section="events" />}
+                  className="!mb-1"
                 />
-              ) : sidebarEvents.length === 0 ? (
-                <p className="rounded-pier border border-border bg-card px-4 py-3 text-[13px] text-slate">
-                  Your next gathering is featured above.
-                </p>
-              ) : (
-                <div className="grid gap-3">
-                  {sidebarEvents.map((event) => (
-                    <DashboardEventCard
-                      key={event.id}
-                      event={event}
-                      rsvp={rsvps.find((rsvp) => rsvp.eventId === event.databaseId)}
-                    />
+                {upcomingEvents.length === 0 ? (
+                  <p className="pb-4 pt-2 text-[15px] leading-normal text-body">
+                    We’ll invite you to the next gathering. Nothing is on the calendar in the next three
+                    weeks. Add your city in{' '}
+                    <Link to="/profile" className="font-medium text-ink underline underline-offset-4">
+                      your profile
+                    </Link>{' '}
+                    so invitations can meet you there.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {upcomingEvents.map((event) => (
+                      <li key={event.id}>
+                        <EventListItem
+                          event={event}
+                          rsvp={rsvps.find((rsvp) => rsvp.eventId === event.databaseId)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+
+            {nextDeals.length > 0 ? (
+              <section aria-labelledby="dashboard-deals">
+                <SectionHeader
+                  id="dashboard-deals"
+                  title="Open opportunities"
+                  aside={<ViewAll section="deals" />}
+                />
+                <div className="grid min-w-0 gap-3.5 sm:gap-4">
+                  {nextDeals.map((deal) => (
+                    <DealRow key={deal.id} deal={deal} />
                   ))}
                 </div>
-              )}
-            </aside>
+              </section>
+            ) : null}
+
+            {benefits.length > 0 ? (
+              <section aria-labelledby="dashboard-benefits">
+                <SectionHeader
+                  id="dashboard-benefits"
+                  title="Member benefits"
+                  aside={<ViewAll section="partners" />}
+                />
+                <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+                  {benefits.map((partner) => (
+                    <li key={partner.id} className="w-[220px] shrink-0 snap-start sm:w-auto">
+                      <BenefitTile partner={partner} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </div>
-        </div>
         ) : null}
       </ContentReveal>
     </PageFrame>
