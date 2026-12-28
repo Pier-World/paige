@@ -1,3 +1,13 @@
+/**
+ * A semantic color backed by one CSS variable, which may itself carry opacity (dark mode does).
+ * A plain 'var(--card)' makes Tailwind drop classes such as bg-card/90 without a warning, so the
+ * opacity is mixed in here. Classes without a modifier stay a plain var() for older browsers.
+ */
+const semantic = (variable) => ({ opacityValue }) =>
+  opacityValue === undefined || String(opacityValue).startsWith('var(')
+    ? `var(${variable})`
+    : `color-mix(in srgb, var(${variable}) calc(${opacityValue} * 100%), transparent)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -26,37 +36,37 @@ export default {
         porcelain: 'rgb(var(--porcelain-rgb) / <alpha-value>)',
         limestone: 'rgb(var(--limestone-rgb) / <alpha-value>)',
         // Semantic
-        background: 'var(--background)',
-        foreground: 'var(--foreground)',
-        card: 'var(--card)',
-        'card-foreground': 'var(--card-foreground)',
-        popover: 'var(--popover)',
-        'popover-foreground': 'var(--popover-foreground)',
-        secondary: 'var(--secondary)',
-        'secondary-foreground': 'var(--secondary-foreground)',
-        muted: 'var(--muted)',
-        'muted-foreground': 'var(--muted-foreground)',
-        accent: 'var(--accent)',
-        'accent-foreground': 'var(--accent-foreground)',
-        destructive: 'var(--destructive)',
-        'destructive-foreground': 'var(--destructive-foreground)',
-        border: 'var(--border)',
-        input: 'var(--input)',
-        'input-background': 'var(--input-background)',
-        ring: 'var(--ring)',
-        surface: 'var(--card)',
-        'surface-elevated': 'var(--secondary)',
-        'border-subtle': 'var(--border-subtle)',
-        'border-strong': 'var(--border-strong)',
-        'text-primary': 'var(--foreground)',
-        'text-secondary': 'var(--muted-foreground)',
-        'text-tertiary': 'var(--muted-foreground)',
-        'accent-muted': 'var(--accent-muted)',
+        background: semantic('--background'),
+        foreground: semantic('--foreground'),
+        card: semantic('--card'),
+        'card-foreground': semantic('--card-foreground'),
+        popover: semantic('--popover'),
+        'popover-foreground': semantic('--popover-foreground'),
+        secondary: semantic('--secondary'),
+        'secondary-foreground': semantic('--secondary-foreground'),
+        muted: semantic('--muted'),
+        'muted-foreground': semantic('--muted-foreground'),
+        accent: semantic('--accent'),
+        'accent-foreground': semantic('--accent-foreground'),
+        destructive: semantic('--destructive'),
+        'destructive-foreground': semantic('--destructive-foreground'),
+        border: semantic('--border'),
+        input: semantic('--input'),
+        'input-background': semantic('--input-background'),
+        ring: semantic('--ring'),
+        surface: semantic('--card'),
+        'surface-elevated': semantic('--secondary'),
+        'border-subtle': semantic('--border-subtle'),
+        'border-strong': semantic('--border-strong'),
+        'text-primary': semantic('--foreground'),
+        'text-secondary': semantic('--muted-foreground'),
+        'text-tertiary': semantic('--muted-foreground'),
+        'accent-muted': semantic('--accent-muted'),
         'accent-text': 'var(--accent-text, var(--color-accent))',
         // Legacy gray scale kept under primary.* for MembershipPage / Footer
         primary: {
-          DEFAULT: 'var(--primary)',
-          foreground: 'var(--primary-foreground)',
+          DEFAULT: semantic('--primary'),
+          foreground: semantic('--primary-foreground'),
           50: '#f5f5f5',
           100: '#e6e6e6',
           200: '#cccccc',
