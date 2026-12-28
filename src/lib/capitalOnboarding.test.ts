@@ -146,10 +146,10 @@ test('onboarding UI is capital markets, not travel', () => {
   assert.doesNotMatch(page, /user_hotel_preferences|maximize-points/);
 });
 
-test('login shows the brand once on mobile', () => {
+test('sign-in pages show the brand once, at every width', () => {
   const src = readFileSync(join(root, 'src/pages/auth/AuthShell.tsx'), 'utf8');
-  assert.match(src, /hidden flex-col[\s\S]*md:flex/);
-  assert.match(src, /mb-10 md:hidden/);
+  const shell = src.slice(src.indexOf('export function AuthShell'));
+  assert.equal(shell.match(/<Wordmark/g)?.length, 1);
   assert.doesNotMatch(src, /Dinners, managers/);
 });
 

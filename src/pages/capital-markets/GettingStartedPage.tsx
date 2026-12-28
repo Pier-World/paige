@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check, Clock } from 'lucide-react';
-import { ProgressSegments } from '../../components/capital-markets/ProgressSegments';
+import { ProgressBar } from '../../components/capital-markets/DealParts';
 import { PageFrame } from '../../components/layout/PageFrame';
 import type { OrientedStep } from '../../lib/orientationSteps';
 import { useOrientation } from '../../lib/useOrientation';
@@ -52,7 +52,7 @@ function StepMarker({ step, index, isNext }: { step: OrientedStep; index: number
     <span
       className={cn(
         'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono-data text-[12px]',
-        isNext ? 'border-gilt bg-gilt/10 text-ink' : 'border-ink/15 text-slate'
+        isNext ? 'border-sage-deep bg-sage-wash text-ink' : 'border-ink/15 text-slate'
       )}
     >
       {String(index + 1).padStart(2, '0')}
@@ -66,13 +66,13 @@ export default function GettingStartedPage() {
   return (
     <PageFrame>
       <header className="mb-8 sm:mb-10">
-        <h1 className="page-title">{complete ? 'You’re all set.' : 'Getting started.'}</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
+        <h1 className="page-title">{complete ? 'You’re all set' : 'Getting started'}</h1>
+        <p className="mt-2 max-w-2xl text-[15px] text-body sm:text-[16px]">
           A few details help Pier route the right gatherings, managers, and introductions to you.
         </p>
       </header>
 
-      <section className="mb-8 rounded-pier border border-border bg-card px-5 py-5 sm:px-6">
+      <section className="mb-8 rounded-pier-lg border border-border bg-card px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-baseline gap-2">
             <p className="font-mono-data text-[34px] font-medium leading-none text-ink">{done}</p>
@@ -80,10 +80,10 @@ export default function GettingStartedPage() {
           </div>
           <p className="font-mono-data text-[13px] text-slate">{percent}%</p>
         </div>
-        <ProgressSegments done={done} total={total} className="mt-4" />
+        <ProgressBar percent={percent} className="mt-4" />
       </section>
 
-      <ol className="overflow-hidden rounded-pier border border-border bg-card">
+      <ol className="overflow-hidden rounded-pier-lg border border-border bg-card">
         {steps.map((step, index) => {
           const isNext = step.id === next?.id;
           return (
@@ -107,7 +107,7 @@ export default function GettingStartedPage() {
                       {step.title}
                     </span>
                     {isNext ? (
-                      <span className="rounded-full bg-gilt/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-ink">
+                      <span className="rounded-full bg-sage-wash px-2 py-0.5 text-[12px] font-medium text-sage-deep">
                         Next
                       </span>
                     ) : null}

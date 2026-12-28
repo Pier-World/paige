@@ -5,6 +5,7 @@ import { ChevronUp, LogOut } from 'lucide-react';
 import { EASE_ENTER, EASE_HOUSE, MOTION } from '../../lib/motion';
 import { PROFILE_SECTIONS } from '../../lib/profileSections';
 import { cn } from '../../lib/utils';
+import { Avatar } from '../ui/Avatar';
 
 type AccountMenuProps = {
   displayName: string;
@@ -65,12 +66,10 @@ export function AccountMenu({
           (open || onProfile) && 'bg-ink/[0.04]'
         )}
       >
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-midnight text-[12px] font-medium text-parchment">
-          {initials}
-        </div>
+        <Avatar initials={initials} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-ink">{displayName}</p>
-          <p className="truncate text-[10px] uppercase tracking-[0.12em] text-slate">{tierLabel}</p>
+          <p className="truncate text-[14px] font-medium leading-snug text-ink">{displayName}</p>
+          <p className="truncate text-[12.5px] leading-snug text-slate">{tierLabel}</p>
         </div>
         <ChevronUp
           className={cn(
@@ -86,7 +85,7 @@ export function AccountMenu({
             id={menuId}
             role="menu"
             aria-label="Account"
-            className="absolute bottom-full left-0 right-0 z-20 mb-1 overflow-hidden rounded-pier-md border border-border bg-card py-1 shadow-modal"
+            className="absolute bottom-full left-0 right-0 z-20 mb-1 overflow-hidden rounded-pier border border-border bg-card py-1 shadow-modal"
             initial={reduce ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 2 }}
@@ -112,7 +111,7 @@ export function AccountMenu({
                     onNavigate?.();
                   }}
                   className={cn(
-                    'block px-3 py-2 text-[13px] transition-colors duration-150 hover:bg-paper',
+                    'block px-3 py-2 text-[14px] transition-colors duration-150 hover:bg-paper',
                     active ? 'text-ink' : 'text-ink/75'
                   )}
                 >
@@ -127,7 +126,7 @@ export function AccountMenu({
                 setOpen(false);
                 void onSignOut();
               }}
-              className="mt-1 flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[13px] text-slate transition-colors duration-150 hover:bg-paper hover:text-ink"
+              className="mt-1 flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[14px] text-slate transition-colors duration-150 hover:bg-paper hover:text-ink"
             >
               <LogOut className="h-3.5 w-3.5 stroke-[1.25]" />
               Sign out

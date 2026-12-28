@@ -24,13 +24,13 @@ export function PageTransition({
   const rise = financial ? 4 : 6;
 
   if (reduce || suppressEnter) {
-    return <div className="min-h-0 flex-1">{children}</div>;
+    return <div className="min-w-0 flex-[1_0_auto]">{children}</div>;
   }
 
   return (
     <motion.div
       key={pageTransitionKey(pathname)}
-      className="min-h-0 flex-1"
+      className="min-w-0 flex-[1_0_auto]"
       initial={{ opacity: 0, y: rise }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration, ease: EASE_ENTER }}

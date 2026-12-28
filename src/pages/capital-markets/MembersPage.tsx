@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
 function MemberCard({ member }: { member: CapitalMember }) {
   return (
-    <div className="group flex items-start justify-between gap-4 rounded-[4px] border border-border bg-surface p-5 transition-colors hover:border-ink/30">
+    <div className="group flex items-start justify-between gap-4 rounded-pier border border-border bg-surface p-5 transition-colors hover:border-ink/30">
       <div className="flex min-w-0 items-start gap-4">
         <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-midnight text-[14px] font-medium text-parchment">
           {member.name.charAt(0)}
@@ -16,7 +16,7 @@ function MemberCard({ member }: { member: CapitalMember }) {
           <div className="flex items-center gap-2">
             <p className="font-medium text-ink">{member.name}</p>
             {member.verified ? (
-              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-gilt text-ink">
+              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sage-wash text-sage-deep">
                 <Check className="h-2.5 w-2.5 stroke-[2]" />
               </span>
             ) : null}
@@ -36,7 +36,7 @@ function MemberCard({ member }: { member: CapitalMember }) {
           </div>
           <div className="mt-2 flex flex-wrap gap-1">
             {member.focusSectors.map((sector) => (
-              <span key={sector} className="rounded-[2px] bg-border/60 px-1.5 py-0.5 text-[11px] text-slate">
+              <span key={sector} className="rounded-full bg-border/60 px-1.5 py-0.5 text-[11px] text-slate">
                 {sector}
               </span>
             ))}
@@ -97,17 +97,15 @@ export default function MembersPage() {
   const locationCount = new Set(members.map((member) => member.location).filter(Boolean)).size;
 
   return (
-    <div className="px-6 py-8 sm:px-10 lg:px-14 lg:py-12">
+    <div className="page-frame">
       <div className="mb-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="eyebrow mb-2">06 / Members</p>
           <h1 className="page-title">
-            The network.
+            The network
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] text-slate">
             GPs and allocators in the network. Ask our team for an introduction.
           </p>
-          <div className="gilt-rule mt-6 w-12" />
         </div>
 
         <div className="relative w-full lg:w-72">
@@ -117,7 +115,7 @@ export default function MembersPage() {
             placeholder="Search members..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-[6px] border border-border bg-surface py-2.5 pl-9 pr-4 text-[14px] text-ink placeholder:text-slate focus:border-ink focus:outline-none"
+            className="w-full rounded-pier border border-border bg-surface py-2.5 pl-9 pr-4 text-[14px] text-ink placeholder:text-slate focus:border-ink focus:outline-none"
           />
         </div>
       </div>
@@ -130,7 +128,7 @@ export default function MembersPage() {
       {!loading && !error ? (
         <>
       {searchQuery.trim() && filteredMembers.length === 0 ? (
-        <div className="mb-8 rounded-[4px] border border-border bg-surface px-5 py-4 text-[14px] text-slate">
+        <div className="mb-8 rounded-pier border border-border bg-surface px-5 py-4 text-[14px] text-slate">
           No members match "{searchQuery.trim()}". Try a name, firm, or sector.
         </div>
       ) : null}

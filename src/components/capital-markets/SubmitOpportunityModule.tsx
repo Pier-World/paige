@@ -9,7 +9,7 @@ export function SubmitOpportunityModule() {
 
   return (
     <>
-      <section className="mb-8 overflow-hidden rounded-pier-lg border border-border border-l-[3px] border-l-gilt bg-surface shadow-card">
+      <section className="mb-8 overflow-hidden rounded-pier-lg border border-border border-l-[3px] border-l-sage-deep bg-surface shadow-card">
         <div className="flex flex-col gap-5 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
             <p className="eyebrow mb-2">Member contribution</p>
@@ -24,7 +24,7 @@ export function SubmitOpportunityModule() {
               {TYPE_LABELS.map((label) => (
                 <span
                   key={label}
-                  className="rounded-[2px] border border-border bg-parchment px-2 py-0.5 text-[11px] uppercase tracking-[0.06em] text-slate"
+                  className="rounded-full border border-border bg-parchment px-2 py-0.5 text-[11px] uppercase tracking-[0.06em] text-slate"
                 >
                   {label}
                 </span>
@@ -37,7 +37,7 @@ export function SubmitOpportunityModule() {
               captureAnalytics(ANALYTICS_EVENTS.dealOpportunitySubmitStarted);
               setDialogOpen(true);
             }}
-            className="inline-flex h-11 shrink-0 items-center justify-center rounded-pier-md border border-ink bg-ink px-5 text-[14px] text-parchment transition-colors hover:bg-ink/90"
+            className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-ink bg-ink px-5 text-[14px] text-parchment transition-colors hover:bg-ink/90"
           >
             Submit opportunity
           </button>

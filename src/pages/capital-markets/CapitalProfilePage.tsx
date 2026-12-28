@@ -470,7 +470,7 @@ export default function CapitalProfilePage() {
     setSaving(false);
   }
 
-  const formClass = 'rounded-[4px] border border-border bg-surface p-6 sm:p-8';
+  const formClass = 'rounded-pier-lg border border-border bg-surface p-6 sm:p-8';
 
   return (
     <PageFrame>
@@ -484,10 +484,9 @@ export default function CapitalProfilePage() {
             transition={{ duration: MOTION.state, ease: EASE_ENTER, exit: { duration: MOTION.overlayExit, ease: EASE_HOUSE } }}
           >
             <h1 className="page-title">{sectionMeta.title}</h1>
-            <p className="mt-3 max-w-2xl text-[15px] text-slate">{sectionMeta.description}</p>
+            <p className="mt-2.5 max-w-2xl text-[15px] text-body sm:text-[16px]">{sectionMeta.description}</p>
           </motion.div>
         </AnimatePresence>
-        <div className="gilt-rule mt-6 w-12" />
       </div>
 
       {loading ? <LoadingState label="Loading profile" variant="profile" /> : null}
@@ -516,8 +515,8 @@ export default function CapitalProfilePage() {
               <div
                 className={
                   saveMessage.type === 'success'
-                    ? 'mb-6 rounded-[4px] border border-ledger/20 bg-ledger/[0.06] p-4 text-[13px] text-ledger'
-                    : 'mb-6 rounded-[4px] border border-danger/30 bg-danger/[0.06] p-4 text-[13px] text-danger'
+                    ? 'mb-6 rounded-pier border border-ledger/20 bg-ledger/[0.06] p-4 text-[13px] text-ledger'
+                    : 'mb-6 rounded-pier border border-danger/30 bg-danger/[0.06] p-4 text-[13px] text-danger'
                 }
               >
                 {saveMessage.text}

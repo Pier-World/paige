@@ -1,27 +1,12 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '../../lib/utils';
+import { buttonClass, type ButtonLook } from './buttonClass';
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
-  size?: 'sm' | 'md' | 'lg';
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
   isLoading?: boolean;
   loading?: boolean;
   children?: ReactNode;
 }
-
-const variantClasses = {
-  primary: 'border-ink bg-ink text-parchment hover:bg-ink/90 dark:border-gilt dark:bg-gilt dark:text-ink dark:hover:bg-gilt/90',
-  secondary: 'border-border bg-transparent text-text-primary hover:border-ink/30 hover:bg-ink/[0.04] dark:hover:border-parchment/30 dark:hover:bg-parchment/[0.08]',
-  outline: 'border-border bg-transparent text-text-primary hover:border-ink/30 hover:bg-ink/[0.04] dark:hover:border-parchment/30 dark:hover:bg-parchment/[0.08]',
-  ghost: 'border-transparent bg-transparent text-text-primary hover:bg-ink/[0.04] dark:hover:bg-parchment/[0.08]',
-  danger: 'border-danger bg-danger text-parchment hover:bg-danger/90',
-};
-
-const sizeClasses = {
-  sm: 'h-8 rounded-pier px-3 text-[13px]',
-  md: 'h-11 rounded-pier-md px-5 text-[14px]',
-  lg: 'h-[52px] rounded-pier-md px-6 text-[15px]',
-};
 
 export const Button = ({
   children,
@@ -38,9 +23,8 @@ export const Button = ({
   return (
     <button
       className={cn(
-        'pressable inline-flex select-none items-center justify-center gap-2 border font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
-        variantClasses[variant],
-        sizeClasses[size],
+        buttonClass({ variant, size }),
+        'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       disabled={busy || disabled}

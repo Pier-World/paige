@@ -56,7 +56,7 @@ export function UpgradePrompt({
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => logCta('stripe', 'Join Pier+')}
-        className="flex h-9 flex-1 items-center justify-center rounded-[6px] border border-ink bg-ink text-[12px] text-parchment hover:bg-ink/90"
+        className="flex h-9 flex-1 items-center justify-center rounded-pier border border-ink bg-ink text-[12px] text-parchment hover:bg-ink/90"
       >
         Join Pier+
       </a>
@@ -66,7 +66,7 @@ export function UpgradePrompt({
           logCta('email', secondaryLabel);
           onClose?.();
         }}
-        className="flex h-9 flex-1 items-center justify-center rounded-[6px] border border-border bg-parchment text-[12px] text-ink hover:border-ink/30"
+        className="flex h-9 flex-1 items-center justify-center rounded-pier border border-border bg-parchment text-[12px] text-ink hover:border-ink/30"
       >
         {secondaryLabel}
       </a>
@@ -74,12 +74,12 @@ export function UpgradePrompt({
   );
 
   const body = (
-    <div className={cn('rounded-[6px] border border-border bg-surface', className)}>
+    <div className={cn('rounded-pier border border-border bg-surface', className)}>
       <div className="p-6 sm:p-8">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gilt/30 bg-gilt/10">
-              <Lock className="h-4 w-4 text-gilt" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sage-deep/30 bg-sage-wash">
+              <Lock className="h-4 w-4 text-sage-deep" />
             </div>
             <div>
               <p className="eyebrow mb-2">Pier+</p>

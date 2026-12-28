@@ -67,7 +67,7 @@ const defaultFilters: ProgramFilters = {
 };
 
 const inputClass =
-  'w-full rounded-[4px] border border-border bg-surface px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-ink/40';
+  'w-full rounded-pier border border-border bg-surface px-3 py-2 text-[13px] text-ink outline-none transition-colors focus:border-ink/40';
 const labelClass = 'mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-slate';
 
 const fmtDate = (iso: string | null | undefined) =>
@@ -194,14 +194,14 @@ export default function FundRadarAdmin() {
 
   if (checkingAuth || !authorized) {
     return (
-      <div className="min-h-screen bg-parchment px-6 py-12">
+      <div className="min-h-dvh bg-parchment px-6 py-12">
         <p className="text-[14px] text-slate">Checking admin permissions...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-parchment px-6 py-8 sm:px-10 lg:px-14">
+    <div className="min-h-dvh bg-parchment px-6 py-8 sm:px-10 lg:px-14">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-6 border-b border-border pb-6 motion-safe:animate-radar-rise">
         <div>
           <p className="eyebrow mb-2">Admin · Intelligence</p>
@@ -226,7 +226,7 @@ export default function FundRadarAdmin() {
         </div>
       </header>
 
-      <section className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-[4px] border border-border bg-border lg:grid-cols-4">
+      <section className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-pier border border-border bg-border lg:grid-cols-4">
         {[
           { label: 'New funds · 7 days', value: summary ? String(summary.newThisWeek) : '—' },
           { label: 'Targeted · 30 days', value: summary ? formatFundSize(summary.targetThisMonth) : '—' },
@@ -359,7 +359,7 @@ export default function FundRadarAdmin() {
             <label className="flex items-center gap-2">
               Sort
               <select
-                className="rounded-[4px] border border-border bg-surface px-2 py-1 text-[12px] text-ink"
+                className="rounded-pier border border-border bg-surface px-2 py-1 text-[12px] text-ink"
                 value={filters.sort}
                 onChange={(e) => set('sort', e.target.value as ProgramFilters['sort'])}
               >
@@ -372,13 +372,13 @@ export default function FundRadarAdmin() {
         </div>
       ) : null}
 
-      {error ? <div className="mb-4 rounded-[4px] border border-danger/30 bg-danger/10 p-3 text-[13px] text-danger">{error}</div> : null}
+      {error ? <div className="mb-4 rounded-pier border border-danger/30 bg-danger/10 p-3 text-[13px] text-danger">{error}</div> : null}
 
       <p className="mb-2 text-[12px] text-slate">
         {loading && shown === 0 ? 'Loading…' : `${count.toLocaleString()} ${tab === 'news' ? 'announcements' : tab === 'funds' ? 'fund programs' : 'vehicles'}`}
       </p>
 
-      <div className="overflow-x-auto rounded-[4px] border border-border bg-surface">
+      <div className="overflow-x-auto rounded-pier border border-border bg-surface">
         {tab === 'funds' ? (
           <FundsTable rows={programs} onSelect={setSelected} selectedKey={selected?.program_key ?? null} />
         ) : tab === 'news' ? (
@@ -452,7 +452,7 @@ function FundsTable({ rows, onSelect, selectedKey }: { rows: FundProgram[]; onSe
                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate">
                   {p.manager_firm ? <span>{p.manager_firm}</span> : null}
                   {p.vehicle_count > 1 ? <span>{p.vehicle_count} vehicles</span> : null}
-                  {p.tags.includes('possible_first_fund') ? <span className="text-olive">Possible first fund</span> : null}
+                  {p.tags.includes('possible_first_fund') ? <span className="text-sage-deep">Possible first fund</span> : null}
                   {p.tags.includes('pre_first_close') ? <span>Pre first sale</span> : null}
                   {spvCompany(p.tags) ? <span className="text-ink">SPV into {spvCompany(p.tags)}</span> : null}
                   {p.tags.includes('access_wrapper') ? <span>Feeder into another manager's fund</span> : null}
@@ -495,7 +495,7 @@ function NewsTable({ rows }: { rows: FundNews[] }) {
                 {n.title}
                 <ArrowUpRight size={13} className="mt-[3px] shrink-0 text-slate group-hover:text-ink" aria-hidden />
               </a>
-              {n.fund_id ? <p className="mt-1 text-[11px] text-olive">Matched to a Form D filing</p> : null}
+              {n.fund_id ? <p className="mt-1 text-[11px] text-sage-deep">Matched to a Form D filing</p> : null}
             </td>
             <td className={`${td} whitespace-nowrap text-[12px]`}>{EVENT_LABELS[n.event_type]}</td>
             <td className={`${td} whitespace-nowrap text-right font-mono-data`}>{n.amount_usd ? formatFundSize(n.amount_usd) : '—'}</td>
@@ -631,7 +631,7 @@ function ProgramDrawer({
             <h2 className="font-display text-[32px] leading-[1.05] text-ink">{program.name}</h2>
             {program.manager_firm ? <p className="mt-2 text-[13px] text-slate">{program.manager_firm}</p> : null}
           </div>
-          <button type="button" onClick={onClose} className="rounded-[4px] p-1 text-slate hover:text-ink" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-pier p-1 text-slate hover:text-ink" aria-label="Close">
             <X size={18} />
           </button>
         </div>

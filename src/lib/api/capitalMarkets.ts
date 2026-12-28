@@ -56,6 +56,8 @@ export interface CapitalDeal {
   sectors: string[];
   description: string;
   thesis: string;
+  /** Listing photo. Empty until an admin sets one; read it through dealPhoto(). */
+  coverImageUrl: string;
   whyPierSelected: string;
   contacts: Array<{ name: string; role: string; email: string }>;
   documents: CapitalDealDocument[];
@@ -259,6 +261,7 @@ export interface AdminCapitalDealInput {
   jurisdiction?: string | null;
   eligibleInvestorRequirements?: string | null;
   internalNotes?: string | null;
+  coverImageUrl?: string | null;
 }
 
 type CapitalDealRow = Database['public']['Tables']['capital_deals']['Row'];
@@ -404,6 +407,7 @@ function mapDealPreview(row: CapitalDealPreviewRow): CapitalDeal {
     geography: row.geography ?? 'Global',
     sectors: row.sectors ?? [],
     description: row.description,
+    coverImageUrl: row.cover_image_url ?? '',
     thesis: whyPier || row.description,
     whyPierSelected: whyPier,
     contacts: [],
@@ -467,6 +471,7 @@ function mapDeal(row: CapitalDealRowExtended, documents: CapitalDealDocumentRow[
     geography: row.geography ?? 'Global',
     sectors: row.sectors,
     description: row.description,
+    coverImageUrl: row.cover_image_url ?? '',
     thesis: row.thesis ?? row.description,
     whyPierSelected: whyPier,
     contacts: parseContacts(row.contacts),
@@ -722,6 +727,7 @@ function toAdminDealRow(input: AdminCapitalDealInput): Database['public']['Table
     jurisdiction: input.jurisdiction ?? null,
     eligible_investor_requirements: input.eligibleInvestorRequirements ?? null,
     internal_notes: input.internalNotes ?? null,
+    cover_image_url: input.coverImageUrl ?? null,
     review_status: input.generatedSummary ? 'generated' : 'draft',
     visibility_tier: 'admin',
     published_at: null,

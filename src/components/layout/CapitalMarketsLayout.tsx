@@ -5,8 +5,8 @@ import { PageTransition } from '../motion/PageTransition';
 import { LoadingState } from '../../pages/capital-markets/PageStates';
 import { Suspense, type CSSProperties } from 'react';
 import { Toaster } from '../ui/Toaster';
-import { ACTIVE_SITE_BANNER, isBannerLive } from '../../lib/siteBanner';
-import { SITE_BANNER_HEIGHT, SiteBanner, useBannerClock } from './SiteBanner';
+import { ACTIVE_SITE_BANNER } from '../../lib/siteBanner';
+import { SITE_BANNER_HEIGHT, SiteBanner, useBannerLive } from './SiteBanner';
 
 function warmCapitalRoutes() {
   void import('../../pages/capital-markets/DashboardPage');
@@ -42,24 +42,23 @@ export function CapitalMarketsLayout() {
     }
   }, [location.pathname, location.state, suppressEnter]);
 
-  const now = useBannerClock(ACTIVE_SITE_BANNER);
-  const banner = isBannerLive(ACTIVE_SITE_BANNER, now) ? ACTIVE_SITE_BANNER : null;
+  const bannerLive = useBannerLive(ACTIVE_SITE_BANNER);
+  const banner = bannerLive ? ACTIVE_SITE_BANNER : null;
   // Fixed elements (the mobile top bar) read this to sit below the banner.
   const bannerOffset = { '--site-banner-h': `${banner ? SITE_BANNER_HEIGHT : 0}px` } as CSSProperties;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background" style={bannerOffset}>
-      {banner ? <SiteBanner config={banner} now={now} /> : null}
+    <div className="flex h-dvh flex-col overflow-hidden bg-background" style={bannerOffset}>
+      {banner ? <SiteBanner config={banner} /> : null}
       <div className="flex min-h-0 flex-1">
         <CapitalMarketsSidebar />
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-14 lg:pt-0">
+        <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-28 pt-14 app-canvas lg:pb-0 lg:pt-0">
           <Suspense
             fallback={
               <div className="page-frame">
                 <div className="mb-10 space-y-3">
-                  <div className="skeleton-shimmer h-3 w-20 rounded-md" />
-                  <div className="skeleton-shimmer h-8 w-64 max-w-full rounded-md" />
-                  <div className="gilt-rule mt-6 w-12" />
+                  <div className="skeleton-shimmer h-10 w-64 max-w-full rounded-pier" />
+                  <div className="skeleton-shimmer h-4 w-80 max-w-full rounded-full" />
                 </div>
                 <LoadingState label="Loading page" />
               </div>

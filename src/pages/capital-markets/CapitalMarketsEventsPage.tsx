@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { EventCard } from '../../components/capital-markets/EventCard';
 import { PastEventsSection } from '../../components/capital-markets/PastEvents';
 import { PageFrame } from '../../components/layout/PageFrame';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { ContentReveal } from '../../components/motion/ContentReveal';
 import { Chip, ChipGroup } from '../../components/ui/Chip';
+import { SectionHeader } from '../../components/ui/SectionHeader';
 import { useAuth } from '../../context/AuthContext';
 import {
   getCapitalEvents,
@@ -16,7 +18,6 @@ import {
 import { CAPITAL_SUPABASE_TIMEOUT_MS, withTimeout } from '../../lib/async';
 import { readCollectionState, writeCollectionState } from '../../lib/routeMemory';
 import { useCapitalLoad } from '../../lib/useCapitalLoad';
-import { cn } from '../../lib/utils';
 import { EmptyState, ErrorState, LoadingState } from './PageStates';
 
 type EventFilter = 'all' | 'pier' | 'partner';
@@ -35,7 +36,7 @@ function getEventTime(event: CapitalEvent): number {
 
 export default function CapitalMarketsEventsPage() {
   const { user } = useAuth();
-  const [activeFilter, setActiveFilter] = useState<EventFilter>(() => {
+  const [chosenFilter, setChosenFilter] = useState<EventFilter>(() => {
     const remembered = readCollectionState<{ filter?: EventFilter }>(PATH);
     return remembered?.filter && FILTER_IDS.has(remembered.filter) ? remembered.filter : 'all';
   });
@@ -71,8 +72,8 @@ export default function CapitalMarketsEventsPage() {
   const error = loaded.error;
 
   useEffect(() => {
-    writeCollectionState(PATH, { filter: activeFilter });
-  }, [activeFilter]);
+    writeCollectionState(PATH, { filter: chosenFilter });
+  }, [chosenFilter]);
 
   useEffect(() => {
     if (loading || error) return;
@@ -97,6 +98,10 @@ export default function CapitalMarketsEventsPage() {
       .filter((event) => isPastCapitalEvent(event));
   }, [events]);
 
+  // With only one kind of host there is nothing to filter, so a remembered choice is ignored.
+  const hasBothHosts = pierUpcoming.length > 0 && partnerUpcoming.length > 0;
+  const activeFilter = hasBothHosts ? chosenFilter : 'all';
+
   const featured =
     activeFilter === 'partner'
       ? partnerUpcoming[0]
@@ -105,99 +110,70 @@ export default function CapitalMarketsEventsPage() {
   const remainingPier = pierUpcoming.filter((event) => event.id !== featured?.id);
   const remainingPartner = partnerUpcoming.filter((event) => event.id !== featured?.id);
 
-  function renderEventGrid(list: CapitalEvent[], emptyTitle: string) {
-    if (list.length === 0) {
-      return (
-        <EmptyState
-          title={emptyTitle}
-          description="Try another filter or check back when new gatherings are published."
-        />
-      );
-    }
-
-    return (
-      <div className={cn('grid gap-4', list.length > 1 && 'lg:grid-cols-2')}>
-        {list.map((event) => (
-          <EventCard key={event.id} event={event} rsvp={rsvpByEventId.get(event.databaseId)} />
-        ))}
-      </div>
-    );
-  }
+  const renderEventGrid = (list: CapitalEvent[]) => (
+    <div className="grid gap-3.5 sm:gap-5 md:grid-cols-2">
+      {list.map((event) => (
+        <EventCard key={event.id} event={event} rsvp={rsvpByEventId.get(event.databaseId)} />
+      ))}
+    </div>
+  );
 
   const showPier = activeFilter === 'all' || activeFilter === 'pier';
   const showPartner = activeFilter === 'all' || activeFilter === 'partner';
-  const forceEmptyPier = activeFilter === 'pier' && pierUpcoming.length === 0;
-  const forceEmptyPartner = activeFilter === 'partner' && partnerUpcoming.length === 0;
 
   return (
-    <>
     <PageFrame>
-      <header className="mb-6 border-b border-border pb-6 sm:mb-8">
-        <h1 className="page-title">Gatherings.</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate sm:text-[15px]">
-          Dinners, summits, and curated experiences where capital relationships are built.
-        </p>
-      </header>
+      <PageHeader
+        title="Gatherings"
+        description="Dinners, summits, and curated experiences where members meet in person."
+      />
 
       {error ? <ErrorState message={error} onRetry={loaded.reload} /> : null}
 
-      <ContentReveal loading={loading} skeleton={<LoadingState label="Loading events" variant="list" />}>
+      <ContentReveal loading={loading} skeleton={<LoadingState label="Loading events" variant="cards" />}>
         {!error ? (
-          <>
-            <ChipGroup
-              label="Event filters"
-              layoutGroupId="pier-chips-events"
-              className="mb-6 flex flex-wrap gap-x-1 gap-y-0"
-            >
-              {filterOptions.map((opt) => (
-                <Chip
-                  key={opt.id}
-                  active={activeFilter === opt.id}
-                  underlineLayoutId="pier-chip-events"
-                  onClick={() => setActiveFilter(opt.id)}
-                >
-                  {opt.label}
-                </Chip>
-              ))}
-            </ChipGroup>
+          <div className="space-y-9 sm:space-y-12">
+            <div>
+              {hasBothHosts ? (
+                <ChipGroup label="Event filters" className="mb-5 sm:mb-6">
+                  {filterOptions.map((opt) => (
+                    <Chip key={opt.id} active={activeFilter === opt.id} onClick={() => setChosenFilter(opt.id)}>
+                      {opt.label}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              ) : null}
 
-            {featured ? (
-              <section className="mb-10">
-                <EventCard
-                  event={featured}
-                  rsvp={rsvpByEventId.get(featured.databaseId)}
-                  featured
+              {featured ? (
+                <EventCard event={featured} rsvp={rsvpByEventId.get(featured.databaseId)} featured />
+              ) : null}
+
+              {upcoming.length === 0 ? (
+                <EmptyState
+                  title="Nothing on the calendar yet."
+                  description="New gatherings will appear here when they are published."
                 />
+              ) : null}
+            </div>
+
+            {showPier && remainingPier.length > 0 ? (
+              <section aria-labelledby="events-pier">
+                <SectionHeader id="events-pier" title="Hosted by Pier" />
+                {renderEventGrid(remainingPier)}
               </section>
             ) : null}
 
-            {showPier && (remainingPier.length > 0 || forceEmptyPier) ? (
-              <section className="mb-10">
-                <p className="eyebrow mb-4">Pier-hosted</p>
-                {renderEventGrid(remainingPier, 'No upcoming Pier events.')}
+            {showPartner && remainingPartner.length > 0 ? (
+              <section aria-labelledby="events-partner">
+                <SectionHeader id="events-partner" title="Partners and network" />
+                {renderEventGrid(remainingPartner)}
               </section>
             ) : null}
 
-            {showPartner && (remainingPartner.length > 0 || forceEmptyPartner) ? (
-              <section className="mb-10">
-                <p className="eyebrow mb-4">Partner & network</p>
-                {renderEventGrid(remainingPartner, 'No upcoming partner events.')}
-              </section>
-            ) : null}
-
-            {activeFilter === 'all' &&
-            pierUpcoming.length === 0 &&
-            partnerUpcoming.length === 0 ? (
-              <EmptyState
-                title="Nothing on the calendar yet."
-                description="New gatherings will appear here when they are published."
-              />
-            ) : null}
-          </>
+            <PastEventsSection events={past} />
+          </div>
         ) : null}
       </ContentReveal>
     </PageFrame>
-    {!loading && !error ? <PastEventsSection events={past} /> : null}
-    </>
   );
 }

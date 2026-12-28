@@ -14,10 +14,14 @@ export default {
         parchment: 'rgb(var(--parchment-rgb) / <alpha-value>)',
         midnight: 'rgb(var(--midnight-rgb) / <alpha-value>)',
         ledger: 'rgb(var(--ledger-rgb) / <alpha-value>)',
-        gilt: 'rgb(var(--gilt-rgb) / <alpha-value>)',
+        body: 'rgb(var(--body-rgb) / <alpha-value>)',
+        sage: {
+          DEFAULT: 'rgb(var(--sage-rgb) / <alpha-value>)',
+          deep: 'rgb(var(--sage-deep-rgb) / <alpha-value>)',
+          wash: 'rgb(var(--sage-wash-rgb) / <alpha-value>)',
+        },
         slate: 'rgb(var(--slate-rgb) / <alpha-value>)',
         danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
-        olive: 'rgb(var(--olive-rgb) / <alpha-value>)',
         paper: 'rgb(var(--paper-rgb) / <alpha-value>)',
         porcelain: 'rgb(var(--porcelain-rgb) / <alpha-value>)',
         limestone: 'rgb(var(--limestone-rgb) / <alpha-value>)',
@@ -67,26 +71,28 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['var(--font-body)', 'Inter', 'system-ui', 'sans-serif'],
-        body: ['var(--font-body)', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-body)', 'system-ui', 'sans-serif'],
+        body: ['var(--font-body)', 'system-ui', 'sans-serif'],
         display: ['var(--font-display)', 'Georgia', 'serif'],
-        mono: ['var(--font-body)', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-body)', 'system-ui', 'sans-serif'],
       },
       fontWeight: {
-        light: '300',
         normal: '400',
       },
       borderRadius: {
-        pier: '4px',
-        'pier-md': '6px',
-        'pier-lg': '8px',
+        pier: '14px', // fields, menus, small panels
+        'pier-md': '18px', // photos inset in a card, notices
+        'pier-lg': '24px', // cards
+        'pier-xl': '28px', // feature panels
       },
       boxShadow: {
         hairline: 'inset 0 0 0 1px var(--border)',
         subtle: '0 1px 2px 0 rgb(var(--ink-rgb) / 0.05)',
         card: '0 1px 0 rgb(var(--ink-rgb) / 0.03)',
-        raised: '0 8px 24px -12px rgb(var(--ink-rgb) / 0.1)',
+        raised: '0 30px 60px -44px rgb(var(--ink-rgb) / 0.4)',
         modal: '0 16px 48px -12px rgb(var(--ink-rgb) / 0.18)',
+        nav: '0 0 0 1px rgb(var(--ink-rgb) / 0.08), 0 6px 16px -10px rgb(var(--ink-rgb) / 0.25)',
+        tabs: '0 0 0 1px rgb(var(--ink-rgb) / 0.08), 0 18px 40px -18px rgb(var(--ink-rgb) / 0.45)',
         lg: '0 8px 24px -12px rgb(var(--ink-rgb) / 0.1)',
         xl: '0 16px 48px -12px rgb(var(--ink-rgb) / 0.18)',
       },

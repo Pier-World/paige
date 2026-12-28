@@ -341,7 +341,7 @@ function TopicList({
                 onClick={() => onPick(option.id)}
                 className="group flex w-full items-center gap-3 rounded-pier-md px-2 py-2.5 text-left transition-colors duration-150 hover:bg-ink/[0.04] sm:h-full sm:items-start sm:border sm:border-border sm:p-3 sm:hover:border-ink/25 sm:hover:bg-transparent"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-slate transition-colors group-hover:border-gilt/60 group-hover:text-ink sm:h-7 sm:w-7">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-slate transition-colors group-hover:border-sage-deep/60 group-hover:text-ink sm:h-7 sm:w-7">
                   <Icon className="h-3.5 w-3.5 stroke-[1.5]" />
                 </span>
                 <span className="min-w-0 flex-1">
