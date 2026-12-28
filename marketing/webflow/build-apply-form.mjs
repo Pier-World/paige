@@ -16,7 +16,7 @@ const opts = (options) => options.map((o) => `<option value="${esc(o.value)}">${
 const CITIES = ['New York City', 'San Francisco', 'Miami', 'Los Angeles', 'Austin', 'London', 'Toronto', 'Helsinki', 'Boston', 'Tokyo', 'Seoul', 'Mexico City', 'Madrid', 'Jersey City', 'Washington, D.C.'];
 
 const out = readFileSync(join(here, 'src/membership-apply.template.html'), 'utf8')
-  .replace('__CITIES__', CITIES.map((c) => `<option value="${esc(c)}">`).join(''))
+  .replace('__CITIES__', CITIES.map((c) => `<li role="option" data-v="${esc(c)}">${esc(c)}</li>`).join(''))
   .replace('__INVESTOR_ROLES__', chips('investor_role', lib.INVESTOR_ROLES))
   .replace('__LP_TYPES__', opts(lib.LP_TYPES))
   .replace('__CHECK_SIZES__', chips('check_size', lib.CHECK_SIZES))
