@@ -23,23 +23,18 @@ export function cn(...inputs: ClassValue[]): string {
     .join(' ');
 }
 
+/** Money as members read it: `$250,000`, or `$250K` when compact. Compact keeps up to two decimals (`$1.25M`). */
 export function formatCurrency(amount: number, currency = 'USD', compact = false): string {
   const code = (currency || 'USD').toUpperCase();
-  if (compact) {
-    if (amount >= 1_000_000_000) return `${code} ${(amount / 1_000_000_000).toFixed(1)}B`;
-    if (amount >= 1_000_000) return `${code} ${(amount / 1_000_000).toFixed(1)}M`;
-    if (amount >= 1_000) return `${code} ${(amount / 1_000).toFixed(1)}K`;
-    return `${code} ${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-  }
+  const digits: Intl.NumberFormatOptions = compact
+    ? { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: Math.abs(amount) < 1_000 ? 0 : 2 }
+    : { minimumFractionDigits: 0, maximumFractionDigits: 0 };
 
   try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: code,
-      maximumFractionDigits: 0,
-    }).format(amount);
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, ...digits }).format(amount);
   } catch {
-    return `${code} ${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+    // Not an ISO currency code: keep the label the deal was entered with.
+    return `${code} ${new Intl.NumberFormat('en-US', digits).format(amount)}`;
   }
 }
 

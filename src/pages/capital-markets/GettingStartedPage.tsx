@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRight, Check, Clock } from 'lucide-react';
+import { ProgressSegments } from '../../components/capital-markets/ProgressSegments';
 import { PageFrame } from '../../components/layout/PageFrame';
 import type { OrientedStep } from '../../lib/orientationSteps';
 import { useOrientation } from '../../lib/useOrientation';
@@ -40,6 +41,13 @@ function StepMarker({ step, index, isNext }: { step: OrientedStep; index: number
   if (step.state === 'pending') {
     return <span className="skeleton-shimmer h-8 w-8 shrink-0 rounded-full" />;
   }
+  if (step.state === 'waiting') {
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ink/15 text-slate">
+        <Clock className="h-4 w-4 stroke-[1.25]" aria-hidden />
+      </span>
+    );
+  }
   return (
     <span
       className={cn(
@@ -72,17 +80,7 @@ export default function GettingStartedPage() {
           </div>
           <p className="font-mono-data text-[13px] text-slate">{percent}%</p>
         </div>
-        <div className="mt-4 flex gap-1.5" aria-hidden>
-          {steps.map((step) => (
-            <span
-              key={step.id}
-              className={cn(
-                'h-1 flex-1 rounded-full transition-colors duration-500',
-                step.state === 'done' ? 'bg-gilt' : 'bg-ink/10'
-              )}
-            />
-          ))}
-        </div>
+        <ProgressSegments done={done} total={total} className="mt-4" />
       </section>
 
       <ol className="overflow-hidden rounded-pier border border-border bg-card">

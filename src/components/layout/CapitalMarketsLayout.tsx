@@ -4,7 +4,6 @@ import { CapitalMarketsSidebar } from './CapitalMarketsSidebar';
 import { PageTransition } from '../motion/PageTransition';
 import { LoadingState } from '../../pages/capital-markets/PageStates';
 import { Suspense, type CSSProperties } from 'react';
-import { FeedbackLauncher } from '../capital-markets/FeedbackDialog';
 import { Toaster } from '../ui/Toaster';
 import { ACTIVE_SITE_BANNER, isBannerLive } from '../../lib/siteBanner';
 import { SITE_BANNER_HEIGHT, SiteBanner, useBannerClock } from './SiteBanner';
@@ -72,7 +71,6 @@ export function CapitalMarketsLayout() {
           </Suspense>
         </main>
       </div>
-      <FeedbackLauncher />
       <Toaster />
     </div>
   );

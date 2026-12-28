@@ -1,7 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { coerceToAuthUserFacingError, isAuthUserFacingError } from '../lib/authErrors';
+import { ANALYTICS_EVENTS, captureAnalytics } from '../lib/analytics';
+import {
+  coerceToAuthUserFacingError,
+  getMarketingApplyUrl,
+  isAuthUserFacingError,
+} from '../lib/authErrors';
 import { postAuthPath } from '../lib/capitalOnboarding';
 import { Button } from '../components/ui/Button';
 import {
@@ -423,6 +428,19 @@ const LoginPage: React.FC = () => {
               </Link>
             </div>
           </form>
+        )}
+
+        {step !== 'code' && (
+          <p className="mt-8 border-t border-border pt-6 text-left text-sm text-slate">
+            Not a member yet?{' '}
+            <a
+              href={getMarketingApplyUrl()}
+              onClick={() => captureAnalytics(ANALYTICS_EVENTS.loginApplyClicked, { step })}
+              className="font-medium text-ink underline decoration-ink/30 underline-offset-2 transition-colors duration-150 hover:decoration-ink"
+            >
+              Apply to join
+            </a>
+          </p>
         )}
       </AuthCard>
     </AuthShell>

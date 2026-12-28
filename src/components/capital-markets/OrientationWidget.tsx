@@ -1,26 +1,10 @@
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import type { OrientedStep } from '../../lib/orientationSteps';
 import { useOrientation } from '../../lib/useOrientation';
 import { cn } from '../../lib/utils';
+import { ProgressSegments } from './ProgressSegments';
 
 export const GETTING_STARTED_PATH = '/getting-started';
-
-function ProgressSegments({ steps }: { steps: OrientedStep[] }) {
-  return (
-    <div className="flex gap-1" aria-hidden>
-      {steps.map((step) => (
-        <span
-          key={step.id}
-          className={cn(
-            'h-[3px] flex-1 rounded-full transition-colors duration-500',
-            step.state === 'done' ? 'bg-gilt' : 'bg-ink/10'
-          )}
-        />
-      ))}
-    </div>
-  );
-}
 
 /**
  * Compact onboarding progress. Lives at the bottom of the desktop side nav and
@@ -40,7 +24,7 @@ export function OrientationWidget({
   if (!orientation.showWidget) return null;
 
   const active = pathname === GETTING_STARTED_PATH;
-  const { done, total, next, steps } = orientation;
+  const { done, total, next } = orientation;
 
   return (
     <Link
@@ -61,9 +45,7 @@ export function OrientationWidget({
           {done}/{total}
         </p>
       </div>
-      <div className="mt-2">
-        <ProgressSegments steps={steps} />
-      </div>
+      <ProgressSegments done={done} total={total} className="mt-2" />
       {next ? (
         <p className="mt-2 flex items-center justify-between gap-2 text-[12px] text-slate">
           <span className="min-w-0 truncate">

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import { Menu, X } from 'lucide-react';
+import { Menu, MessageSquare, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isPierPlus, membershipBadgeLabel } from '../../lib/membership';
 import { LAYOUT_SPRING, MOTION } from '../../lib/motion';
@@ -10,6 +10,7 @@ import type { User as PierUser } from '../../types';
 import { AccountMenu } from './AccountMenu';
 import { AdminToolsNav } from './AdminToolsNav';
 import { NAV_ITEMS } from './navItems';
+import { FeedbackDialog } from '../capital-markets/FeedbackDialog';
 import { OrientationWidget } from '../capital-markets/OrientationWidget';
 
 
@@ -117,9 +118,13 @@ function NavHairline({ active, layoutId }: { active: boolean; layoutId: string }
 
 function SidebarContent({
   onNavigate,
+  onFeedback,
+  feedbackRef,
   hairlineId,
 }: {
   onNavigate?: () => void;
+  onFeedback: () => void;
+  feedbackRef?: RefObject<HTMLButtonElement>;
   hairlineId: string;
 }) {
   const { user, signOut } = useAuth();
@@ -191,7 +196,17 @@ function SidebarContent({
         <OrientationWidget onNavigate={onNavigate} />
       </div>
 
-      <div className="border-t border-border px-3 py-4">
+      <div className="space-y-1 border-t border-border px-3 py-3">
+        <button
+          ref={feedbackRef}
+          type="button"
+          onClick={onFeedback}
+          aria-haspopup="dialog"
+          className="group flex h-10 w-full items-center gap-3 rounded-pier px-3 text-left text-[14px] text-ink/70 pressable hover:bg-porcelain/60 hover:text-ink"
+        >
+          <MessageSquare className="h-4 w-4 flex-shrink-0 stroke-[1.25] text-slate group-hover:text-ink" />
+          <span className="flex-1 tracking-[-0.01em]">Share feedback</span>
+        </button>
         <AccountMenu
           displayName={displayName}
           email={user?.email}
@@ -207,6 +222,10 @@ function SidebarContent({
 
 export function CapitalMarketsSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Held here, not in the drawer: the drawer unmounts as the form opens.
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const feedbackRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const reduce = useReducedMotion();
 
@@ -214,16 +233,34 @@ export function CapitalMarketsSidebar() {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  const openFeedback = () => {
+    setMobileOpen(false);
+    setFeedbackOpen(true);
+  };
+
+  /** Focus goes back to whichever control led here: the nav item, or the menu button on phones. */
+  const closeFeedback = () => {
+    setFeedbackOpen(false);
+    const desktopTrigger = feedbackRef.current;
+    const trigger = desktopTrigger?.offsetParent ? desktopTrigger : menuButtonRef.current;
+    trigger?.focus({ preventScroll: true });
+  };
+
   return (
     <>
       <aside className="hidden h-full w-[252px] flex-shrink-0 lg:flex">
-        <SidebarContent hairlineId="pier-nav-desktop" />
+        <SidebarContent
+          hairlineId="pier-nav-desktop"
+          onFeedback={openFeedback}
+          feedbackRef={feedbackRef}
+        />
       </aside>
 
       <div className="lg:hidden">
         <div className="fixed left-0 right-0 top-[var(--site-banner-h,0px)] z-30 flex h-14 items-center justify-between border-b border-border bg-paper pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
           <BrandLockup compact />
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen((open) => !open)}
             className="flex h-10 w-10 items-center justify-center rounded-pier border border-border text-ink"
@@ -249,11 +286,14 @@ export function CapitalMarketsSidebar() {
               <SidebarContent
                 hairlineId="pier-nav-mobile"
                 onNavigate={() => setMobileOpen(false)}
+                onFeedback={openFeedback}
               />
             </aside>
           </motion.div>
         ) : null}
       </div>
+
+      <FeedbackDialog open={feedbackOpen} onClose={closeFeedback} />
     </>
   );
 }

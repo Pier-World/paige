@@ -11,7 +11,7 @@ export type AuthFlowMessage =
       applyUrl: string;
     };
 
-const DEFAULT_APPLY_URL = 'https://joinpier.com/sign-up';
+const DEFAULT_APPLY_URL = 'https://joinpier.com/apply';
 
 export function getMarketingApplyUrl(): string {
   const fromEnv = import.meta.env.VITE_MARKETING_APPLY_URL as string | undefined;
