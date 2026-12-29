@@ -31,6 +31,9 @@ React 18 + Vite 5 + Tailwind 3.4 + framer-motion 11, Supabase backend. Active wo
 - `npm run lint` (includes the Pier design rules in `eslint/pier-design.js`)
 - `npm test`
 - `npm run build`
+- `npm run check:pages` opens every member page at three sizes and fails on problems no error log shows:
+  scrolling past the end, covered buttons, sideways scroll, broken photos, blank pages. Run it on every
+  visible change, and add `--level Standard` or `--worst` when the change depends on either.
 - `npm run shots` for before/after screenshots at 1440px and 390px (see `scripts/shots/README.md`).
   Add `--worst` to render worst-case data. Every visible change ships with before and after.
 
