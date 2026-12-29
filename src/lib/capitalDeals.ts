@@ -13,13 +13,19 @@ function closeTime(closeDate: string | undefined): number {
   return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
 }
 
-/** Deal Flow lists Closing Soon first, then Open, then Closed. */
-export function sortCapitalDealsForDealFlow<T extends { status: DealFlowStatus; closeDate?: string }>(
-  deals: T[]
-): T[] {
+type DealFlowSortable = { status: DealFlowStatus; closeDate?: string; sortOrder?: number };
+
+/**
+ * Deal Flow lists Closing Soon first, then Open, then Closed. Within a status, a lower
+ * sort_order pins a deal higher (admins use it to choose the top deal), then the earliest
+ * close date comes first.
+ */
+export function sortCapitalDealsForDealFlow<T extends DealFlowSortable>(deals: T[]): T[] {
   return [...deals].sort((a, b) => {
     const rank = DEAL_FLOW_STATUS_RANK[a.status] - DEAL_FLOW_STATUS_RANK[b.status];
     if (rank !== 0) return rank;
+    const pinned = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    if (pinned !== 0) return pinned;
     return closeTime(a.closeDate) - closeTime(b.closeDate);
   });
 }
@@ -61,7 +67,7 @@ export function dealKind({ type, assetClass }: DealKindInput): string {
 }
 
 /** Closing, open and closed deals, each in Deal Flow order. Pending deals are left out. */
-export function groupDealsByStatus<T extends { status: DealFlowStatus; closeDate?: string }>(deals: T[]) {
+export function groupDealsByStatus<T extends DealFlowSortable>(deals: T[]) {
   const sorted = sortCapitalDealsForDealFlow(deals);
   const withStatus = (status: DealFlowStatus) => sorted.filter((deal) => deal.status === status);
   return { closing: withStatus('closing'), open: withStatus('open'), closed: withStatus('closed') };
