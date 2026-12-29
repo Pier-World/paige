@@ -4,6 +4,7 @@
   python3 scripts/atlas/atlas_load.py crm <crm.json>          the CRM list file (crm_to_atlas.py format)
   python3 scripts/atlas/atlas_load.py facts <facts.json>       dated facts from meetings (see load_facts)
   python3 scripts/atlas/atlas_load.py funds <funds.json>       the Notion fund pipeline (see load_funds)
+  python3 scripts/atlas/atlas_load.py traits <traits.json>     what an LP for one fund looks like (see load_traits)
   python3 scripts/atlas/atlas_load.py --dry-run ...           print counts, write nothing
 
 Needs VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. People are keyed by LinkedIn path; a CRM person
@@ -238,12 +239,32 @@ def load_crm(api, path):
         print(f'  key changed: {was} is now {k}; deal history carried over, old entry left in atlas_people')
 
 
-GRANOLA_KINDS = {'interest', 'lp_position', 'check_size', 'passed', 'event', 'role_change'}
+FACT_KINDS = {'interest', 'lp_position', 'check_size', 'passed', 'event', 'role_change', 'trait'}
+# scored for every fund, so a fund's own list can't reuse them (atlas.html, LP match)
+SHARED_TRAITS = {'invests_in_funds', 'check_size', 'decides', 'emerging_managers', 'layered_fees', 'ready_to_fund', 'warm_path', 'raising_now'}
+TRAIT_LEVELS = {'confirmed', 'public', 'inferred', 'excluded'}
+
+
+def fact_problem(it):
+    """Why a fact can't be saved, or '' when it can. No source means no entry, and web facts need a link and a quote."""
+    if it.get('kind') not in FACT_KINDS or not it.get('value') or not it.get('source_ref'):
+        return 'missing kind, value or source_ref'
+    if it.get('source') == 'li_profiler':
+        return 'a guess from a profile is not a fact'
+    if it.get('source') == 'web' and not (str(it['source_ref']).startswith('https://') and it.get('quote') and it.get('observed_on')):
+        return 'a web fact needs an https link, a quote and a date'
+    if it['kind'] == 'trait' and it.get('level') not in TRAIT_LEVELS:
+        return 'a trait needs a level: ' + ', '.join(sorted(TRAIT_LEVELS))
+    if it.get('source') == 'web' and it.get('level') == 'confirmed':
+        return 'a web source is public evidence, not confirmed'
+    return ''
 
 
 def load_facts(api, path):
     """Add dated facts from meetings. The file is a JSON list of
     {"first","last","company","url"?,"kind","value","quote"?,"meeting"?,"source_ref","observed_on","source"?}.
+    A 'trait' fact also carries "level" (confirmed, public, inferred, or excluded for a stated policy against it) and
+    an optional "why"; its value is the trait's key.
     A fact joins a person by LinkedIn link, then by name plus firm; people we can't place are listed, not created."""
     items = json.load(open(path))
     existing = api.get_all('atlas_people', 'person_key,first_name,last_name,company,linkedin_url')
@@ -253,8 +274,9 @@ def load_facts(api, path):
         by_name.setdefault(name_id(p['first_name'], p['last_name']), []).append(p)
     rows, unplaced = {}, []
     for it in items:
-        if it.get('kind') not in GRANOLA_KINDS or not it.get('value') or not it.get('source_ref'):
-            unplaced.append((it.get('first', ''), it.get('last', ''), 'missing kind, value or source_ref'))
+        problem = fact_problem(it)
+        if problem:
+            unplaced.append((it.get('first', ''), it.get('last', ''), problem))
             continue
         k = person_key(it.get('url') or '', it.get('first', ''), it.get('last', ''), it.get('company', ''))
         if k not in keys:
@@ -266,7 +288,7 @@ def load_facts(api, path):
                 continue
             k = hit['person_key']
         r = {'person_key': k, 'kind': it['kind'], 'value': str(it['value'])[:500],
-             'detail': {x: it[x] for x in ('quote', 'meeting') if it.get(x)}, 'source': it.get('source', 'granola'),
+             'detail': {x: it[x] for x in ('quote', 'meeting', 'level', 'why') if it.get(x)}, 'source': it.get('source', 'granola'),
              'source_ref': it['source_ref'], 'observed_on': it.get('observed_on')}
         rows[(k, r['kind'], r['source'], r['source_ref'], r['value'])] = r
     api.upsert('atlas_facts', list(rows.values()), 'person_key,kind,source,source_ref,value')
@@ -298,7 +320,29 @@ def load_funds(api, path):
     print(f'Funds: {len(rows)} saved, {len(gone)} removed')
 
 
+def load_traits(api, path):
+    """Save what an LP for a fund should look like. The file is
+    {"fund": "<pipeline name>", "traits": [{"key","label","points","terms":[...]}]}; it replaces that fund's list.
+    Terms are plain phrases; one starting with "-" is a phrase to ignore. Atlas scales the points to 30."""
+    d = json.load(open(path))
+    fund = (d.get('fund') or '').strip()
+    known = {f['name'] for f in api.get_all('atlas_funds', 'name', 'name')}
+    if fund not in known:
+        raise SystemExit(f'"{fund}" is not a fund in atlas_funds; use its exact pipeline name.')
+    rows = [{'fund_name': fund, 'trait_key': t['key'], 'label': t['label'], 'points': t['points'],
+             'terms': [x.strip() for x in t.get('terms') or [] if x.strip()], 'position': i} for i, t in enumerate(d.get('traits') or [])]
+    if not rows or len({r['trait_key'] for r in rows}) != len(rows):
+        raise SystemExit('Give at least one trait, each with its own key; nothing was changed.')
+    taken = sorted(SHARED_TRAITS & {r['trait_key'] for r in rows})
+    if taken:
+        raise SystemExit('Every fund already scores ' + ', '.join(taken) + '; use another key. Nothing was changed.')
+    api.upsert('atlas_fund_traits', rows, 'fund_name,trait_key')
+    gone = ','.join(r['trait_key'] for r in rows)
+    api.call('DELETE', 'atlas_fund_traits?fund_name=eq.' + urllib.parse.quote(fund, safe='') + f'&trait_key=not.in.({gone})')
+    print(f'Traits: {len(rows)} saved for {fund}')
+
+
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if a != '--dry-run']
     api = Rest('--dry-run' in sys.argv)
-    {'network': load_network, 'crm': load_crm, 'facts': load_facts, 'funds': load_funds}[args[0]](api, args[1])
+    {'network': load_network, 'crm': load_crm, 'facts': load_facts, 'funds': load_funds, 'traits': load_traits}[args[0]](api, args[1])

@@ -185,6 +185,28 @@ main{padding-bottom:40px}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 18px}
 .filters input{flex:1 1 150px;min-height:34px;border:1px solid var(--rule2);background:var(--card);border-radius:9px;padding:0 10px;font-size:16px}
 @media(min-width:601px){.filters input{font-size:13.5px}}
+.pick select{min-height:34px;border:1px solid var(--rule2);background:var(--card);color:var(--ink);border-radius:9px;padding:0 10px;font:inherit;font-size:16px;max-width:100%}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.seg[hidden],.pick[hidden]{display:none}
+.lpm{display:flex;align-items:center;gap:10px;margin-top:8px}
+.bk{font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--ink)}
+.bk.unknown,.bk.connector,.bk.hold{font-weight:500;color:var(--muted)}
+.ev8{display:flex;gap:2px;flex:1;max-width:170px;height:8px}
+.ev8 i{flex:1 1 0;min-width:3px;border-radius:1.5px;box-shadow:inset 0 0 0 1px var(--rule2)}
+.ev8 .confirmed{background:var(--ink);box-shadow:none}
+.ev8 .public{background:linear-gradient(to top,var(--ink) 62%,var(--rule2) 62%);box-shadow:none}
+.ev8 .inferred{background:linear-gradient(to top,var(--ink) 25%,var(--rule2) 25%);box-shadow:none}
+.lpwhy{font-size:12.5px;line-height:1.45;color:var(--ink2);margin-top:5px}
+.lpwhy em{font-style:normal;color:var(--muted)}
+.lpwhy .ask{color:var(--muted)}
+.tr8{list-style:none;margin:10px 0 0;padding:0}
+.tr8 li{display:grid;grid-template-columns:minmax(0,1fr) auto 74px;gap:2px 12px;padding:8px 0;border-top:1px solid var(--rule);font-size:13px;align-items:baseline}
+.tr8 .lv{font-size:12px;color:var(--ink)}
+.tr8 .lv.inferred{color:var(--muted)}.tr8 .lv.unknown{color:var(--muted);text-decoration:underline dotted;text-underline-offset:3px}
+.tr8 .pt{font-family:var(--mono);font-size:12px;text-align:right;color:var(--muted)}
+.tr8 .tw{grid-column:1/-1;color:var(--muted);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.tr8 .tw a{color:var(--ink)}
+@media(min-width:601px){.pick select{font-size:13.5px}}
 .cellchip{display:none}
 .cellchip.on{display:inline-flex}
 .list{list-style:none;margin:0;padding:0 6px;overflow:auto;flex:1;max-height:clamp(460px,66vh,720px);border-top:1px solid var(--rule);scrollbar-width:thin}
@@ -386,6 +408,10 @@ mark{background:color-mix(in srgb,var(--lp) 14%,transparent);color:var(--ink);bo
   <div class="panelhead"><h2 id="listTitle">Ranked for this fund</h2></div>
   <div class="listmeta" id="listMeta"></div>
   <div class="filters">
+   <div class="seg" role="group" aria-label="Order people by" id="orderSeg" hidden>
+    <button type="button" data-order="lp" aria-pressed="true" title="How likely they are to invest, from evidence">LP match</button><button type="button" data-order="thesis" aria-pressed="false" title="How close their work is to the fund">Thesis fit</button>
+   </div>
+   <label class="pick" id="bucketWrap" hidden><span class="vh">Show</span><select id="bucket" aria-label="Show one kind of result"></select></label>
    <div class="seg" role="group" aria-label="How to list people" id="viewSeg">
     <button type="button" data-view="firm" aria-pressed="true" title="One row per firm, best contact first">Best per firm</button><button type="button" data-view="all" aria-pressed="false">Everyone</button><button type="button" data-view="cold" aria-pressed="false" title="Strong fit and LP behaviour, but nobody on the team knows them well: intros to ask for">Cold but perfect</button>
    </div>
@@ -453,8 +479,11 @@ mark{background:color-mix(in srgb,var(--lp) 14%,transparent);color:var(--ink);bo
   <summary><h2>How the score works</h2></summary>
   <div class="cols">
    <div>
-    <div class="formula">Fit = Thesis × (0.4 + 0.6 Role) × (0.7 + 0.3 Place) × (0.75 + 0.25 Stage)</div>
-    <p><b>LP likelihood</b> (High, Medium, Low) comes from the research in the sheet. It is shown beside each person and never enters the fit score; its reasoning is kept out of the matching too. Strong is 55 or more, good 35 to 54, possible 20 to 34.</p>
+    <div class="formula">LP match = general + first-fund appetite + fund + practical, each trait × its evidence, out of 100</div>
+    <p><b>LP match</b> orders the list. General traits: has invested in funds (25), can write the check (20), decides on fund investments (15). For an early fund, backing emerging managers or first funds is worth 25, level with the top trait. The fund’s own traits earn up to 30. Layered-fee comfort, cash ready for one wire and a warm path add 5 each. Confirmed evidence counts in full, public 75%, inferred 25%, unknown zero. People who run a fund with no record of investing in others count at 40%. A city or country counts only when someone invests or builds there, never because they live there.</p>
+    <p><b>Call first</b>: 40 or more general points (first-fund appetite included) and 6 or more fund points. <b>Pitch on access</b>: general only. <b>Confirm the money</b>: fund only.</p>
+    <div class="formula">Thesis fit = Thesis × (0.4 + 0.6 Role) × (0.7 + 0.3 Place) × (0.75 + 0.25 Stage)</div>
+    <p><b>LP likelihood</b> (High, Medium, Low) comes from the research in the sheet. It is shown beside each person and never enters thesis fit. In LP match a High rating is inferred evidence at most. Strong is 55 or more, good 35 to 54, possible 20 to 34.</p>
    </div>
    <ol>
     <li><b>Thesis</b> carries the most weight. Each theme in the fund is looked for in what the person invests in, their industry, title, firm, expertise and background. Evidence in several places beats a passing mention, and themes that are rare in your network count more. Generalist investors get partial credit.</li>
@@ -800,7 +829,7 @@ const SEM_W=.2;
    profile talks about, often because they know the team. The floor keeps them in the order, ranked by role,
    propensity and reach, instead of tying them all at zero. */
 const THESIS_FLOOR=.2;
-const S={sem:new Map(),view:"firm",openFirms:new Set(),rows:null,flat:[],firmMore:new Map(),subRow:new Set(),contacts:[],byKey:new Map(),byName:new Map(),dealNames:[],networks:[],funds:[],firms:new Map(),
+const S={sem:new Map(),order:"lp",bucket:"all",fundTraits:new Map(),view:"firm",openFirms:new Set(),rows:null,flat:[],firmMore:new Map(),subRow:new Set(),contacts:[],byKey:new Map(),byName:new Map(),dealNames:[],networks:[],funds:[],firms:new Map(),
  q:'',pick:null,interp:'',suppressed:new Set(),added:new Set(),firmOff:false,
  P:null,ranked:[],scope:[],group:'sector',lp:'all',text:'',shortOnly:false,net:'all',cell:null,
  short:new Set(store.get('short',[])),shown:60,sel:null,dfCache:new Map(),ready:false};
@@ -972,6 +1001,7 @@ function scoreAll(P){
  /* named themes can rule people out; leftover words alone only sharpen the order, and with no theme the role decides more */
  const useT=P.all.length>0,themed=P.terms.length>0,floor=themed?.4:.15,useG=P.places.length>0,useS=P.stages.size>0;
  const sem=useT&&P.semText&&!S.semOff?S.sem.get(P.semText):null;P.semOn=!!(sem&&sem.lift);
+ const own=[P.deal,S.pick&&S.pick.manager,S.fund&&S.fund.name];
  for(const c of S.contacts){
   let T=1;const ev=[];
   if(useT){let n1=0,d1=0,n2=0,d2=0;
@@ -988,7 +1018,7 @@ function scoreAll(P){
   let rv=0,rk=null;for(const a of affs)for(const k in a){const v=a[k]*(c.feat[k]||0);if(v>rv){rv=v;rk=k}}
   for(const v of P.vehicles){if(v==='venture')continue;const h=vehText(c,v);if(h&&rv<1){rv=1;rk='veh:'+v}}
   const R=.7*rv+.3*c.sen,G=useG?placeScore(c,P.places):1,St=useS?stageScore(c,P.stages):1;
-  c.m={fit:0,T,R,G,S:St,ev,rk,rv,sem:sl,insider:P.insiders.has(c.key)||!!c.team,est:null}}
+  c.m={fit:0,T,R,G,S:St,ev,rk,rv,sem:sl,insider:P.insiders.has(c.key)||!!c.team||ownTeam(c,own),est:null}}
  /* Missing data is not evidence against someone. A person with only a name, title and firm has no industries or
     focus to match and no location, so their thesis and place are filled with what is typical for profiled people
     of the same kind (their role archetype, read from the title), and anything their own title shows still counts. */
@@ -1003,7 +1033,171 @@ function scoreAll(P){
   m.parts=[THESIS_FLOOR+(1-THESIS_FLOOR)*m.T,floor+(1-floor)*m.R,useG?.7+.3*m.G:1,useS?.75+.25*m.S:1,PW.base+PW.slope*m.P.v,RW.base+RW.slope*m.Rch.v];
   m.base=P.active&&!m.insider?m.parts[0]*m.parts[1]*m.parts[2]*m.parts[3]:0;
   /* the list orders by the uncapped product; the number shown is capped at 100 */
-  m.rank=m.base*(PW.base+PW.slope*m.P.v)*(RW.base+RW.slope*m.Rch.v);m.fit=Math.min(1,m.rank)}}
+  m.rank=m.base*(PW.base+PW.slope*m.P.v)*(RW.base+RW.slope*m.Rch.v);m.fit=Math.min(1,m.rank)}
+ if(P.active){const fund=P.lpFund=lpFund(P);for(const c of S.contacts)c.m.lpm=LPM.assess(lpPerson(c),fund)}}
+
+/* LP-MATCH:START (pure: no page state, so atlas_lp_match.test.mjs runs this block on its own) */
+/* ---------- LP match ----------
+   Would this person invest in this fund? Points per trait times how good the evidence is:
+     60  general traits, the same for every fund
+     25  appetite for emerging managers and first funds, when the fund is one. It ties for the most any trait can earn.
+     30  the fund's own traits: its saved list (atlas_fund_traits), or read from its description when it has none.
+         A list may offer more than 30 points of ways to qualify; the block still tops out at 30.
+     15  practical: layered fees, cash ready for one wire, and a warm path through one of us
+   The score shown is the share of the points this fund offers, out of 100.
+   Unknown scores zero and is shown as unknown, never as no. Every point keeps the reason it was given.
+   Only professional and investment information is read. A person's name and home are never evidence. */
+const LPM=(()=>{
+ const LEVEL={confirmed:1,public:.75,inferred:.25,unknown:0};
+ const GENERAL=[{key:'invests_in_funds',label:'Has invested in funds',points:25},{key:'check_size',label:'Can write the check',points:20},{key:'decides',label:'Decides on fund investments',points:15}];
+ const EMERGING={key:'emerging_managers',label:'Backs emerging managers or first funds',points:25};
+ const PRACTICAL=[{key:'layered_fees',label:'Comfortable with SPVs and layered fees',points:5},{key:'ready_to_fund',label:'Ready to fund in one wire',points:5},{key:'warm_path',label:'Warm path through one of us',points:5}];
+ const FUND_POINTS=30,GENERAL_BAR=40,FUND_BAR=6,GP_FACTOR=.4,MIN_CHECK=50000;
+ const BUCKETS={call:'Call first',pitch:'Pitch on access',money:'Confirm the money',unknown:'Not enough known',connector:'Connector',hold:'Hold back'};
+ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const NEG=/\b(?:not|no|never|without|excludes?|excluding|avoids?|except|lacks?|nor)\b/i;
+ /* research notes often reason from what someone could do ("implies capacity to commit as an LP"): that is not a record */
+ const HEDGE=/\b(?:impl(?:y|ies|ying)|suggest\w*|plausibl\w*|potential\w*|capacity|likely|could|may|might|familiarity)\b/i;
+ /* where a new statement starts: a new sentence, or a clause that turns to what they do back ("no crypto, backs robotics") */
+ const TURN=/[.!?]\s+(?=[A-Z])|;|,\s*(?=(?:and |but |yet )?(?:backs?|invests?|likes?|prefers?|wants?|focus\w*|funds|commits)\b)|\b(?:but|however|instead)\b/gi;
+ /* first mention that its own statement does not negate; with a second pattern, read the whole sentence and reject hedges too */
+ function hit(re,s,hedge){if(!re||!s)return null;
+  const clear=i=>{const t=s.slice(0,i),cut=[...t.matchAll(hedge?/[.!?]\s+(?=[A-Z])|;/g:TURN)].pop(),said=cut?t.slice(cut.index+cut[0].length):t;return !NEG.test(said)&&!(hedge&&hedge.test(said))};const g=new RegExp(re.source,re.flags.replace('g','')+'g');let m;
+  while((m=g.exec(s))){if(clear(m.index))return m[0];if(!m[0].length)g.lastIndex++}return null}
+ /* plain phrases become one whole-word pattern; a phrase starting with "-" is blanked out first ("-defense attorney") */
+ function matcher(terms){const yes=[],no=[];for(const t of terms||[]){const v=String(t).trim();if(v.startsWith('-')){if(v.length>1)no.push(v.slice(1).trim())}else if(v)yes.push(v)}
+  const re=l=>l.length?new RegExp('\\b(?:'+[...l].sort((a,b)=>b.length-a.length).map(x=>esc(x).replace(/[\s-]+/g,'[\\s-]+')).join('|')+')(?!\\w)','i'):null;
+  const y=re(yes),n=re(no);return s=>{if(!y||!s)return null;return hit(y,n?s.replace(new RegExp(n.source,'gi'),' '):s)}}
+ /* a place counts as a thesis only when the text is about investing or building there, never as an address */
+ function placeMatcher(re){const lives=/\b(?:based|liv(?:es?|ing)|located|resid\w+|headquartered|born|raised|grew up|office)\b[^,;]{0,12}$/i,does=/\b(?:invest(?:s|ed|ing|ments?)?|back(?:s|ed|ing)?|fund(?:s|ed|ing)|build(?:s|ing)?|built|scal(?:es|ed|ing))\b/i,
+   what=/^[\s-]*(?:[\w-]+\s+)?(?:startups?|founders?|compan(?:y|ies)|tech\w*|ventures?|ecosystem|funds?|portfolio|markets?|entrepreneurs?)\b/i;
+  return s=>{const t=String(s||''),parts=t.replace(/\.\s+(?=[A-Z])/g,(m,i)=>/\b[A-Z]$/.test(t.slice(0,i))?m:';').split(/[;|]/);
+   for(const part of parts){const h=hit(re,part);if(!h)continue;const i=part.indexOf(h),before=part.slice(0,i),after=part.slice(i+h.length);
+    if(lives.test(before))continue;if(does.test(before)||(!/^[\s-]*based\b/i.test(after)&&what.test(after)))return h}
+   return null}}
+ /* the largest check named in a phrase, in dollars. Fund sizes, assets and net worth beside it are not checks. */
+ function topCheck(s){let best=null;const AMT='\\$?\\s*\\d+(?:\\.\\d+)?\\s*(?:k|mm?|mn|million|b|bn|billion)?\\+?';
+  const t=String(s||'').replace(/,(?=\d{3})/g,'').replace(new RegExp('\\b(?:manag\\w*|aum|assets|net worth|rais\\w+|into an?)\\s*(?:of|:|about|over)?\\s*'+AMT,'gi'),' ; ').replace(new RegExp(AMT+'\\s*(?:funds?|aum|under management|in assets|net worth|firm|family office|vehicle)\\b','gi'),' ; ');const g=/(\$)?\s*(\d+(?:\.\d+)?)\s*(k|thousand|mm?|mn|million|b|bn|billion)?\b/gi;let m;
+  while((m=g.exec(t))){const u=(m[3]||'').toLowerCase();if(!m[1]&&!u)continue;const v=+m[2]*(/^(?:k|thousand)$/.test(u)?1e3:/^m/.test(u)?1e6:/^b/.test(u)?1e9:1);if(best==null||v>best)best=v}
+  return best}
+ const RE_LP_TEXT=/\b(?:limited partner|lp) (?:at|in|into|of|with)\b|\binvest(?:s|ed|ing|or)? (?:in|into) (?:[\w-]+ ){0,4}(?:funds|fund managers|vc managers|emerging managers)\b|\bfunds?[- ]of[- ]funds\b|\bfofs?\b|\blp (?:checks?|commitments?|positions?)\b|\blp into\b|\bcommit(?:s|ted|ting)? (?:capital )?to (?:[\w-]+ ){0,3}funds\b/i;
+ const RE_EMERGING=/\bemerging (?:(?:vc|venture capital|venture|fund|hedge fund|private equity) )*(?:managers?|gps?|funds?)\b|\bfirst[- ]time (?:funds?|managers?|gps?)\b|\b(?:first|debut|inaugural) funds\b|\bfunds? (?:1|one)s?\b(?!\.\d)|\bmicro[- ]?(?:vc|venture) funds?\b/i;
+ /* "Fund I" by its capitals, so that "the fund I run" is not one */
+ const RE_FUND_I=/\bF(?:und|UND)s? I\b(?! (?:am|was|ran|run|manage|managed|work|worked|have|had|led|lead|started|founded|co-)\b)/;
+ const RE_FUND_EARLY=/\bF(?:und|UND) (?:I{1,3}|[123])\b(?! (?:am|was|ran|run|manage|managed|work|worked|have|had|led|lead|started|founded|co-)\b)/,RE_EARLY_WORDS=/\bfirst[- ]time (?:fund|manager)|\bdebut fund|\binaugural fund|\bemerging (?:fund )?managers?\b/i;
+ const firstFunds=s=>hit(RE_EMERGING,s)||hit(RE_FUND_I,s);
+ /* a fund early enough that a first-fund appetite matters to its LPs */
+ const isEarly=s=>RE_FUND_EARLY.test(s)||RE_EARLY_WORDS.test(s);
+ const RE_FUND_SEAT=/\b(?:general partner|managing partner|founding partner|venture partner|partner|principal|investor|gp|managing director|investment (?:associate|analyst|manager|director)|founder|co-?founder)\b/i;
+ const RE_RAISER=/\bplacement\b|\binvestor relations\b|\bcapital formation\b|\bfund ?rais\w*|\bcapital rais\w*|\bir\b/i;
+ const RE_ADVISER=/\b(?:attorney|lawyer|counsel|consultant|accountant|cpa|recruiter|banker|broker|assistant|intern|analyst|associate|coordinator)\b/i;
+ const RE_OFFICE=/family office|\b[sm]fo\b|endowment|\bpensions?\b|sovereign wealth|fund[- ]of[- ]funds|\bocio\b|investment office\b/i;
+ /* a foundation is an allocator only through the people who run its money */
+ const RE_FOUNDATION=/\bfoundation\b(?! capital)/i,RE_MONEY_SEAT=/\binvest\w*|\bcio\b|\bportfolio\b|\ballocat\w*/i;
+ /* who can vouch for what: our own meetings and records confirm, a link is public, anything else is a hint */
+ const SOURCE_LEVEL={granola:'confirmed',crm:'confirmed',deal_tab:'confirmed',platform:'confirmed',atlas:'confirmed',event:'confirmed',web:'public'};
+ const DEAL_YES=new Set(['Committed','Wired']);
+ const key=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const about=(value,fund)=>{const v=' '+key(value)+' ';return [fund.deal,fund.name].some(n=>{const k=key(n);return k&&v.includes(' '+k+' ')})};
+
+ /* p: {title,company,sen,isVC,texts:{field:text},lp,lpWhy,angel,crm,facts,connections}
+    fund: {name,deal,minCheck,early,traits:[{key,label,points,match(text)}]} */
+ function assess(p,fund){
+  const ev={},traits=fund.traits||[],F=p.facts||[],cr=p.crm,min=fund.minCheck||MIN_CHECK;
+  const settled=new Set();
+  const put=(k,level,why,more)=>{if(!settled.has(k)&&(!ev[k]||LEVEL[level]>LEVEL[ev[k].level]))ev[k]={level,why,...more}};
+  /* a stated no outranks anything a title or tag suggests */
+  const no=(k,why,more)=>{ev[k]={level:'unknown',why,...more};settled.add(k)};
+  const src=f=>SOURCE_LEVEL[f.source]||'inferred';
+  const from=f=>({quote:f.detail&&f.detail.quote||'',url:/^https:\/\//i.test(f.ref||'')?f.ref:'',on:f.observed_on||''});
+  const type=cr?cr.type||'':'',gplp=cr?cr.gplp||'':'',title=p.title||'',company=p.company||'';
+  const named=RE_OFFICE.test(company+' '+title)||RE_FOUNDATION.test(company)&&RE_MONEY_SEAT.test(title),office=named||/family office|institution|fund of funds|endowment/i.test(type);
+  const adviser=RE_ADVISER.test(title),raiser=RE_RAISER.test(title);
+  const excluded=[];let midRaise=false;
+
+  /* 1. what the team or a public source recorded about this trait */
+  const inPlay=new Set([...GENERAL,...PRACTICAL,...(fund.early?[EMERGING]:[]),...traits].map(t=>t.key));
+  for(const f of F)if(f.kind==='trait'&&f.detail&&f.detail.level==='excluded'&&inPlay.has(f.value)){excluded.push(f);no(f.value,f.detail.why||'Ruled out by their policy',from(f))}
+  const check=F.filter(f=>f.kind==='check_size'&&topCheck(f.value)!=null).sort((a,b)=>String(b.observed_on||'').localeCompare(String(a.observed_on||'')))[0];
+  if(check){if(topCheck(check.value)>=min)put('check_size',src(check),check.value,from(check));else no('check_size','Stated check is below the minimum: '+check.value,from(check))}
+  for(const f of F){
+   if(f.kind==='trait'){const lv=f.detail&&f.detail.level;
+    if(f.value==='raising_now'){midRaise=true;continue}
+    if(LEVEL[lv])put(f.value,lv,f.detail.why||'On record',from(f))}
+   else if(f.kind==='lp_position'){if(/^\s*(?:not?|never|none)\b|\b(?:not an? lp|never invested|does(?: not|n[’']t) invest)\b/i.test(f.value))no('invests_in_funds',f.value,from(f));else put('invests_in_funds',src(f),f.value,from(f))}}
+
+  /* 2. what they did on our other deals. This fund's own tab is left out, so it can be graded fairly. */
+  const done=(cr?cr.deals:[]).filter(d=>d.deal!==fund.deal&&DEAL_YES.has(d.status))[0];
+  if(done){const w=done.status+' on '+done.deal;put('invests_in_funds','confirmed',w);put('decides','confirmed',w);put('check_size','inferred',w+', amount not in Atlas');put('layered_fees','inferred',w)}
+
+  /* 3. what their own page, the CRM tags and the research suggest */
+  const all=Object.values(p.texts||{}).filter(Boolean).join('. ');
+  const says=hit(RE_LP_TEXT,all)||hit(RE_LP_TEXT,p.lpWhy,HEDGE);
+  const tagged=/^LP$|GP & LP/.test(gplp);
+  if(says)put('invests_in_funds','inferred','Profile mentions “'+says+'”');
+  if(tagged)put('invests_in_funds','inferred','Tagged '+gplp+' in the CRM');
+  const seat=!office&&(gplp==='GP'||gplp==='GP & LP'||p.isVC&&RE_FUND_SEAT.test(title));
+  if(p.lp==='High'&&!seat)put('invests_in_funds','inferred','Rated High for LP likelihood');
+  if(office&&!adviser&&!raiser&&p.sen>=.75){const w=named?title+' at '+company:type+' in the CRM, '+(title||'no title');
+   /* their own title naming the office is public evidence; our CRM type alone is a hint */
+   put('decides',named?'public':'inferred',w);put('check_size',named&&p.sen>=1?'public':'inferred',w)}
+  else if(!seat&&!raiser&&!adviser&&(/hnw|angel|individual/i.test(type)||p.angel==='High'))put('decides','inferred','Invests their own money');
+  /* appetite for emerging managers. Running an emerging fund is not backing one, so a GP's own page is not read for it. */
+  for(const f of F)if(f.kind==='interest'||f.kind==='lp_position'||f.kind==='check_size'){if(firstFunds(f.value))put('emerging_managers',src(f),f.value,from(f))}
+  for(const [k,s] of Object.entries(p.texts||{})){if(seat&&!says&&!tagged)break;const h=firstFunds(s);if(h)put('emerging_managers',k==='mandate'?'public':'inferred',(k==='mandate'?'CRM mandate: ':'Profile mentions ')+'“'+h+'”')}
+  for(const t of traits){
+   for(const f of F)if(f.kind==='interest'||f.kind==='lp_position'){const h=t.match(f.value);if(h)put(t.key,src(f),f.value,from(f))}
+   for(const [k,s] of Object.entries(p.texts||{})){if(t.place&&(k==='title'||k==='company'))continue;const h=t.match(s);if(h)put(t.key,k==='mandate'||k==='title'||k==='company'?'public':'inferred',(k==='mandate'?'CRM mandate: ':k==='title'||k==='company'?'Works in it: ':'Profile mentions ')+(k==='title'||k==='company'?s:'“'+h+'”'))}}
+
+  /* 4. can one of us reach them */
+  const fb=v=>F.some(f=>f.kind==='feedback'&&f.value===v&&(v!=='already_passed'||about(f.detail&&f.detail.fund,fund)));
+  if(!fb('dont_know_them')){
+   const met=F.filter(f=>f.source==='granola').map(f=>f.observed_on).filter(Boolean).sort().pop();
+   if(met)put('warm_path','confirmed','Met with the team ('+met+')');
+   if(cr&&/^(?:Met|Close)$/.test(cr.rel))put('warm_path','confirmed',cr.rel+' (CRM)');
+   const hereOnly=!done&&(cr?cr.deals:[]).some(d=>d.deal===fund.deal&&DEAL_YES.has(d.status));
+   if(cr&&cr.rel==='Invested'&&!hereOnly)put('warm_path','confirmed','Invested (CRM)');
+   if(done)put('warm_path','confirmed','Invested with us');
+   const n=(p.connections||[]).length;
+   if(n>1)put('warm_path','public','Connected to '+p.connections.join(', '));
+   if(cr&&/member/i.test(cr.member||''))put('warm_path','public','Pier member');
+   if(n===1)put('warm_path','inferred','Connected to '+p.connections[0])}
+
+  /* points */
+  const sum=traits.reduce((a,t)=>a+t.points,0),scale=sum&&sum<FUND_POINTS?FUND_POINTS/sum:1;
+  const list=[...(fund.early?[...GENERAL,EMERGING]:GENERAL).map(t=>({...t,group:'general'})),...traits.map(t=>({key:t.key,label:t.label,points:scale*t.points,group:'fund'})),...PRACTICAL.map(t=>({...t,group:'practical'}))]
+   .map(t=>{const e=ev[t.key]||{level:'unknown',why:''};return {...t,...e,got:t.points*LEVEL[e.level]}});
+  const part=g=>list.filter(t=>t.group===g).reduce((a,t)=>a+t.got,0);
+  const general=part('general'),own=Math.min(FUND_POINTS,part('fund'));
+  const max=[...GENERAL,...PRACTICAL].reduce((a,t)=>a+t.points,0)+(fund.early?EMERGING.points:0)+(traits.length?FUND_POINTS:0),raw=100*(general+own+part('practical'))/max;
+  /* someone who runs or sells a fund is usually a source of introductions, unless they are on record in other people's funds */
+  const record=LEVEL[(ev.invests_in_funds||{}).level||'unknown']>=LEVEL.public||!!says||tagged;
+  const gpWhy=fb('not_an_lp')?'Marked not an LP by the team':midRaise?'Raising their own fund now':record?'':raiser?'Raises money for a fund, with no record of investing in others':seat?'Runs or works at a fund, with no record of investing in others':'',gp=!!gpWhy;
+  const passed=(cr?cr.deals:[]).some(d=>fund.deal&&d.deal===fund.deal&&d.status==='Passed')||F.some(f=>f.kind==='passed'&&about(f.value+' '+(f.detail&&f.detail.deal||''),fund))||fb('already_passed');
+  const hold=excluded.length?'Policy rules this fund out':passed?'Already passed on this fund':'';
+  const bucket=hold?'hold':gp?'connector':general>=GENERAL_BAR?(!traits.length||own>=FUND_BAR?'call':'pitch'):own>=FUND_BAR?'money':'unknown';
+  /* the gap worth closing first: the most points still to win, on the general and fund traits */
+  const gaps=list.filter(t=>t.group!=='practical'&&LEVEL[t.level]<LEVEL.public).sort((a,b)=>(b.points-b.got)-(a.points-a.got));
+  return {total:raw*(gp?GP_FACTOR:1),general,own,bucket,hold,gp,gpWhy,list,gaps}}
+ return {LEVEL,GENERAL,EMERGING,PRACTICAL,BUCKETS,isEarly,matcher,placeMatcher,topCheck,hit,assess}})();
+/* LP-MATCH:END */
+
+/* the traits of the fund on screen: its saved list, else what its description says it is about */
+function lpFund(P){const name=(S.pick&&S.pick.name)||(S.fund&&S.fund.name)||(P.firm&&P.firm.name)||'';
+ const saved=S.fundTraits.get(name.trim().toLowerCase());
+ const early=LPM.isEarly(name+'. '+(P.basis||''));
+ if(saved&&saved.length)return {name,deal:P.deal,early,saved:true,traits:saved};
+ const traits=[],themes=P.terms.filter(t=>!P.implied.has(t.id)),veh=[...P.vehicles].filter(v=>VEH_PEOPLE[v]);
+ if(themes.length)traits.push({key:'thesis',label:'Backs '+andJoin(themes.map(t=>t.label.toLowerCase())),points:12,match:s=>{for(const t of themes){const h=LPM.hit(t.strong,s);if(h)return h}return null}});
+ if(P.places.length){const M=P.places.map(p=>LPM.placeMatcher(p.re));traits.push({key:'ecosystem',label:'Invests in or builds with '+andJoin(P.places.map(p=>p.label||p.key)),points:10,place:true,match:s=>{for(const m of M){const h=m(s);if(h)return h}return null}})}
+ if(veh.length)traits.push({key:'vehicle',label:'Works in '+andJoin(veh.map(v=>VEH[v].label.toLowerCase())),points:10,match:s=>{for(const v of veh){const h=LPM.hit(VEH_PEOPLE[v],s);if(h)return h}return null}});
+ return {name,deal:P.deal,early,saved:false,traits}}
+/* what LP match may read about a person: their work and investments. Not their name, home or anything personal. */
+const lpPerson=c=>({title:c.title,company:c.company,sen:c.sen,isVC:c.feat.vc>=.7,lp:c.lp,lpWhy:c.lpWhy,angel:c.angel,crm:c.crm,facts:c.facts,connections:c.sources,
+ texts:{title:c.title,company:c.company,mandate:c.tx.mandate,focus:c.tx.focus,focusWhy:c.tx.focusWhy,ind:c.tx.ind,expertise:c.tx.expertise,background:c.tx.background}});
+/* the fund's own people are not its LPs */
+const ownTeam=(c,names)=>{const k=firmKeyOf(c.company);return !!k&&names.some(n=>n&&firmKeyOf(n)===k)};
+const lpOn=()=>S.order==='lp'&&S.view!=='cold';
 
 /* short reasons for a match */
 function snippet(s,i,n,pad=46){const a=Math.max(0,i-pad),b=Math.min(s.length,i+n+pad);return {pre:(a>0?'…':'')+s.slice(a,i),hit:s.slice(i,i+n),post:s.slice(i+n,b)+(b<s.length?'…':'')}}
@@ -1045,7 +1239,13 @@ function rank(){
  const P=S.P;S.scope=S.contacts.filter(inScope);
  const t=S.text.trim().toLowerCase();
  let L=S.scope.filter(c=>(S.lp==='all'||c.lpKey===S.lp)&&(!S.shortOnly||S.short.has(c.key))&&(!S.cluster||GROUPS[S.cluster.g](c)===S.cluster.key)&&(!S.cell||(c.sector===S.cell.r&&colOf(c)===S.cell.c))&&(!t||(c.name+' '+c.company+' '+c.title+' '+(c.loc.label||'')).toLowerCase().includes(t)));
- if(P&&P.active){L=L.filter(c=>c.m.fit>=.08||S.shortOnly||t);L.sort((a,b)=>b.m.rank-a.m.rank||b.sen-a.sen);S.flat=L;
+ if(P&&P.active){
+  if(lpOn()){L=L.filter(c=>!c.m.insider||S.shortOnly||t);S.bucketN={};for(const c of L)S.bucketN[c.m.lpm.bucket]=(S.bucketN[c.m.lpm.bucket]||0)+1;
+   /* equal evidence is common, so thesis fit settles the order inside a tie */
+   const held=c=>c.m.lpm.bucket==='hold'?1:0;L.sort((a,b)=>held(a)-held(b)||b.m.lpm.total-a.m.lpm.total||b.m.rank-a.m.rank||b.sen-a.sen);
+   /* the whole order is what gets logged and graded; the result filter only narrows what is shown */
+   S.flat=L;if(S.bucket!=='all')L=L.filter(c=>c.m.lpm.bucket===S.bucket)}
+  else{L=L.filter(c=>c.m.fit>=.08||S.shortOnly||t);L.sort((a,b)=>b.m.rank-a.m.rank||b.sen-a.sen);S.flat=L}
   /* Cold but perfect: strong on fit and LP behaviour, but nobody on the team knows them well. Ranked without Reach. */
   if(S.view==='cold'){for(const c of L)c.m.cold=Math.min(1,c.m.base*(PW.base+PW.slope*c.m.P.v));
    L=L.filter(c=>c.m.Rch.v<=COLD_REACH&&c.m.cold>=TIER.good).sort((a,b)=>b.m.cold-a.m.cold)}}
@@ -1218,15 +1418,33 @@ new ResizeObserver(()=>{if(!A.nodes.length)return;fitBase();tick()}).observe($('
 
 /* ---------- list ---------- */
 const STAR='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z"/></svg>';
+/* ---------- LP match on the page ---------- */
+const LV_LABEL={confirmed:'Confirmed',public:'Public',inferred:'Inferred',unknown:'Unknown'};
+const lpStrip=x=>'<span class="ev8" role="img" aria-label="'+esc(x.list.map(t=>t.label+': '+t.level).join('; '))+'">'+x.list.map(t=>'<i class="'+t.level+'" style="flex-grow:'+t.points.toFixed(1)+'" title="'+esc(t.label+': '+LV_LABEL[t.level])+'"></i>').join('')+'</span>';
+function lpRow(c){const x=c.m.lpm,known=x.list.filter(t=>t.level!=='unknown'&&t.group!=='practical').sort((a,b)=>b.got-a.got).slice(0,2),ask=x.gaps[0];
+ return '<div class="lpm"><span class="bk '+x.bucket+'">'+LPM.BUCKETS[x.bucket]+'</span>'+lpStrip(x)+'</div>'+
+  '<div class="lpwhy">'+(x.hold?esc(x.hold)+'. ':'')+(known.length?known.map(t=>esc(t.label)+' <em>'+t.level+'</em>').join(' · '):'Nothing on record yet')+(ask&&!x.hold?' · <span class="ask">Check next: '+esc(ask.label.charAt(0).toLowerCase()+ask.label.slice(1))+'</span>':'')+'</div>'}
+const lpMeta=P=>{const n=S.bucketN||{};return '<b>'+nf(n.call||0)+'</b> to call first · <b>'+nf(n.pitch||0)+'</b> to pitch on access · <b>'+nf(n.money||0)+'</b> where the money needs confirming'+(P.lpFund.saved?'':P.lpFund.traits.length?' · Fund traits read from its description':' · No fund traits yet, so this ranks general LP evidence only')};
+function renderBuckets(){const n=S.bucketN||{},el=$('#bucket');const all=Object.values(n).reduce((a,b)=>a+b,0);
+ el.innerHTML='<option value="all">Every result ('+nf(all)+')</option>'+Object.entries(LPM.BUCKETS).map(([k,v])=>'<option value="'+k+'">'+v+' ('+nf(n[k]||0)+')</option>').join('');el.value=S.bucket}
+function lpDrawer(c){const x=c.m.lpm,P=S.P;
+ return '<div class="dsec"><h4>LP match for '+esc(P.lpFund.name||'this fund')+'</h4><div><span class="big">'+Math.round(x.total)+'</span><span class="tier">'+LPM.BUCKETS[x.bucket]+'</span></div>'+
+  (x.hold?'<p>'+esc(x.hold)+'.</p>':x.gp?'<p>'+esc(x.gpWhy)+'. Counted at 40%: best asked for introductions.</p>':'')+
+  '<ul class="tr8">'+x.list.map(t=>'<li><span class="tl">'+esc(t.label)+'</span><span class="lv '+t.level+'">'+LV_LABEL[t.level]+'</span><span class="pt">'+(+t.got.toFixed(1))+' / '+(+t.points.toFixed(1))+'</span>'+
+   (t.why?'<span class="tw">'+esc(t.why)+(t.quote?' <q>'+esc(t.quote)+'</q>':'')+(t.on?' ('+esc(t.on)+')':'')+(t.url?' <a href="'+esc(t.url)+'" target="_blank" rel="noopener">Source</a>':'')+'</span>':'')+'</li>').join('')+'</ul>'+
+  '<p class="drole">Confirmed counts in full, public 75%, inferred 25%. Unknown means nobody has checked, not a no.</p></div>'}
+$('#orderSeg').addEventListener('click',e=>{const b=e.target.closest('[data-order]');if(!b)return;S.order=b.dataset.order;$$('#orderSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.shown=60;refreshList();logSearch()});
+$('#bucket').addEventListener('change',e=>{S.bucket=e.target.value;S.shown=60;refreshList()});
 function renderList(){
- const P=S.P,act=P&&P.active,L=S.rows||S.ranked;const el=$('#list');const cold=act&&S.view==='cold';let n=0;
+ const P=S.P,act=P&&P.active,L=S.rows||S.ranked;const el=$('#list');const cold=act&&S.view==='cold',lp=act&&lpOn();let n=0;
+ $('#orderSeg').hidden=!act||cold;$('#bucketWrap').hidden=!lp;if(lp)renderBuckets();
  $('#listTitle').textContent=act?'Ranked for '+(S.fund&&S.fund.name||(P.firm?P.firm.name:'this fund')):'Browsing the network';
  const fits=act?S.scope.filter(c=>c.m.fit>=TIER.possible):[];const strong=fits.filter(c=>c.m.fit>=TIER.strong);
- $('#listMeta').innerHTML=act?'<b>'+nf(fits.length)+'</b> fit at least loosely · <b>'+nf(strong.length)+'</b> strong · <b>'+nf(strong.filter(c=>c.lp==='High').length)+'</b> strong and rated High for LP likelihood'+(S.view==='cold'?' · <b>'+nf(S.ranked.length)+'</b> fit well but nobody on the team knows them well (ranked without Reach)':S.view==='firm'&&S.rows&&S.rows.length<S.ranked.length?' · one row per firm':''):'No fund yet. Showing people rated High for LP likelihood first.';
+ $('#listMeta').innerHTML=lp?lpMeta(P):act?'<b>'+nf(fits.length)+'</b> fit at least loosely · <b>'+nf(strong.length)+'</b> strong · <b>'+nf(strong.filter(c=>c.lp==='High').length)+'</b> strong and rated High for LP likelihood'+(S.view==='cold'?' · <b>'+nf(S.ranked.length)+'</b> fit well but nobody on the team knows them well (ranked without Reach)':S.view==='firm'&&S.rows&&S.rows.length<S.ranked.length?' · one row per firm':''):'No fund yet. Showing people rated High for LP likelihood first.';
  if(!L.length){el.innerHTML='<li class="empty"><h3>No one here yet</h3>'+(act?'Nobody in this view has overlap with the fund. Loosen a filter, or add a sector or theme to the description.':'Loosen a filter to see people.')+'</li>';$('#more').hidden=true;return}
- el.innerHTML=L.slice(0,S.shown).map(c=>{const sub=S.subRow.has(c.key);if(!sub)n++;const f=Math.round((cold?c.m.cold:c.m.fit)*100);const rs=act?reasons(c,P):[];const more=(S.firmMore.get(c.key)||[]).length;
-  return '<li class="row'+(sub?' sub':'')+(S.sel===c.key?' sel':'')+'" data-k="'+esc(c.key)+'"><span class="rk">'+(sub?'':n)+'</span><div class="who"><button type="button" class="nm" data-open="'+esc(c.key)+'">'+esc(c.name)+'</button><div class="ro">'+esc([c.title,c.company].filter(Boolean).join(' · '))+(c.loc.label?' · '+esc(c.loc.label):'')+'</div>'+(S.networks.length>1?'<div class="vw">'+esc(whoKnows(c).join(' + '))+(c.crm&&c.crm.rel?' · '+esc(c.crm.rel):'')+(dealNow(c)?' · <b>'+esc(dealNow(c).deal+': '+dealNow(c).status)+'</b>':'')+'</div>':'')+(rs.length?'<div class="why">'+rs.map(r=>'<span'+(r.t?' class="t"':'')+'>'+esc(r.s)+'</span>').join('')+'</div>':'')+(more?'<button type="button" class="firmmore" data-firm="'+esc(c.key)+'" aria-expanded="'+S.openFirms.has(c.key)+'">'+(S.openFirms.has(c.key)?'Hide the other ':'+ ')+more+' more at '+esc(c.company)+'</button>':'')+'</div>'+
-  '<div class="sc">'+(act?'<b>'+f+'</b><span class="meter"><i style="width:'+clamp(f,0,100)+'%"></i></span>':'')+'<span class="lp '+c.lpKey+'">'+(c.lp?'LP '+c.lp:'Not profiled')+'</span></div><button type="button" class="star" data-star="'+esc(c.key)+'" aria-pressed="'+S.short.has(c.key)+'" aria-label="Shortlist '+esc(c.name)+'">'+STAR+'</button></li>'}).join('');
+ el.innerHTML=L.slice(0,S.shown).map(c=>{const sub=S.subRow.has(c.key);if(!sub)n++;const f=Math.round((cold?c.m.cold:c.m.fit)*100);const rs=act&&!lp?reasons(c,P):[];const sc=lp?Math.round(c.m.lpm.total):f;const more=(S.firmMore.get(c.key)||[]).length;
+  return '<li class="row'+(sub?' sub':'')+(S.sel===c.key?' sel':'')+'" data-k="'+esc(c.key)+'"><span class="rk">'+(sub?'':n)+'</span><div class="who"><button type="button" class="nm" data-open="'+esc(c.key)+'">'+esc(c.name)+'</button><div class="ro">'+esc([c.title,c.company].filter(Boolean).join(' · '))+(c.loc.label?' · '+esc(c.loc.label):'')+'</div>'+(S.networks.length>1?'<div class="vw">'+esc(whoKnows(c).join(' + '))+(c.crm&&c.crm.rel?' · '+esc(c.crm.rel):'')+(dealNow(c)?' · <b>'+esc(dealNow(c).deal+': '+dealNow(c).status)+'</b>':'')+'</div>':'')+(lp&&!c.m.insider?lpRow(c):'')+(rs.length?'<div class="why">'+rs.map(r=>'<span'+(r.t?' class="t"':'')+'>'+esc(r.s)+'</span>').join('')+'</div>':'')+(more?'<button type="button" class="firmmore" data-firm="'+esc(c.key)+'" aria-expanded="'+S.openFirms.has(c.key)+'">'+(S.openFirms.has(c.key)?'Hide the other ':'+ ')+more+' more at '+esc(c.company)+'</button>':'')+'</div>'+
+  '<div class="sc">'+(act?'<b>'+sc+'</b><span class="meter"><i style="width:'+clamp(sc,0,100)+'%"></i></span>':'')+'<span class="lp '+c.lpKey+'">'+(c.lp?'LP '+c.lp:'Not profiled')+'</span></div><button type="button" class="star" data-star="'+esc(c.key)+'" aria-pressed="'+S.short.has(c.key)+'" aria-label="Shortlist '+esc(c.name)+'">'+STAR+'</button></li>'}).join('');
  $('#more').hidden=L.length<=S.shown;$('#more').textContent='Show '+Math.min(60,L.length-S.shown)+' more of '+nf(L.length-S.shown)}
 $('#list').addEventListener('click',e=>{const s=e.target.closest('[data-star]');if(s){toggleShort(s.dataset.star);s.setAttribute('aria-pressed',S.short.has(s.dataset.star));return}
  const o=e.target.closest('[data-open]');if(o)openPerson(o.dataset.open,{fromList:true})});
@@ -1342,8 +1560,9 @@ function openPerson(key,o={}){const c=S.byKey.get(key);if(!c)return;S.sel=key;if
  if(c.crm){const cr=c.crm;const kv=[['Relationship',cr.rel],['GP or LP',cr.gplp],['Type',cr.type],['Owner',cr.owner],['Pier member',cr.member],['Mandate',cr.focus],['Deals',cr.deals.map(d=>d.deal+': '+d.status).join(' · ')]].filter(x=>x[1]);
   if(kv.length)h+='<div class="dsec"><h4>In the CRM</h4><dl class="kv">'+kv.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl></div>'}
  const others=outsideRoutes(c);if(others.length)h+='<div class="dlinks"><span>Also connected to '+esc(others.join(', '))+'</span></div>';
- if(act){const f=Math.round(m.fit*100);h+='<div class="dsec"><h4>Fit for '+esc(S.pick?S.pick.name:P.firm?P.firm.name:'this fund')+'</h4>';
-  if(m.insider)h+='<p>Works at '+esc(P.firm.name)+', the fund itself, so left out of the ranking.</p>';
+ if(act&&!m.insider)h+=lpDrawer(c);
+ if(act){const f=Math.round(m.fit*100);h+='<div class="dsec"><h4>Thesis fit for '+esc(S.pick?S.pick.name:P.firm?P.firm.name:'this fund')+'</h4>';
+  if(m.insider)h+='<p>Works at '+esc(P.firm?P.firm.name:c.company)+', the fund itself, so left out of the ranking.</p>';
   else{h+='<div><span class="big">'+f+'</span><span class="tier">'+(tierOf(m.fit)||'Below the line')+'</span></div>';
    const fac=[['Thesis',P.all.length?m.T:null],['Role',m.R],['Place',P.places.length?m.G:null],['Stage',P.stages.size?m.S:null],['Propensity',m.P?m.P.v:null],['Reach',m.Rch?m.Rch.v:null]];
    h+=fac.filter(f=>f[1]!=null).map(([n,v])=>'<div class="fac"><span>'+n+'</span><span class="tr"><i style="width:'+Math.round(v*100)+'%"></i></span><span>'+Math.round(v*100)+'</span></div>').join('');
@@ -1355,7 +1574,7 @@ function openPerson(key,o={}){const c=S.byKey.get(key);if(!c)return;S.sel=key;if
    if(m.rk)h+='<p class="drole">Role reading: '+esc(roleLabel(c,m.rk))+(roleWhy(c,m.rk)?' (“'+esc(roleWhy(c,m.rk))+'”)':'')+', seniority '+Math.round(c.sen*100)+'.</p>'}
   h+='</div>'}
  if(PLATFORM&&act)h+='<div class="dsec"><h4>Tell Atlas</h4><div class="fbk">'+[['not_an_lp','Not an LP'],['wrong_thesis','Wrong thesis'],['dont_know_them','We don’t know them'],['already_passed','Already passed'],['good_fit','Good fit']].map(([v,l])=>'<button type="button" class="btn" data-fb="'+v+'" data-k="'+esc(c.key)+'"'+((c.facts||[]).some(f=>f.kind==='feedback'&&f.value===v)?' aria-pressed="true"':'')+'>'+l+'</button>').join('')+'</div><small class="drole">Saved for the whole team and used in every future ranking.</small></div>';
- h+='<div class="dsec"><h4>LP likelihood</h4><div class="lpbox"><b>'+(c.lp||'Not profiled')+'</b>'+(c.lpWhy?'<div>'+esc(c.lpWhy)+'</div>':'')+'<small>Shown for context. It is not part of the fit score.</small></div></div>';
+ h+='<div class="dsec"><h4>LP likelihood</h4><div class="lpbox"><b>'+(c.lp||'Not profiled')+'</b>'+(c.lpWhy?'<div>'+esc(c.lpWhy)+'</div>':'')+'<small>A model\u2019s reading of their profile. It never enters thesis fit, and counts only as inferred evidence in LP match.</small></div></div>';
  if(c.profiled){h+='<div class="dsec"><h4>Profile</h4><dl class="kv">'+[['Angel investor',c.angel,c.angelWhy],['Can introduce LPs',c.intro,c.introWhy],['Operator',c.oper,c.operWhy]].map(([k,v,w])=>'<dt>'+k+'</dt><dd>'+(v||'n/a')+(w?'<details><summary>Why</summary><p>'+esc(w)+'</p></details>':'')+'</dd>').join('')+
   (c.vc?'<dt>Venture</dt><dd>'+(c.stages.size?esc([...c.stages].map(s=>STAGE_SHORT[s]).join(', ')):'Stage unclear')+(c.lead&&!/^na$/i.test(c.lead)?' · leads: '+esc(c.lead):'')+'</dd>':'')+
   (c.focusRaw&&!/^na$/i.test(c.focusRaw)?'<dt>Invests in</dt><dd>'+esc(c.focusRaw)+'</dd>':'')+(c.ind.length?'<dt>Industries</dt><dd>'+esc([...new Set(c.ind.map(p=>p[p.length-1]))].slice(0,6).join('; '))+'</dd>':'')+(c.expertise.length?'<dt>Expertise</dt><dd>'+esc(c.expertise.join(', '))+'</dd>':'')+'</dl></div>'}
@@ -1385,8 +1604,8 @@ function renderInterp(){const el=$('#interp');if(!S.interp){el.hidden=true;retur
 $('#interp').addEventListener('click',e=>{if(e.target.id==='dropInterp'){S.interp='';run()}});
 
 /* ---------- the main loop ---------- */
-function refreshList(){rank();S.listFiltered=S.view==='cold'||S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);if(S.cluster)$('#clusterChipText').textContent=S.cluster.key;renderList();$('#cellChip').classList.toggle('on',!!S.cell);if(S.cell)$('#cellChipText').textContent=S.cell.r+' in '+S.cell.c;tick()}
-function run(){if(!S.ready)return;S.P=buildProfile();autoName();scoreAll(S.P);if(S.P.active&&S.P.all.length)fetchSem(S.P.semText);syncShortFromShared();setTimeout(logSearch,0);S.shown=60;rank();S.listFiltered=S.view==='cold'||S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);
+function refreshList(){rank();S.listFiltered=S.view==='cold'||(lpOn()&&S.bucket!=='all')||S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);if(S.cluster)$('#clusterChipText').textContent=S.cluster.key;renderList();$('#cellChip').classList.toggle('on',!!S.cell);if(S.cell)$('#cellChipText').textContent=S.cell.r+' in '+S.cell.c;tick()}
+function run(){if(!S.ready)return;S.P=buildProfile();autoName();scoreAll(S.P);if(S.P.active&&S.P.all.length)fetchSem(S.P.semText);syncShortFromShared();setTimeout(logSearch,0);S.shown=60;rank();S.listFiltered=S.view==='cold'||(lpOn()&&S.bucket!=='all')||S.lp!=='all'||!!S.text.trim()||S.shortOnly||!!S.cell||!!S.cluster;$('#clusterChip').classList.toggle('on',!!S.cluster);
  renderChips();renderFirmNote();renderInterp();renderLedger();renderList();layout();drawBees();renderMatrix();renderFirms();renderShared();
  $('#cellChip').classList.toggle('on',!!S.cell);renderBrief();
  /* when a new fund lands, ping its top three matches once the stars settle */
@@ -1396,7 +1615,7 @@ const runSoon=debounce(run,220);
 const STAGE_ORDER=['Active vehicle','Committed','Diligence','Listed / LP intros','First call','Keep warm','Sourced'];
 const money=n=>!n?'':n>=1e9?'$'+(+(n/1e9).toFixed(1))+'B':'$'+Math.round(n/1e6)+'M';
 const fundMeta=f=>[(f.strategy||[]).join(', '),money(f.target)].filter(Boolean).join(' · ');
-function setFund(o){if(o.kind==='new'&&o.name==='New fund')o.auto=true;S.fund=o;S.suppressed.clear();S.added.clear();S.interp='';S.cluster=null;
+function setFund(o){S.bucket='all';if(o.kind==='new'&&o.name==='New fund')o.auto=true;S.fund=o;S.suppressed.clear();S.added.clear();S.interp='';S.cluster=null;
  if(o.kind==='pipe'){S.pick=o.f;S.q=o.f.focus||'';S.firmOff=true}
  else if(o.kind==='firm'){S.pick=null;S.q=o.firm.name;S.firmOff=false}
  else{S.pick=null;S.q=o.text||'';S.firmOff=true}
@@ -1640,8 +1859,9 @@ function netOptions(){const sel=$('#netSel');const others=new Map();for(const c 
 
 /* ---------- export ---------- */
 function exportRows(){const L=S.short.size?[...S.short].map(k=>S.byKey.get(k)).filter(Boolean):S.ranked.slice(0,50);const P=S.P,act=P&&P.active;
- const head=['Name','Title','Firm','City','LinkedIn','Fit','Fit reasons','LP likelihood','LP reasoning','Connected','Team connection','CRM relationship','CRM deals','Also connected to'];
- const rows=L.map(c=>[c.name,c.title,c.company,c.loc.label,c.url,act?Math.round(c.m.fit*100):'',act?reasons(c,P).map(r=>r.s).join('; '):'',c.lp||'Not profiled',c.lpWhy,c.connectedOn?c.connectedOn.toISOString().slice(0,10):'',c.sources.join('; '),c.crm?c.crm.rel:'',c.crm?c.crm.deals.map(d=>d.deal+': '+d.status).join('; '):'',outsideRoutes(c).join('; ')]);
+ const head=['Name','Title','Firm','City','LinkedIn','LP match','Result','Evidence','Still unknown','Thesis fit','Fit reasons','LP likelihood','LP reasoning','Connected','Team connection','CRM relationship','CRM deals','Also connected to'];
+ const lpc=c=>{const x=act&&c.m.lpm;return x?[Math.round(x.total),LPM.BUCKETS[x.bucket],x.list.filter(t=>t.level!=='unknown').map(t=>t.label+' ('+t.level+'): '+t.why).join('; '),x.list.filter(t=>t.level==='unknown').map(t=>t.label).join('; ')]:['','','','']};
+ const rows=L.map(c=>[c.name,c.title,c.company,c.loc.label,c.url,...lpc(c),act?Math.round(c.m.fit*100):'',act?reasons(c,P).map(r=>r.s).join('; '):'',c.lp||'Not profiled',c.lpWhy,c.connectedOn?c.connectedOn.toISOString().slice(0,10):'',c.sources.join('; '),c.crm?c.crm.rel:'',c.crm?c.crm.deals.map(d=>d.deal+': '+d.status).join('; '):'',outsideRoutes(c).join('; ')]);
  return {head,rows,label:S.short.size?'shortlist':'top '+L.length}}
 function toast(t){$('#toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',4000)}
 $('#copyList').onclick=async()=>{const {head,rows,label}=exportRows();const tsv=[head,...rows].map(r=>r.map(v=>String(v??'').replace(/[\t\n]+/g,' ')).join('\t')).join('\n');
@@ -1714,10 +1934,10 @@ S.shared=new Map();
 const fundKeyNow=()=>String((S.pick&&S.pick.name)||(S.fund&&S.fund.name)||'').trim().toLowerCase();
 function syncShortFromShared(){if(!PLATFORM)return;const k=fundKeyNow();S.short=new Set(k&&S.shared.has(k)?S.shared.get(k):[]);$('#shortOnly').textContent='Shortlist ('+S.short.size+')'}
 let logT=null,lastLog='';
-function logSearch(){if(!PLATFORM||!S.P||!S.P.active)return;clearTimeout(logT);logT=setTimeout(()=>{const key=fundKeyNow()+'|'+S.q;if(!fundKeyNow()||key===lastLog)return;lastLog=key;
- const top=S.flat.slice(0,50).map((c,i)=>({person_key:c.key,rank:i+1,score:+c.m.rank.toFixed(4),base:+c.m.base.toFixed(4),propensity:+c.m.P.v.toFixed(2),reach:+c.m.Rch.v.toFixed(2)}));
- pf('rpc/atlas_log_search',{p_fund:fundKeyNow(),p_fund_text:S.q.slice(0,2000),p_version:SCORE_VERSION,p_top:top}).catch(()=>{})},4000)}
-const SCORE_VERSION='atlas-2026-12-22b';
+function logSearch(){if(!PLATFORM||!S.P||!S.P.active)return;clearTimeout(logT);logT=setTimeout(()=>{const key=fundKeyNow()+'|'+S.q+'|'+S.order;if(!fundKeyNow()||key===lastLog)return;lastLog=key;
+ const top=S.flat.slice(0,50).map((c,i)=>({person_key:c.key,rank:i+1,score:+(lpOn()?c.m.lpm.total/100:c.m.rank).toFixed(4),base:+c.m.base.toFixed(4),propensity:+c.m.P.v.toFixed(2),reach:+c.m.Rch.v.toFixed(2)}));
+ pf('rpc/atlas_log_search',{p_fund:fundKeyNow(),p_fund_text:S.q.slice(0,2000),p_version:SCORE_VERSION+(lpOn()?'-lp':'-thesis'),p_top:top}).catch(()=>{})},4000)}
+const SCORE_VERSION='atlas-2026-12-29';
 /* Meaning-based matching (platform only). The atlas-embed function embeds the fund text with Supabase's own model and
    returns the network's closest tenth. A person at the 90th percentile gets no lift, one at the 99th or above gets the
    full lift, linearly between, so the cut adapts to each query instead of trusting a fixed cosine. */
@@ -1729,11 +1949,13 @@ async function fetchSem(text){if(!PLATFORM||!text||text.length<12||S.sem.has(tex
   if(S.P&&S.P.semText===text){scoreAll(S.P);refreshList()}}
  catch(e){S.sem.set(text,{failed:true})}}
 async function sendFeedback(key,reason){const c=S.byKey.get(key);if(!c)return;
- try{await pf('rpc/atlas_add_feedback',{p_person_key:key,p_reason:reason,p_fund:fundKeyNow(),p_note:''});c.facts.push({kind:'feedback',value:reason,source:'atlas',observed_on:new Date().toISOString().slice(0,10)});derive(c);toast('Saved. Atlas will use it from now on.');run();openPerson(key,{fly:false})}
+ try{await pf('rpc/atlas_add_feedback',{p_person_key:key,p_reason:reason,p_fund:fundKeyNow(),p_note:''});c.facts.push({kind:'feedback',value:reason,detail:{fund:fundKeyNow()},source:'atlas',observed_on:new Date().toISOString().slice(0,10)});derive(c);toast('Saved. Atlas will use it from now on.');run();openPerson(key,{fly:false})}
  catch(e){toast('Could not save that: '+(e.message||e))}}
 
+/* saved fund traits: rows of [fund name, key, label, points, terms] */
+function loadFundTraits(rows){S.fundTraits=new Map();for(const [fund,key,label,points,terms] of rows||[]){const k=String(fund).trim().toLowerCase();if(!S.fundTraits.has(k))S.fundTraits.set(k,[]);S.fundTraits.get(k).push({key,label,points:+points,match:LPM.matcher(terms)})}}
 async function bootPlatform(){await pfReady;$('#ledger').innerHTML='<span>Loading the team’s network…</span>';
- const ex=await pf('rpc/atlas_export',{});for(const net of netsFromExport(ex))ingest(net);applyFacts(ex);
+ const ex=await pf('rpc/atlas_export',{});for(const net of netsFromExport(ex))ingest(net);applyFacts(ex);loadFundTraits(ex.fund_traits);
  S.funds=normFunds((ex.funds||[]).map(f=>({...f,strategy:f.strategy||[]})));S.fundsAsOf=String(ex.as_of||'').slice(0,10);
  for(const [fk,k] of ex.shortlist||[]){if(!S.shared.has(fk))S.shared.set(fk,new Set());S.shared.get(fk).add(k)}}
 
