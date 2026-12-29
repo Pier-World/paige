@@ -112,6 +112,7 @@ export default {
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',
         'radar-rise': 'radarRise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'bar-rise': 'barRise 280ms var(--ease-out) both',
         'drawer-in': 'drawerIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
       keyframes: {
@@ -122,6 +123,10 @@ export default {
         radarRise: {
           '0%': { opacity: 0, transform: 'translateY(6px)' },
           '100%': { opacity: 1, transform: 'translateY(0)' },
+        },
+        barRise: {
+          '0%': { opacity: 0, transform: 'scaleY(0.4)' },
+          '100%': { opacity: 1, transform: 'scaleY(1)' },
         },
         drawerIn: {
           '0%': { opacity: 0, transform: 'translateX(24px)' },

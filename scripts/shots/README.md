@@ -10,6 +10,7 @@ plus `report.md` with each page's layout shift (CLS) and console errors.
 | `--level Standard` | A Standard member, so deal terms are locked |
 | `--slow` | Throttled network, to catch content that jumps while loading |
 | `--routes /deals,/events` | Only these pages |
+| `--clock 2026-12-31T20:00:00Z` | Show pages at that moment. Sample data keeps its own dates |
 | `--out shots/before` | Output folder (default `shots/<git sha>`) |
 
 Before and after for a PR: run it on the base branch with `--out shots/before`, then on your
