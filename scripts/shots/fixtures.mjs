@@ -187,7 +187,7 @@ export function buildFixtures(mode = 'normal', level = 'Premium') {
       capital_events: [
         event(0, { title: 'Allocator roundtable on continuation vehicles, secondaries and the liquidity squeeze in 2027', city: 'Washington, D.C.', capacity: 1000, registered_count: 999 }),
         event(1, { title: 'Dîner', city: 'Tokyo', capacity: null, registered_count: 0, location: '' }),
-        event(2, { status: 'completed', starts_at: iso(-400), title: 'Past gathering' }),
+        event(2, { status: 'completed', starts_at: iso(-400), title: 'Past gathering', social_post_url: 'https://www.linkedin.com/posts/example' }),
       ],
       perks: [perk(0, { title: 'The Extraordinarily Long Named Members-Only Partner Hotel and Residences', benefits: Array.from({ length: 8 }, (_, i) => `Benefit number ${i + 1} with a long description`) }), perk(1, { image_url: 'https://invalid.example/missing.jpg' })],
       capital_member_profiles: [
@@ -212,7 +212,7 @@ export function buildFixtures(mode = 'normal', level = 'Premium') {
       deal(5, { name: 'Tidewater Energy', manager_name: 'Harbor Capital', deal_type: 'co-invest', status: 'closed' }),
       deal(6, { name: 'Northgate Compute', manager_name: 'Harbor Capital', deal_type: 'co-invest', status: 'closed' }),
     ],
-    capital_events: [event(0), event(1, { title: 'LP breakfast', city: 'San Francisco' }), event(2, { status: 'completed', starts_at: iso(-30), title: 'Miami dinner', city: 'Miami' })],
+    capital_events: [event(0), event(1, { title: 'LP breakfast', city: 'San Francisco' }), event(2, { status: 'completed', starts_at: iso(-30), title: 'Miami dinner', city: 'Miami', social_post_url: 'https://www.linkedin.com/posts/example' })],
     perks: [perk(0), perk(1, { title: 'Carbone', category: 'dining' })],
     capital_member_profiles: Array.from({ length: 8 }, (_, i) => memberProfile(i)),
     capital_event_rsvps: [],

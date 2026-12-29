@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Screenshot harness: signed-in pages at 1440px and 390px with mocked Supabase data,
- * plus a layout-shift (CLS) readout per page. Use it for before/after on every UI PR.
+ * plus a readout per page of layout shift (CLS) and of scrolling past the end of the page. Use it for before/after on every UI PR.
  *
  *   npm run shots                         # normal data, Premium member → shots/<git sha>/
  *   npm run shots -- --worst              # worst-case data (long names, missing fields, extremes)
@@ -170,7 +170,12 @@ async function main() {
         await page.goto(base + routePath, { waitUntil: 'networkidle', timeout: args.slow ? 90_000 : 30_000 }).catch(() => {});
         await page.waitForTimeout(800);
         // Read before the viewport grows for the screenshot, which moves things members never see move.
-        const { cls, shifts } = await page.evaluate(() => ({ cls: window.__cls, shifts: window.__shifts }));
+        const { cls, shifts, extraScroll } = await page.evaluate(() => ({
+          cls: window.__cls,
+          shifts: window.__shifts,
+          // Member pages scroll inside <main>, so any scrolling left in the document itself is empty space.
+          extraScroll: Math.max(...[document.documentElement, document.body].map((el) => el.scrollHeight - el.clientHeight)),
+        }));
         const file = `${routePath.replace(/^\//, '').replace(/\//g, '_') || 'home'}.png`;
         // App shells often scroll inside a panel, which fullPage can't see. Grow the viewport
         // to the tallest scroll container so the whole page is captured, then put it back.
@@ -184,7 +189,7 @@ async function main() {
         }
         await page.screenshot({ path: join(out, vp.name, file), fullPage: true });
         if (size) await page.setViewportSize(size);
-        report.push({ viewport: vp.name, route: routePath, finalUrl: new URL(page.url()).pathname, cls: Number(cls.toFixed(4)), shifts: shifts.slice(0, 5), errors: errors.slice(0, 5) });
+        report.push({ viewport: vp.name, route: routePath, finalUrl: new URL(page.url()).pathname, cls: Number(cls.toFixed(4)), extraScroll, shifts: shifts.slice(0, 5), errors: errors.slice(0, 5) });
         await page.close();
       }
       await context.close();
@@ -200,9 +205,11 @@ async function main() {
     '',
     'CLS under 0.1 is good; anything above 0 on a financial page is worth a look.',
     '',
-    '| Viewport | Route | Landed on | CLS | Errors |',
-    '| --- | --- | --- | --- | --- |',
-    ...report.map((r) => `| ${r.viewport} | ${r.route} | ${r.finalUrl} | ${r.cls} | ${r.errors.length} |`),
+    'Extra scroll should be 0: it is how far (px) the page keeps scrolling past its end.',
+    '',
+    '| Viewport | Route | Landed on | CLS | Extra scroll | Errors |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...report.map((r) => `| ${r.viewport} | ${r.route} | ${r.finalUrl} | ${r.cls} | ${r.extraScroll} | ${r.errors.length} |`),
   ];
   writeFileSync(join(out, 'report.md'), `${lines.join('\n')}\n`);
   console.log(lines.join('\n'));

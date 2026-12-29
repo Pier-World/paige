@@ -48,11 +48,13 @@ export function CapitalMarketsLayout() {
   const bannerOffset = { '--site-banner-h': `${banner ? SITE_BANNER_HEIGHT : 0}px` } as CSSProperties;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background" style={bannerOffset}>
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-background" style={bannerOffset}>
       {banner ? <SiteBanner config={banner} /> : null}
       <div className="flex min-h-0 flex-1">
         <CapitalMarketsSidebar />
-        <main className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-28 pt-14 app-canvas lg:pb-0 lg:pt-0">
+        {/* `relative` keeps absolutely positioned content (screen-reader labels included) inside this
+            scroller. Without it they belong to the body, which then scrolls past the end of the page. */}
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-28 pt-14 app-canvas lg:pb-0 lg:pt-0">
           <Suspense
             fallback={
               <div className="page-frame">

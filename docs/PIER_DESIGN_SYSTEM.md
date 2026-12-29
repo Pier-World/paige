@@ -97,6 +97,7 @@ Use these before writing a new one.
 
 - Desktop: a side menu on the canvas color with the wordmark, the membership tag, four pages, then Getting started, Share feedback and the account. The active page is a white pill.
 - Phones and tablets: a top bar with the wordmark and account, and a floating tab bar. The tab bar hides while a field has focus.
+- Pages scroll inside `<main>`, never the document. `<main>` stays `relative` so screen-reader labels and other absolute content scroll with it; `npm run shots` reports any extra scroll.
 - The site banner is one centered line, 32px tall, and the whole bar is the link (full width, so it is an exception to the 40px tap target). Pier's three bars count down its last three days, one going out each day, always with the days left in words. The bars rise once when the platform opens; after that the banner is still.
 
 ## Words
