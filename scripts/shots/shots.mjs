@@ -7,6 +7,7 @@
  *   npm run shots -- --worst              # worst-case data (long names, missing fields, extremes)
  *   npm run shots -- --level Standard     # Standard member (locked deal terms)
  *   npm run shots -- --slow               # throttle the network to find shifts while loading
+ *   npm run shots -- --clock 2026-12-31T20:00:00Z   # another moment, for anything that depends on the date
  *   npm run shots -- --routes /deals,/events --out shots/before
  *
  * Needs Playwright's Chromium once: npx playwright install chromium
@@ -26,14 +27,17 @@ const BLOCKED_HOSTS = /^https?:\/\/[^/]*(posthog\.com|intercom\.io|intercomcdn\.
 const MOCK_SUPABASE = 'https://mock.supabase.co';
 
 function parseArgs(argv) {
-  const args = { worst: false, slow: false, level: 'Premium', routes: DEFAULT_ROUTES, out: null };
+  const args = { worst: false, slow: false, level: 'Premium', routes: DEFAULT_ROUTES, clock: now, out: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--worst') args.worst = true;
     else if (a === '--slow') args.slow = true;
     else if (a === '--level') args.level = argv[++i];
     else if (a === '--routes') args.routes = argv[++i].split(',').map((r) => r.trim()).filter(Boolean);
-    else if (a === '--out') args.out = argv[++i];
+    else if (a === '--clock') {
+      args.clock = new Date(argv[++i]);
+      if (Number.isNaN(args.clock.getTime())) throw new Error('--clock needs an ISO date');
+    } else if (a === '--out') args.out = argv[++i];
     else throw new Error(`Unknown argument: ${a}`);
   }
   if (!args.out) {
@@ -143,7 +147,7 @@ async function main() {
     for (const vp of viewports) {
       const context = await browser.newContext({ ...vp.options, reducedMotion: 'reduce' });
       await context.addInitScript(([key, value]) => { window.localStorage.setItem(key, value); }, ['pier_auth_token', JSON.stringify(session)]);
-      await context.clock.setFixedTime(now);
+      await context.clock.setFixedTime(args.clock);
       await context.addInitScript(CLS_SCRIPT);
       // Third-party scripts add noise and network calls; screenshots don't need them.
       await context.route(BLOCKED_HOSTS, (r) => r.abort());
