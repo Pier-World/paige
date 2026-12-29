@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildFixtures, now } from '../shots/fixtures.mjs';
+import { checkPage } from '../shots/pageChecks.mjs';
 import { BLOCKED_HOSTS, VIEWPORTS, fakeSession, installMocks, launchBrowser, startApp } from '../shots/harness.mjs';
 
 const OUT = join('shots', 'verify');
@@ -205,6 +206,8 @@ function pages(browser, base) {
           const landed = await visit(page, base + url);
           assert(landed === url || landed.startsWith(`${url}/`), `landed on ${landed}`);
           await assertHealthy(page, errors);
+          const { problems } = await checkPage(page, { route: url, cls: 0, errors });
+          assert(problems.length === 0, problems.join('; '));
         });
       }
     }
@@ -251,7 +254,7 @@ function redirects(browser, base) {
 }
 
 function flows(browser, base) {
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of VIEWPORTS.filter(({ name }) => name !== 'laptop-1280')) {
     const mobile = viewport.name.startsWith('mobile');
     queue('flows', `main navigation ${viewport.name}`, browser, VISITORS.premium, { viewport }, async ({ page, errors }) => {
       await visit(page, `${base}/dashboard`);

@@ -44,6 +44,8 @@ export interface CapitalDeal {
   minCommitment: number;
   currencyCode: string;
   closeDate: string;
+  /** capital_deals.sort_order: lower pins the deal higher within its status. */
+  sortOrder: number;
   publishedAt: string | null;
   targetIrr: number;
   moicTarget: number;
@@ -403,6 +405,7 @@ function mapDealPreview(row: CapitalDealPreviewRow): CapitalDeal {
     status: asDealStatus(row.status),
     ...LOCKED_DEAL_TERMS,
     currencyCode: 'USD',
+    sortOrder: row.sort_order ?? 0,
     publishedAt: row.published_at,
     geography: row.geography ?? 'Global',
     sectors: row.sectors ?? [],
@@ -460,6 +463,7 @@ function mapDeal(row: CapitalDealRowExtended, documents: CapitalDealDocumentRow[
     minCommitment: row.min_commitment ?? 0,
     currencyCode: row.currency_code,
     closeDate: row.close_date ?? '',
+    sortOrder: row.sort_order ?? 0,
     publishedAt: row.published_at,
     targetIrr: row.target_irr ?? 0,
     moicTarget: row.moic_target ?? 0,

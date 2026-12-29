@@ -29,6 +29,21 @@ test('Deal Flow sorts Closing Soon before Open, then Closed', () => {
   );
 });
 
+test('Deal Flow pins a lower sort_order first within a status, then sorts by close date', () => {
+  const sorted = sortCapitalDealsForDealFlow([
+    { id: 'closing-dated', status: 'closing' as const, closeDate: '2026-12-31', sortOrder: 10 },
+    { id: 'open-pinned', status: 'open' as const, sortOrder: -5 },
+    { id: 'closing-pinned', status: 'closing' as const, sortOrder: 0 },
+    { id: 'closing-dated-same-pin', status: 'closing' as const, closeDate: '2026-12-20', sortOrder: 10 },
+    { id: 'open-default', status: 'open' as const, closeDate: '2026-01-01' },
+  ]);
+
+  assert.deepEqual(
+    sorted.map((deal) => deal.id),
+    ['closing-pinned', 'closing-dated-same-pin', 'closing-dated', 'open-pinned', 'open-default']
+  );
+});
+
 test('Deal Flow introduces Vestera relationship before opportunities', () => {
   const src = readFileSync(join(root, 'src/pages/capital-markets/DealsPage.tsx'), 'utf8');
   assert.match(src, /title="Deal Flow"/);

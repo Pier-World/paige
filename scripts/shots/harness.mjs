@@ -10,10 +10,14 @@ const PORT = 4319;
 // Third-party hosts (analytics, chat). Matched on the full URL, so keep these host-specific:
 // a bare /posthog/ would also catch Vite's local deps.
 export const BLOCKED_HOSTS = /^https?:\/\/[^/]*(posthog\.com|intercom\.io|intercomcdn\.com|cloudflareinsights\.com|frontapp\.com)\//;
-export const MOCK_SUPABASE = 'https://mock.supabase.co';
+const MOCK_SUPABASE = 'https://mock.supabase.co';
+/** Any Supabase project, so a live build is answered from the fixtures too and never reaches real data. */
+const SUPABASE = /^https:\/\/[^/]+\.supabase\.co\//;
 
 export const VIEWPORTS = [
   { name: 'desktop-1440', options: { viewport: { width: 1440, height: 900 } } },
+  // A short window: problems below the fold can hide on a tall one.
+  { name: 'laptop-1280', options: { viewport: { width: 1280, height: 640 } } },
   { name: 'mobile-390', options: { ...devices['iPhone 13'] } },
 ];
 
@@ -50,7 +54,7 @@ export function installMocks(context, data, session, { failRest = false, onReque
   const json = (route, body, status = 200, headers = {}) =>
     route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
-  return context.route(`${MOCK_SUPABASE}/**`, async (route) => {
+  return context.route(SUPABASE, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
