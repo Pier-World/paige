@@ -3,8 +3,9 @@
 
    Runs the platform page (public/atlas/index.html?src=platform) in a headless browser against the live Supabase data,
    once per deal that has a tab in the CRM, and asks: where do the people who reached Interested or later land?
-   It compares four orderings of the same network:
-     atlas    the page as the team uses it (fit x propensity x reach, with meaning-based matching)
+   It compares five orderings of the same network:
+     lp_match the page as the team opens it: evidence that someone would invest in this fund
+     atlas    thesis fit (fit x propensity x reach, with meaning-based matching)
      keyword  the same without meaning-based matching, so we can see whether it earns its place
      lp_sort  LP likelihood alone (the field the LI Profiler fills), the simplest baseline
      team     the deal tab itself: the people the team chose to pitch
@@ -128,6 +129,8 @@ for (const d of deals) {
       return pos;
     };
     const atlas = order((c) => c.m.rank);
+    /* thesis fit settles ties, as on the page; the hold-back for a pass on this deal is left out, since it reads the outcome */
+    const lpMatch = order((c) => c.m.lpm.total + 1e-4 * Math.min(1, c.m.rank));
     S.semOff = true;
     A.scoreAll(S.P);
     const keyword = order((c) => c.m.rank);
@@ -165,7 +168,7 @@ for (const d of deals) {
     for (const [fk, ks] of S.shared) if (dealOf(fk) === d.deal) for (const k of ks) starred.add(k);
     const fromAtlas = tab.filter((c) => starred.has(c.key)), own = tab.filter((c) => !starred.has(c.key));
     const yesRate = (L) => { const p = L.filter((c) => DEAL_RANK_GLOBAL(status(c)) >= 1); return p.length ? { pitched: p.length, yes: p.filter(isPos).length } : null; };
-    const m = { atlas, keyword, lp_sort: lpSort };
+    const m = { lp_match: lpMatch, atlas, keyword, lp_sort: lpSort };
     const by = (f) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, f(v)]));
     return {
       deal: d.deal, fund: d.fund, fund_source: d.source, network: pool().length, on_tab: tab.length, positives: pos.length,
@@ -234,11 +237,11 @@ fs.writeFileSync(path.join(OUT, `grade-${today}.json`), JSON.stringify(grade, nu
 const md = [`# Atlas weekly grade, ${today}`, ''];
 md.push(`Week since ${week.since}: ${week.searches_logged} searches logged, ${week.feedback} pieces of feedback, ${week.status_changes} deal-status changes (${week.status_changes_atlas_had_in_top50} of them people Atlas had in a logged top 50).`, '');
 md.push('Median rank of the people who reached Interested or later (lower is better), out of the whole network:', '');
-md.push('| Deal | On tab | Yes | Atlas | Keyword only | LP likelihood | Atlas top 20: pitched / yes | Team yes rate | Meaning |', '|---|---|---|---|---|---|---|---|---|');
+md.push('| Deal | On tab | Yes | LP match | Thesis fit | Keyword only | LP likelihood | Atlas top 20: pitched / yes | Team yes rate | Meaning |', '|---|---|---|---|---|---|---|---|---|---|');
 for (const r of results) {
-  if (r.skipped) { md.push(`| ${r.deal} | | | skipped: ${r.skipped} | | | | | |`); continue; }
+  if (r.skipped) { md.push(`| ${r.deal} | | | skipped: ${r.skipped} | | | | | | |`); continue; }
   const x = r.median_rank_of_positives, h = r.head_to_head;
-  md.push(`| ${r.deal} | ${r.on_tab} | ${r.positives} | ${x.atlas ?? 'n/a'} | ${x.keyword ?? 'n/a'} | ${x.lp_sort ?? 'n/a'} | ${h.atlas_top20_on_tab} / ${h.atlas_top20_yes} | ${h.team_yes_rate ?? 'n/a'} | ${r.meaning_matching} |`);
+  md.push(`| ${r.deal} | ${r.on_tab} | ${r.positives} | ${x.lp_match ?? 'n/a'} | ${x.atlas ?? 'n/a'} | ${x.keyword ?? 'n/a'} | ${x.lp_sort ?? 'n/a'} | ${h.atlas_top20_on_tab} / ${h.atlas_top20_yes} | ${h.team_yes_rate ?? 'n/a'} | ${r.meaning_matching} |`);
 }
 md.push('', 'Atlas-sourced vs the team\'s own picks (pitched / yes), from the shared shortlist:', '');
 for (const r of results) if (!r.skipped) {
