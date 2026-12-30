@@ -16,9 +16,26 @@ export function isChunkLoadError(error: unknown): boolean {
   return (
     message.includes('Failed to fetch dynamically imported module') ||
     message.includes('Importing a module script failed') ||
+    // Safari, when the SPA fallback answers a removed chunk with index.html
+    message.includes('is not a valid JavaScript MIME type') ||
     message.includes('error loading dynamically imported module') ||
     message.includes('Unable to preload CSS')
   );
+}
+
+/**
+ * Records that this tab is about to reload for a stale chunk. Returns false when it already did,
+ * or when storage is blocked and a repeat could not be detected: the caller then surfaces the
+ * error instead of reloading forever.
+ */
+function claimChunkReload(): boolean {
+  try {
+    if (sessionStorage.getItem(CHUNK_RELOAD_SESSION_KEY)) return false;
+    sessionStorage.setItem(CHUNK_RELOAD_SESSION_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function importWithChunkReloadOnce<T>(importer: () => Promise<T>): Promise<T> {
@@ -32,16 +49,8 @@ export function importWithChunkReloadOnce<T>(importer: () => Promise<T>): Promis
       return mod;
     })
     .catch((error: unknown) => {
-      if (!isChunkLoadError(error)) {
+      if (!isChunkLoadError(error) || !claimChunkReload()) {
         throw error;
-      }
-      try {
-        if (sessionStorage.getItem(CHUNK_RELOAD_SESSION_KEY)) {
-          throw error;
-        }
-        sessionStorage.setItem(CHUNK_RELOAD_SESSION_KEY, '1');
-      } catch {
-        // storage unavailable — still try one reload
       }
       window.location.reload();
       return new Promise(() => {});
