@@ -64,7 +64,7 @@ async function measure() {
   }
   for (const el of [scroller, ...roots]) el.scrollTop = 0;
 
-  return { extraScroll, sideways, emptyEnd, emptyLimit: Math.max(240, innerHeight * 0.4), brokenImages, failedFonts, covered, textLength: document.body.innerText.trim().length };
+  return { extraScroll, sideways, emptyEnd, emptyLimit: Math.max(240, innerHeight * 0.4), brokenImages, failedFonts, covered, textLength: document.body.innerText.trim().length, embeds: [...document.querySelectorAll('iframe')].filter(isShown).length };
 }
 
 /**
@@ -77,7 +77,8 @@ export async function checkPage(page, { route, cls, errors }) {
   const landed = new URL(page.url()).pathname;
   const problems = [];
   if (!landed.startsWith(route)) problems.push(`opened ${landed} instead`);
-  if (found.textLength < 80) problems.push('looks blank');
+  // An embedded tool's text isn't in this document, so its page can't be judged by length.
+  if (found.textLength < 80 && !found.embeds) problems.push('looks blank');
   if (found.extraScroll > 1) problems.push(`keeps scrolling ${found.extraScroll}px past its end`);
   if (found.emptyEnd > found.emptyLimit) problems.push(`ends with ${found.emptyEnd}px of empty space`);
   if (found.sideways > 1) problems.push(`is ${found.sideways}px wider than the screen`);
